@@ -1,84 +1,45 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { MapPin, ChevronRight, Phone } from 'lucide-react'
+import { Truck, Clock } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useAuth } from '@/stores/auth'
-import { livreurApi } from '@/lib/admin'
-import { StatusBadge, formatMoney } from '@/components/admin/admin-kit'
-
-function pick(o: any, keys: string[], fb: any = '') {
-  for (const k of keys) if (o && o[k] != null) return o[k]
-  return fb
-}
 
 export default function LivreurDeliveries() {
-  const token = useAuth((s) => s.token)
-  const [rows, setRows] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    if (!token) return
-    livreurApi
-      .orders(token, { limit: 50 })
-      .then((res) => setRows((res?.data || []).filter((o: any) => String(pick(o, ['status'], '')).toLowerCase() !== 'delivered')))
-      .catch(() => setError(true))
-      .finally(() => setLoading(false))
-  }, [token])
+  const isAdmin = useAuth((s) => s.isAdmin)()
 
   return (
-    <div>
-      <div className="mb-4">
+    <div className="space-y-4">
+      <div>
         <h1 className="font-display text-2xl font-bold tracking-tight">Mes livraisons</h1>
-        <p className="text-sm text-muted-foreground">{rows.length} en cours à N'Djamena</p>
+        <p className="text-sm text-muted-foreground">Espace coursier Dounia Market v2</p>
       </div>
 
-      {loading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl bg-secondary/60" />
-          ))}
+      <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center shadow-soft">
+        <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
+          <Truck className="h-6 w-6" />
+        </span>
+        <h2 className="mt-4 font-display text-lg font-bold text-foreground">
+          Dispatch coursiers différé en v2
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Le module mobile dédié aux tournées coursiers sera raccordé dès la disponibilité des endpoints de livraison dans l'API Go v2.
+        </p>
+        <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1 text-xs font-medium text-muted-foreground">
+          <Clock className="h-3.5 w-3.5" />
+          En attente du module logistique v2
         </div>
-      ) : error ? (
-        <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Impossible de charger les livraisons.
+        <div className="mt-6 flex flex-col gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/livreur/profil">Voir mon profil</Link>
+          </Button>
+          {isAdmin && (
+            <Button asChild size="sm">
+              <Link href="/admin/commandes">Ouvrir le back-office admin</Link>
+            </Button>
+          )}
         </div>
-      ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-10 text-center">
-          <p className="font-display text-lg font-semibold">Aucune livraison</p>
-          <p className="mt-1 text-sm text-muted-foreground">Vous êtes à jour. Les nouvelles courses arriveront ici.</p>
-        </div>
-      ) : (
-        <ul className="space-y-3">
-          {rows.map((o, i) => {
-            const id = pick(o, ['id', 'reference'], i)
-            return (
-              <li key={id}>
-                <Link
-                  href={`/livreur/${id}`}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft transition-colors hover:border-primary/40"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-display font-semibold">{pick(o, ['recipient_name', 'recipient'], 'Destinataire')}</span>
-                      <StatusBadge status={pick(o, ['status', 'fulfillment_status'], undefined)} />
-                    </div>
-                    <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">
-                        {pick(o, ['shipping_address_1', 'address'], '')} {pick(o, ['shipping_city'], "N'Djamena")}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-sm font-medium">{formatMoney(pick(o, ['total', 'amount'], null))}</p>
-                  </div>
-                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      </div>
     </div>
   )
 }

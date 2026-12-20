@@ -3,64 +3,107 @@
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, Mail, Sprout } from 'lucide-react'
+import { ArrowLeft, Loader2, Mail, Phone, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { redirectPathForRole } from '@/lib/auth'
+import { safeInternalPath } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 function RegisterInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirect = searchParams.get('redirect')
+  const nextRaw = searchParams.get('next') || searchParams.get('redirect')
 
+  const registerUser = useAuth((s) => s.register)
   const sendOtp = useAuth((s) => s.sendOtp)
   const verifyOtp = useAuth((s) => s.verifyOtp)
 
-  const [step, setStep] = useState<'info' | 'code'>('info')
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
+  const destinationAfter = safeInternalPath(nextRaw, '/compte')
+
+  // Password registration state
+  const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [code, setCode] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [password, setPassword] = useState('')
+  const [regLoading, setRegLoading] = useState(false)
+  const [regError, setRegError] = useState<string | null>(null)
 
-  async function handleSendOtp(e: React.FormEvent) {
+  // OTP registration state
+  const [otpChannel, setOtpChannel] = useState<'email' | 'phone'>('email')
+  const [otpStep, setOtpStep] = useState<'info' | 'code'>('info')
+  const [otpName, setOtpName] = useState('')
+  const [otpDestination, setOtpDestination] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [otpLoading, setOtpLoading] = useState(false)
+  const [otpError, setOtpError] = useState<string | null>(null)
+
+  async function handleRegister(e: React.FormEvent) {
     e.preventDefault()
-    if (!firstName.trim() || !email.trim()) return
-    setLoading(true)
-    setError(null)
-    const res = await sendOtp(email.trim(), firstName.trim(), lastName.trim() || undefined)
-    setLoading(false)
+    if (!displayName.trim() || (!email.trim() && !phone.trim()) || !password) {
+      setRegError('Renseignez un nom, un e-mail ou telephone et un mot de passe.')
+      return
+    }
+    setRegLoading(true)
+    setRegError(null)
+    const res = await registerUser({
+      display_name: displayName.trim(),
+      email: email.trim() || undefined,
+      phone: phone.trim() || undefined,
+      password,
+      device_label: 'Web',
+    })
+    setRegLoading(false)
     if (res.success) {
-      setStep('code')
-      toast.success('Code envoyé', { description: `Vérifiez votre boîte mail (${email.trim()}).` })
+      toast.success('Compte cree avec succes')
+      router.push(destinationAfter)
     } else {
-      setError(res.error || "Impossible d'envoyer le code.")
+      setRegError(res.error || 'Inscription impossible.')
     }
   }
 
-  async function handleVerify(e: React.FormEvent) {
+  async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault()
-    if (!code.trim()) return
-    setLoading(true)
-    setError(null)
-    const res = await verifyOtp(
-      email.trim(),
-      code.trim(),
-      firstName.trim(),
-      lastName.trim() || undefined,
-      phone.trim() || undefined,
-    )
-    setLoading(false)
+    if (!otpName.trim() || !otpDestination.trim()) return
+    setOtpLoading(true)
+    setOtpError(null)
+    const res = await sendOtp({
+      channel: otpChannel,
+      destination: otpDestination.trim(),
+      purpose: 'login',
+    })
+    setOtpLoading(false)
     if (res.success) {
-      toast.success('Compte créé')
-      router.push(redirect || redirectPathForRole(res.role || 'client'))
+      setOtpStep('code')
+      toast.success('Code envoye', {
+        description: `Verifiez ${res.data?.destination_masked || otpDestination.trim()}.`,
+      })
     } else {
-      setError(res.error || 'Code invalide.')
+      setOtpError(res.error || "Impossible d'envoyer le code.")
+    }
+  }
+
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault()
+    if (!otpCode.trim()) return
+    setOtpLoading(true)
+    setOtpError(null)
+    const res = await verifyOtp({
+      channel: otpChannel,
+      destination: otpDestination.trim(),
+      purpose: 'login',
+      code: otpCode.trim(),
+      display_name: otpName.trim(),
+      device_label: 'Web',
+    })
+    setOtpLoading(false)
+    if (res.success) {
+      toast.success('Compte cree')
+      router.push(destinationAfter)
+    } else {
+      setOtpError(res.error || 'Code invalide.')
     }
   }
 
@@ -69,121 +112,204 @@ function RegisterInner() {
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Sprout className="h-6 w-6" strokeWidth={2} />
+            <UserPlus className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
           </span>
-          <h1 className="mt-4 font-display text-2xl font-bold tracking-tight">Créer un compte</h1>
+          <h1 className="mt-4 font-display text-2xl font-bold tracking-tight">Creer un compte</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Aucun mot de passe requis, nous vous envoyons un code par e-mail.
+            Achetez et vendez librement sur Dounia Market.
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-          {step === 'info' ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+          <Tabs defaultValue="password">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="password">Mot de passe</TabsTrigger>
+              <TabsTrigger value="otp">Code OTP</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="password" className="mt-6">
+              <form onSubmit={handleRegister} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="firstName">Prénom</Label>
+                  <Label htmlFor="reg-name">Nom complet</Label>
                   <Input
-                    id="firstName"
+                    id="reg-name"
                     required
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    autoComplete="given-name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Ex: Moussa Mahamat"
+                    autoComplete="name"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="lastName">Nom</Label>
+                  <Label htmlFor="reg-email">Adresse e-mail</Label>
                   <Input
-                    id="lastName"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Optionnel"
-                    autoComplete="family-name"
+                    id="reg-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="vous@exemple.com"
+                    autoComplete="email"
                   />
                 </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="email">Adresse e-mail</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="vous@exemple.com"
-                  autoComplete="email"
-                />
-              </div>
-              {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                    Envoi
-                  </>
-                ) : (
-                  <>
-                    <Mail className="h-4 w-4" strokeWidth={1.75} />
-                    Recevoir un code
-                  </>
-                )}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerify} className="space-y-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('info')
-                  setError(null)
-                }}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-                Modifier mes informations
-              </button>
-              <div className="space-y-1.5">
-                <Label htmlFor="code">Code de vérification</Label>
-                <Input
-                  id="code"
-                  inputMode="numeric"
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="Code à 6 chiffres"
-                  autoComplete="one-time-code"
-                />
-                <p className="text-xs text-muted-foreground">Envoyé à {email}.</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="phone">Téléphone</Label>
-                <Input
-                  id="phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Optionnel"
-                  autoComplete="tel"
-                />
-              </div>
-              {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                    Vérification
-                  </>
-                ) : (
-                  'Créer mon compte'
-                )}
-              </Button>
-            </form>
-          )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="reg-phone">Telephone (optionnel si e-mail fourni)</Label>
+                  <Input
+                    id="reg-phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+235 66 00 00 00"
+                    autoComplete="tel"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="reg-password">Mot de passe</Label>
+                  <Input
+                    id="reg-password"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="8 caracteres minimum"
+                    autoComplete="new-password"
+                  />
+                </div>
+                {regError && <p className="text-sm font-medium text-destructive">{regError}</p>}
+                <Button type="submit" className="w-full" disabled={regLoading}>
+                  {regLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Creation en cours
+                    </>
+                  ) : (
+                    'Creer mon compte'
+                  )}
+                </Button>
+              </form>
+            </TabsContent>
+
+            <TabsContent value="otp" className="mt-6">
+              {otpStep === 'info' ? (
+                <form onSubmit={handleSendOtp} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={otpChannel === 'email' ? 'default' : 'outline'}
+                      onClick={() => {
+                        setOtpChannel('email')
+                        setOtpDestination('')
+                      }}
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      E-mail
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={otpChannel === 'phone' ? 'default' : 'outline'}
+                      onClick={() => {
+                        setOtpChannel('phone')
+                        setOtpDestination('')
+                      }}
+                    >
+                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                      SMS
+                    </Button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="otp-reg-name">Nom complet</Label>
+                    <Input
+                      id="otp-reg-name"
+                      required
+                      value={otpName}
+                      onChange={(e) => setOtpName(e.target.value)}
+                      placeholder="Ex: Halime Saleh"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="otp-reg-dest">
+                      {otpChannel === 'email' ? 'Adresse e-mail' : 'Numero de telephone'}
+                    </Label>
+                    <Input
+                      id="otp-reg-dest"
+                      type={otpChannel === 'email' ? 'email' : 'tel'}
+                      required
+                      value={otpDestination}
+                      onChange={(e) => setOtpDestination(e.target.value)}
+                      placeholder={
+                        otpChannel === 'email' ? 'vous@exemple.com' : '+235 66 00 00 00'
+                      }
+                    />
+                  </div>
+                  {otpError && <p className="text-sm font-medium text-destructive">{otpError}</p>}
+                  <Button type="submit" className="w-full" disabled={otpLoading}>
+                    {otpLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Envoi
+                      </>
+                    ) : (
+                      'Recevoir un code'
+                    )}
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpStep('info')
+                      setOtpError(null)
+                    }}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    Modifier mes informations
+                  </button>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="otp-reg-code">Code a 6 chiffres</Label>
+                    <Input
+                      id="otp-reg-code"
+                      inputMode="numeric"
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="123456"
+                      autoComplete="one-time-code"
+                      className="font-mono tracking-widest"
+                    />
+                    <p className="text-xs text-muted-foreground">Envoye a {otpDestination}.</p>
+                  </div>
+                  {otpError && <p className="text-sm font-medium text-destructive">{otpError}</p>}
+                  <Button type="submit" className="w-full" disabled={otpLoading}>
+                    {otpLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Verification
+                      </>
+                    ) : (
+                      'Valider mon compte'
+                    )}
+                  </Button>
+                </form>
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          Déjà inscrit ?{' '}
-          <Link href="/auth/login" className="font-semibold text-primary hover:underline">
+          Deja inscrit ?{' '}
+          <Link
+            href={
+              nextRaw
+                ? `/auth/login?next=${encodeURIComponent(destinationAfter)}`
+                : '/auth/login'
+            }
+            className="font-semibold text-primary hover:underline"
+          >
             Se connecter
           </Link>
         </p>

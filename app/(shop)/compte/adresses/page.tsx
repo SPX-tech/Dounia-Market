@@ -1,127 +1,179 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Loader2, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { v2Addresses } from '@/lib/v2/client'
+import type { DeliveryAddress } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
-import type { Address } from '@/lib/types'
+import { COUNTRY_OPTIONS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Select as RadixSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 type Draft = {
   id?: string
   label: string
-  recipientName: string
+  recipient_name: string
   phone: string
-  line1: string
+  country_code: string
   city: string
-  country: string
-  isDefault: boolean
+  district: string
+  address_line: string
+  notes: string
+  is_default: boolean
 }
 
 const EMPTY: Draft = {
   label: '',
-  recipientName: '',
+  recipient_name: '',
   phone: '',
-  line1: '',
+  country_code: 'TD',
   city: "N'Djamena",
-  country: 'Tchad',
-  isDefault: false,
-}
-
-function genId() {
-  return `addr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  district: '',
+  address_line: '',
+  notes: '',
+  is_default: false,
 }
 
 export default function AdressesPage() {
-  const user = useAuth((s) => s.user)
-  const status = useAuth((s) => s.status)
-  const saveAddresses = useAuth((s) => s.saveAddresses)
-
-  const addresses: Address[] = user?.addresses ?? []
+  const authStatus = useAuth((s) => s.status)
+  const [addresses, setAddresses] = useState<DeliveryAddress[]>([])
+  const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const loading = status === 'idle' || status === 'loading' || !user
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await v2Addresses.list()
+      setAddresses(res.addresses ?? [])
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Impossible de charger les adresses.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return
+    let active = true
+    v2Addresses
+      .list()
+      .then((res) => {
+        if (active) setAddresses(res.addresses ?? [])
+      })
+      .catch((err) => {
+        if (active) {
+          toast.error(err instanceof Error ? err.message : 'Impossible de charger les adresses.')
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [authStatus])
 
   function startAdd() {
-    setEditing({ ...EMPTY, isDefault: addresses.length === 0 })
+    setEditing({ ...EMPTY, is_default: addresses.length === 0 })
   }
 
-  function startEdit(a: Address) {
+  function startEdit(a: DeliveryAddress) {
     setEditing({
       id: a.id,
-      label: a.label ?? '',
-      recipientName: a.recipientName ?? '',
-      phone: a.phone ?? '',
-      line1: a.line1 ?? '',
-      city: a.city ?? '',
-      country: a.country ?? '',
-      isDefault: a.isDefault ?? false,
+      label: a.label,
+      recipient_name: a.recipient_name,
+      phone: a.phone,
+      country_code: a.country_code || 'TD',
+      city: a.city,
+      district: a.district ?? '',
+      address_line: a.address_line,
+      notes: a.notes ?? '',
+      is_default: a.is_default,
     })
-  }
-
-  async function commit(next: Address[]) {
-    setSaving(true)
-    const res = await saveAddresses(next)
-    setSaving(false)
-    return res.success
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     if (!editing) return
-    if (!editing.recipientName.trim() || !editing.line1.trim() || !editing.city.trim()) {
-      toast.error('Renseignez au moins le destinataire, l\'adresse et la ville.')
+    if (
+      !editing.recipient_name.trim() ||
+      !editing.phone.trim() ||
+      !editing.address_line.trim() ||
+      !editing.city.trim()
+    ) {
+      toast.error("Renseignez le destinataire, le telephone, l'adresse et la ville.")
       return
     }
-    const entry: Address = {
-      id: editing.id ?? genId(),
-      label: editing.label.trim() || undefined,
-      recipientName: editing.recipientName.trim(),
-      phone: editing.phone.trim() || undefined,
-      line1: editing.line1.trim(),
-      city: editing.city.trim(),
-      country: editing.country.trim() || undefined,
-      isDefault: editing.isDefault,
-    }
 
-    let next = editing.id
-      ? addresses.map((a) => (a.id === editing.id ? entry : a))
-      : [...addresses, entry]
+    setSaving(true)
+    try {
+      const payload = {
+        label: editing.label.trim() || editing.recipient_name.trim(),
+        recipient_name: editing.recipient_name.trim(),
+        phone: editing.phone.trim(),
+        country_code: editing.country_code || 'TD',
+        city: editing.city.trim(),
+        district: editing.district.trim() || undefined,
+        address_line: editing.address_line.trim(),
+        notes: editing.notes.trim() || undefined,
+        is_default: editing.is_default,
+      }
 
-    // Only one default.
-    if (entry.isDefault) {
-      next = next.map((a) => (a.id === entry.id ? a : { ...a, isDefault: false }))
-    }
-
-    const ok = await commit(next)
-    if (ok) {
-      toast.success(editing.id ? 'Adresse mise à jour' : 'Adresse ajoutée')
+      if (editing.id) {
+        await v2Addresses.update(editing.id, payload)
+        toast.success('Adresse mise a jour')
+      } else {
+        await v2Addresses.create(payload)
+        toast.success('Adresse ajoutee')
+      }
       setEditing(null)
-    } else {
-      toast.error("L'enregistrement a échoué")
+      await load()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "L'enregistrement a echoue.")
+    } finally {
+      setSaving(false)
     }
   }
 
-  async function handleDelete(id?: string) {
-    if (!id) return
-    const next = addresses.filter((a) => a.id !== id)
-    const ok = await commit(next)
-    if (ok) toast.success('Adresse supprimée')
-    else toast.error('La suppression a échoué')
+  async function handleDelete(id: string) {
+    setSaving(true)
+    try {
+      await v2Addresses.remove(id)
+      setAddresses((prev) => prev.filter((a) => a.id !== id))
+      toast.success('Adresse supprimee')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'La suppression a echoue.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  async function makeDefault(id?: string) {
-    if (!id) return
-    const next = addresses.map((a) => ({ ...a, isDefault: a.id === id }))
-    const ok = await commit(next)
-    if (ok) toast.success('Adresse par défaut mise à jour')
+  async function makeDefault(id: string) {
+    setSaving(true)
+    try {
+      await v2Addresses.update(id, { is_default: true })
+      await load()
+      toast.success('Adresse par defaut mise a jour')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Mise a jour impossible.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -131,25 +183,25 @@ export default function AdressesPage() {
           href="/compte"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           Mon compte
         </Link>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight">Mes adresses</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Gérez les adresses de livraison de vos proches.
+              Gerez les adresses de livraison de vos proches et vos points de retrait.
             </p>
           </div>
           {!editing && !loading && (
             <Button onClick={startAdd}>
-              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Ajouter
             </Button>
           )}
         </div>
 
-        {loading ? (
+        {loading || authStatus === 'idle' || authStatus === 'loading' ? (
           <div className="mt-8 space-y-4">
             {Array.from({ length: 2 }).map((_, i) => (
               <Skeleton key={i} className="h-32 rounded-2xl" />
@@ -161,83 +213,118 @@ export default function AdressesPage() {
             className="mt-8 space-y-5 rounded-2xl border border-border bg-card p-6 shadow-soft"
           >
             <h2 className="font-display text-lg font-semibold">
-              {editing.id ? 'Modifier l\'adresse' : 'Nouvelle adresse'}
+              {editing.id ? "Modifier l'adresse" : 'Nouvelle adresse'}
             </h2>
             <div className="space-y-1.5">
-              <Label htmlFor="label">Libellé</Label>
+              <Label htmlFor="addr-label">Libelle</Label>
               <Input
-                id="label"
+                id="addr-label"
                 value={editing.label}
                 onChange={(e) => setEditing({ ...editing, label: e.target.value })}
-                placeholder="Maison, Famille..."
+                placeholder="Maison, Famille, Bureau..."
               />
             </div>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="recipientName">Destinataire</Label>
+                <Label htmlFor="addr-recipient">Destinataire</Label>
                 <Input
-                  id="recipientName"
-                  value={editing.recipientName}
-                  onChange={(e) => setEditing({ ...editing, recipientName: e.target.value })}
+                  id="addr-recipient"
+                  value={editing.recipient_name}
+                  onChange={(e) => setEditing({ ...editing, recipient_name: e.target.value })}
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="phone">Téléphone</Label>
+                <Label htmlFor="addr-phone">Telephone</Label>
                 <Input
-                  id="phone"
+                  id="addr-phone"
                   type="tel"
                   value={editing.phone}
                   onChange={(e) => setEditing({ ...editing, phone: e.target.value })}
-                  placeholder="Optionnel"
+                  placeholder="+235 66 00 00 00"
+                  required
                 />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="line1">Adresse</Label>
+              <Label htmlFor="addr-line">Adresse complete</Label>
               <Input
-                id="line1"
-                value={editing.line1}
-                onChange={(e) => setEditing({ ...editing, line1: e.target.value })}
-                placeholder="Quartier, rue, repères..."
+                id="addr-line"
+                value={editing.address_line}
+                onChange={(e) => setEditing({ ...editing, address_line: e.target.value })}
+                placeholder="Rue, avenue, repere..."
                 required
               />
             </div>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label htmlFor="city">Ville</Label>
+                <Label htmlFor="addr-district">Quartier</Label>
                 <Input
-                  id="city"
+                  id="addr-district"
+                  value={editing.district}
+                  onChange={(e) => setEditing({ ...editing, district: e.target.value })}
+                  placeholder="Moursal, Chagoua..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="addr-city">Ville</Label>
+                <Input
+                  id="addr-city"
                   value={editing.city}
                   onChange={(e) => setEditing({ ...editing, city: e.target.value })}
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="country">Pays</Label>
-                <Input
-                  id="country"
-                  value={editing.country}
-                  onChange={(e) => setEditing({ ...editing, country: e.target.value })}
-                />
+                <Label>Pays</Label>
+                <RadixSelect
+                  value={editing.country_code}
+                  onValueChange={(v) => setEditing({ ...editing, country_code: v })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </RadixSelect>
               </div>
             </div>
-            <label className="flex items-center gap-2.5 text-sm">
-              <Checkbox
-                checked={editing.isDefault}
-                onCheckedChange={(v) => setEditing({ ...editing, isDefault: v === true })}
+            <div className="space-y-1.5">
+              <Label htmlFor="addr-notes">Instructions de livraison (optionnel)</Label>
+              <Textarea
+                id="addr-notes"
+                rows={2}
+                value={editing.notes}
+                onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
+                placeholder="Repere, horaire de presence..."
               />
-              Définir comme adresse par défaut
+            </div>
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+              <Checkbox
+                checked={editing.is_default}
+                onCheckedChange={(v) => setEditing({ ...editing, is_default: v === true })}
+              />
+              Definir comme adresse par defaut
             </label>
 
             <div className="flex justify-end gap-3">
-              <Button type="button" variant="ghost" onClick={() => setEditing(null)} disabled={saving}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setEditing(null)}
+                disabled={saving}
+              >
                 Annuler
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                     Enregistrement
                   </>
                 ) : (
@@ -249,14 +336,14 @@ export default function AdressesPage() {
         ) : addresses.length === 0 ? (
           <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-              <MapPin className="h-6 w-6" strokeWidth={1.75} />
+              <MapPin className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <p className="mt-4 font-display text-lg font-semibold">Aucune adresse enregistrée</p>
+            <p className="mt-4 font-display text-lg font-semibold">Aucune adresse enregistree</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Ajoutez l'adresse de la personne qui recevra vos commandes à N'Djamena.
+              Ajoutez une adresse pour accelerer vos prochaines commandes.
             </p>
             <Button className="mt-6" onClick={startAdd}>
-              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Ajouter une adresse
             </Button>
           </div>
@@ -267,32 +354,39 @@ export default function AdressesPage() {
                 key={a.id}
                 className={cn(
                   'rounded-2xl border bg-card p-5',
-                  a.isDefault ? 'border-primary/40' : 'border-border',
+                  a.is_default ? 'border-primary/40' : 'border-border',
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold">{a.label || a.recipientName || 'Adresse'}</p>
-                      {a.isDefault && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold">{a.label || a.recipient_name}</p>
+                      {a.is_default && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                          <Star className="h-3 w-3 fill-primary" strokeWidth={1.75} />
-                          Par défaut
+                          <Star className="h-3 w-3 fill-primary" strokeWidth={1.75} aria-hidden="true" />
+                          Par defaut
                         </span>
                       )}
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {a.recipientName && <span className="text-foreground">{a.recipientName}</span>}
-                      {a.recipientName && a.phone && ' - '}
-                      {a.phone}
+                      <span className="text-foreground">{a.recipient_name}</span>
+                      {a.phone ? ` - ${a.phone}` : ''}
                     </p>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                      {[a.line1, a.city, a.country].filter(Boolean).join(', ')}
+                      {[a.address_line, a.district, a.city, a.country_code]
+                        .filter(Boolean)
+                        .join(', ')}
                     </p>
+                    {a.notes && <p className="mt-1 text-xs italic text-muted-foreground">{a.notes}</p>}
                   </div>
                   <div className="flex shrink-0 gap-1">
-                    <Button variant="ghost" size="icon" aria-label="Modifier" onClick={() => startEdit(a)}>
-                      <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Modifier"
+                      onClick={() => startEdit(a)}
+                    >
+                      <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -301,18 +395,18 @@ export default function AdressesPage() {
                       onClick={() => handleDelete(a.id)}
                       disabled={saving}
                     >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
-                {!a.isDefault && (
+                {!a.is_default && (
                   <button
                     type="button"
                     onClick={() => makeDefault(a.id)}
                     disabled={saving}
                     className="mt-3 text-sm font-medium text-primary hover:underline disabled:opacity-50"
                   >
-                    Définir par défaut
+                    Definir par defaut
                   </button>
                 )}
               </div>

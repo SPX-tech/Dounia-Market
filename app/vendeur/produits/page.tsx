@@ -1,133 +1,482 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import {
   Package,
   PlusCircle,
   Search,
-  CheckCircle2,
   Trash2,
-  Edit,
+  Pencil,
   ExternalLink,
+  Rocket,
+  CheckCircle2,
+  RotateCcw,
+  Upload,
+  Loader2,
+  X,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { merchantApi } from '@/lib/merchant'
+import { v2Catalog, v2UploadListingMedia } from '@/lib/v2/client'
 import {
+  formatMinor,
+  minorToMajorInput,
+  parseMajorToMinor,
+  SUPPORTED_CURRENCIES,
+} from '@/lib/v2/money'
+import type {
+  Category,
+  CurrencyCode,
+  FulfillmentMode,
+  ListingCondition,
+  ListingMedia,
+  ListingSummary,
+  ListingType,
+} from '@/lib/v2/types'
+import {
+  ALL_CONDITIONS,
+  ALL_FULFILLMENT_MODES,
+  ALL_LISTING_TYPES,
+  CONDITION_LABELS,
+  EmptyState,
+  FULFILLMENT_LABELS,
+  LISTING_TYPE_LABELS,
+  LoadingRows,
   PageHeader,
   StatusBadge,
-  LoadingRows,
-  EmptyState,
   formatCurrency,
+  getErrorMessage,
 } from '@/components/merchant/merchant-kit'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { toast } from 'sonner'
+import { Label } from '@/components/ui/label'
+import {
+  Select as UiSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+
+const STATUS_TABS = [
+  { id: 'all', label: 'Toutes' },
+  { id: 'active', label: 'Actives' },
+  { id: 'draft', label: 'Brouillons' },
+  { id: 'paused', label: 'En pause' },
+  { id: 'reserved', label: 'Réservées' },
+  { id: 'sold', label: 'Vendues' },
+  { id: 'removed', label: 'Retirées' },
+] as const
+
+interface EditFormState {
+  title: string
+  description: string
+  category_id: string
+  condition: ListingCondition
+  listing_type: ListingType
+  currency: CurrencyCode
+  priceMajor: string
+  stockQty: string
+  is_negotiable: boolean
+  fulfillment_modes: FulfillmentMode[]
+  city: string
+  district: string
+}
 
 export default function MerchantProductsPage() {
-  const token = useAuth((s) => s.token)
-  const [products, setProducts] = useState<any[]>([])
+  const authStatus = useAuth((s) => s.status)
+
+  const [listings, setListings] = useState<ListingSummary[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedStatus, setSelectedStatus] = useState<string>('all')
-  const [updatingStockId, setUpdatingStockId] = useState<number | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  const fetchProducts = async () => {
-    if (!token) return
+  const [editing, setEditing] = useState<ListingSummary | null>(null)
+  const [editForm, setEditForm] = useState<EditFormState | null>(null)
+  const [editMedia, setEditMedia] = useState<ListingMedia[]>([])
+  const [loadingMedia, setLoadingMedia] = useState(false)
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const [deleting, setDeleting] = useState<ListingSummary | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  const [relisting, setRelisting] = useState<ListingSummary | null>(null)
+  const [relistQty, setRelistQty] = useState('1')
+  const [confirmingRelist, setConfirmingRelist] = useState(false)
+
+  const reloadListings = useCallback(async (statusFilter: string) => {
     setLoading(true)
     try {
-      const res = await merchantApi.products(token, {
-        q: search || undefined,
-        status: selectedStatus !== 'all' ? selectedStatus : undefined,
+      const res = await v2Catalog.listMyListings({
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+        limit: 100,
       })
-      const list = res?.data || []
-      setProducts(Array.isArray(list) ? list : [])
-    } catch {
-      toast.error('Erreur lors du chargement des produits.')
+      setListings(res.items ?? [])
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Erreur lors du chargement des annonces.'))
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    fetchProducts()
-  }, [token, selectedStatus])
+    if (authStatus !== 'authenticated') return
+    let active = true
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    fetchProducts()
-  }
+    Promise.allSettled([
+      v2Catalog.listMyListings({
+        status: selectedStatus !== 'all' ? selectedStatus : undefined,
+        limit: 100,
+      }),
+      v2Catalog.listCategories(),
+    ])
+      .then(([listRes, catRes]) => {
+        if (!active) return
+        if (listRes.status === 'fulfilled') {
+          setListings(listRes.value.items ?? [])
+        } else {
+          toast.error(getErrorMessage(listRes.reason, 'Erreur lors du chargement des annonces.'))
+        }
+        if (catRes.status === 'fulfilled') {
+          setCategories(catRes.value.items ?? [])
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
 
-  const handleStockUpdate = async (productId: number, newStock: number) => {
-    if (!token || Number.isNaN(newStock) || newStock < 0) return
-    setUpdatingStockId(productId)
+    return () => {
+      active = false
+    }
+  }, [authStatus, selectedStatus])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return listings
+    return listings.filter(
+      (l) =>
+        l.title.toLowerCase().includes(q) ||
+        l.slug.toLowerCase().includes(q) ||
+        l.city.toLowerCase().includes(q) ||
+        (l.category?.name || '').toLowerCase().includes(q),
+    )
+  }, [listings, search])
+
+  const handlePublish = async (listing: ListingSummary) => {
+    setBusyId(listing.id)
     try {
-      await merchantApi.productStock(token, productId, newStock)
-      setProducts((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, stock_quantity: newStock } : p)),
-      )
-      toast.success('Stock mis à jour avec succès.')
-    } catch {
-      toast.error('Impossible de modifier le stock.')
+      const updated = await v2Catalog.publishListing(listing.id)
+      setListings((prev) => prev.map((l) => (l.id === listing.id ? { ...l, ...updated } : l)))
+      toast.success('Annonce publiée.')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de publier cette annonce.'))
     } finally {
-      setUpdatingStockId(null)
+      setBusyId(null)
     }
   }
 
-  const handleDelete = async (productId: number) => {
-    if (!token || !confirm('Êtes-vous sûr de vouloir supprimer ce produit ?')) return
+  const handleMarkSold = async (listing: ListingSummary) => {
+    setBusyId(listing.id)
     try {
-      await merchantApi.productDelete(token, productId)
-      setProducts((prev) => prev.filter((p) => p.id !== productId))
-      toast.success('Produit retiré du catalogue.')
+      const updated = await v2Catalog.markListingSold(listing.id)
+      setListings((prev) => prev.map((l) => (l.id === listing.id ? { ...l, ...updated } : l)))
+      toast.success('Annonce marquée comme vendue.')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de marquer cette annonce comme vendue.'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const openRelist = (listing: ListingSummary) => {
+    setRelisting(listing)
+    setRelistQty(String(Math.max(1, listing.stock_qty || 1)))
+  }
+
+  const handleConfirmRelist = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!relisting) return
+    const qty = Number.parseInt(relistQty, 10)
+    if (!Number.isInteger(qty) || qty < 1) {
+      toast.error('Indiquez une quantité valide (au moins 1).')
+      return
+    }
+    setConfirmingRelist(true)
+    try {
+      const updated = await v2Catalog.relistListing(relisting.id, { stock_qty: qty })
+      setListings((prev) => prev.map((l) => (l.id === relisting.id ? { ...l, ...updated } : l)))
+      toast.success('Annonce remise en vente.')
+      setRelisting(null)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de remettre en vente cette annonce.'))
+    } finally {
+      setConfirmingRelist(false)
+    }
+  }
+
+  const openEdit = async (listing: ListingSummary) => {
+    setEditing(listing)
+    setEditForm({
+      title: listing.title,
+      description: listing.description || '',
+      category_id: listing.category_id,
+      condition: listing.condition,
+      listing_type: listing.listing_type,
+      currency: listing.currency,
+      priceMajor: minorToMajorInput(listing.price_minor, listing.currency),
+      stockQty: String(listing.stock_qty),
+      is_negotiable: listing.is_negotiable,
+      fulfillment_modes:
+        listing.fulfillment_modes && listing.fulfillment_modes.length > 0
+          ? [...listing.fulfillment_modes]
+          : ['pickup'],
+      city: listing.city,
+      district: listing.district || '',
+    })
+    setEditMedia([])
+    setLoadingMedia(true)
+    try {
+      const detail = await v2Catalog.getListing(listing.id)
+      setEditMedia(detail.media ?? [])
     } catch {
-      toast.error('Impossible de supprimer le produit.')
+      setEditMedia(listing.primary_media ? [listing.primary_media] : [])
+    } finally {
+      setLoadingMedia(false)
+    }
+  }
+
+  const toggleEditFulfillment = (mode: FulfillmentMode, checked: boolean) => {
+    setEditForm((prev) => {
+      if (!prev) return prev
+      const next = checked
+        ? Array.from(new Set([...prev.fulfillment_modes, mode]))
+        : prev.fulfillment_modes.filter((m) => m !== mode)
+      return { ...prev, fulfillment_modes: next }
+    })
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editing || !editForm) return
+
+    if (!editForm.title.trim()) {
+      toast.error('Le titre est requis.')
+      return
+    }
+    if (!editForm.city.trim()) {
+      toast.error('La ville est requise.')
+      return
+    }
+    if (editForm.fulfillment_modes.length === 0) {
+      toast.error('Sélectionnez au moins un mode de remise.')
+      return
+    }
+
+    let priceMinor: number
+    try {
+      priceMinor = parseMajorToMinor(editForm.priceMajor, editForm.currency)
+      if (priceMinor <= 0) {
+        toast.error('Le prix doit être supérieur à 0.')
+        return
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Prix invalide.')
+      return
+    }
+
+    const stockQty = Number.parseInt(editForm.stockQty, 10)
+    if (!Number.isInteger(stockQty) || stockQty < 0) {
+      toast.error('La quantité en stock doit être un entier positif ou nul.')
+      return
+    }
+
+    setSavingEdit(true)
+    try {
+      const updated = await v2Catalog.updateListing(editing.id, {
+        category_id: editForm.category_id,
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
+        condition: editForm.condition,
+        listing_type: editForm.listing_type,
+        currency: editForm.currency,
+        price_minor: priceMinor,
+        stock_qty: stockQty,
+        is_negotiable: editForm.is_negotiable,
+        fulfillment_modes: editForm.fulfillment_modes,
+        city: editForm.city.trim(),
+        district: editForm.district.trim() || undefined,
+        clear_district: !editForm.district.trim() && Boolean(editing.district),
+      })
+      const cat = categories.find((c) => c.id === updated.category_id)
+      setListings((prev) =>
+        prev.map((l) =>
+          l.id === editing.id
+            ? {
+                ...l,
+                ...updated,
+                category: cat ? { id: cat.id, slug: cat.slug, name: cat.name } : l.category,
+              }
+            : l,
+        ),
+      )
+      toast.success('Annonce mise à jour.')
+      setEditing(null)
+      setEditForm(null)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de modifier cette annonce.'))
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  const handleUploadEditMedia = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || [])
+    if (!editing || files.length === 0) return
+
+    setUploadingMedia(true)
+    try {
+      const uploaded: ListingMedia[] = []
+      for (let i = 0; i < files.length; i += 1) {
+        const media = await v2UploadListingMedia(editing.id, files[i], {
+          isPrimary: editMedia.length === 0 && i === 0,
+          sortOrder: editMedia.length + i,
+        })
+        uploaded.push(media)
+      }
+      const nextMedia = [...editMedia, ...uploaded]
+      setEditMedia(nextMedia)
+      const primary = nextMedia.find((m) => m.is_primary) || nextMedia[0]
+      setListings((prev) =>
+        prev.map((l) =>
+          l.id === editing.id
+            ? { ...l, media_count: nextMedia.length, primary_media: primary }
+            : l,
+        ),
+      )
+      toast.success(`${uploaded.length} photo(s) ajoutée(s).`)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Erreur lors du téléversement des photos.'))
+    } finally {
+      setUploadingMedia(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  const handleDeleteEditMedia = async (mediaId: string) => {
+    if (!editing) return
+    try {
+      await v2Catalog.deleteMedia(editing.id, mediaId)
+      const nextMedia = editMedia.filter((m) => m.id !== mediaId)
+      setEditMedia(nextMedia)
+      const primary = nextMedia.find((m) => m.is_primary) || nextMedia[0]
+      setListings((prev) =>
+        prev.map((l) =>
+          l.id === editing.id
+            ? { ...l, media_count: nextMedia.length, primary_media: primary }
+            : l,
+        ),
+      )
+      toast.success('Photo supprimée.')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de supprimer cette photo.'))
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleting) return
+    setConfirmingDelete(true)
+    try {
+      await v2Catalog.deleteListing(deleting.id)
+      setListings((prev) => prev.filter((l) => l.id !== deleting.id))
+      toast.success('Annonce supprimée.')
+      setDeleting(null)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de supprimer cette annonce.'))
+    } finally {
+      setConfirmingDelete(false)
+    }
+  }
+
+  let editPricePreview: string | null = null
+  let editPriceError: string | null = null
+  if (editForm && editForm.priceMajor.trim()) {
+    try {
+      const minor = parseMajorToMinor(editForm.priceMajor, editForm.currency)
+      editPricePreview = formatMinor(minor, editForm.currency)
+    } catch (err) {
+      editPriceError = err instanceof Error ? err.message : 'Prix invalide'
     }
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Gestion de mes Produits"
-        subtitle="Consultez vos articles, gérez les niveaux de stock et publiez de nouvelles références."
+        title="Gestion de mes annonces"
+        subtitle="Publiez, modifiez, marquez comme vendues ou remettez en vente vos articles C2C et B2C."
         action={
-          <Button asChild className="gap-2">
-            <Link href="/vendeur/produits/nouveau">
-              <PlusCircle className="h-4 w-4" />
-              Nouveau Produit
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => reloadListings(selectedStatus)}
+              disabled={loading}
+            >
+              Actualiser
+            </Button>
+            <Button asChild size="sm" className="gap-2">
+              <Link href="/vendeur/produits/nouveau">
+                <PlusCircle className="h-4 w-4" />
+                Nouvelle annonce
+              </Link>
+            </Button>
+          </div>
         }
       />
 
-      {/* Filters & Search */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
+        <div className="relative max-w-md flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            type="search"
-            placeholder="Rechercher par titre ou référence SKU..."
+            type="text"
+            placeholder="Rechercher par titre, ville ou catégorie..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 bg-card"
+            className="bg-card pl-9"
           />
-        </form>
+        </div>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-          {[
-            { id: 'all', label: 'Tous' },
-            { id: 'active', label: 'Actifs' },
-            { id: 'pending_review', label: 'En examen' },
-            { id: 'draft', label: 'Brouillons' },
-            { id: 'rejected', label: 'Rejetés' },
-          ].map((tab) => (
+          {STATUS_TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setSelectedStatus(tab.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              type="button"
+              onClick={() => {
+                if (tab.id !== selectedStatus) {
+                  setLoading(true)
+                  setSelectedStatus(tab.id)
+                }
+              }}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 selectedStatus === tab.id
-                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                  : 'bg-card text-muted-foreground hover:bg-secondary border border-border'
+                  ? 'bg-primary font-semibold text-primary-foreground shadow-xs'
+                  : 'border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
             >
               {tab.label}
@@ -136,24 +485,23 @@ export default function MerchantProductsPage() {
         </div>
       </div>
 
-      {/* Product List Table */}
-      <div className="rounded-xl border border-border bg-card shadow-soft overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
         {loading ? (
           <div className="p-6">
             <LoadingRows count={5} />
           </div>
-        ) : products.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <div className="p-12">
             <EmptyState
-              title="Aucun produit trouvé"
+              title="Aucune annonce trouvée"
               message={
                 search
                   ? 'Aucun résultat ne correspond à votre recherche.'
-                  : 'Commencez à vendre en ajoutant vos premiers articles à votre boutique.'
+                  : 'Commencez à vendre en publiant votre première annonce sur Dounia Market.'
               }
               action={
                 <Button asChild size="sm">
-                  <Link href="/vendeur/produits/nouveau">Ajouter un produit</Link>
+                  <Link href="/vendeur/produits/nouveau">Créer une annonce</Link>
                 </Button>
               }
             />
@@ -161,75 +509,139 @@ export default function MerchantProductsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+              <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-3">Article</th>
-                  <th className="px-5 py-3">Catégorie</th>
+                  <th className="px-5 py-3">Annonce</th>
+                  <th className="px-5 py-3">Type</th>
+                  <th className="px-5 py-3">Catégorie / Ville</th>
                   <th className="px-5 py-3">Prix</th>
-                  <th className="px-5 py-3">Stock Disponible</th>
-                  <th className="px-5 py-3">Statut Modération</th>
+                  <th className="px-5 py-3">Stock</th>
+                  <th className="px-5 py-3">Statut</th>
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {products.map((p) => {
-                  const categoryName = p.category?.name || p.categoryRelation?.name || 'Général'
-                  const currency = p.currency || 'XAF'
-                  const price = p.price || (p.price_minor ? p.price_minor / 100 : 0)
-
+                {filtered.map((l) => {
+                  const busy = busyId === l.id
                   return (
-                    <tr key={p.id} className="hover:bg-secondary/20 transition-colors">
+                    <tr key={l.id} className="transition-colors hover:bg-secondary/20">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-secondary/60 flex items-center justify-center border border-border">
-                            {p.thumbnail || p.media?.[0]?.url ? (
-                              <img
-                                src={p.thumbnail || p.media[0].url}
-                                alt={p.title}
-                                className="h-full w-full object-cover"
+                          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary/60">
+                            {l.primary_media?.public_url ? (
+                              <Image
+                                src={l.primary_media.public_url}
+                                alt={l.title}
+                                fill
+                                sizes="44px"
+                                unoptimized
+                                className="object-cover"
                               />
                             ) : (
                               <Package className="h-5 w-5 text-muted-foreground" />
                             )}
                           </div>
-                          <div>
-                            <p className="font-medium text-foreground line-clamp-1">{p.title}</p>
-                            <p className="text-xs text-muted-foreground font-mono">
-                              SKU: {p.sku || `#${p.id}`}
+                          <div className="min-w-0">
+                            <p className="line-clamp-1 font-medium text-foreground">{l.title}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {CONDITION_LABELS[l.condition] || l.condition}
+                              {l.is_negotiable ? ' | Négociable' : ''}
+                              {l.media_count > 0 ? ` | ${l.media_count} photo(s)` : ''}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-muted-foreground">{categoryName}</td>
-                      <td className="px-5 py-3.5 font-semibold text-foreground">
-                        {formatCurrency(price, currency)}
+                      <td className="px-5 py-3.5">
+                        <span className="rounded-md border border-border bg-secondary/50 px-2 py-0.5 text-[11px] font-semibold uppercase text-foreground">
+                          {l.listing_type}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-muted-foreground">
+                        <p className="font-medium text-foreground">{l.category?.name || '-'}</p>
+                        <p>
+                          {l.city}
+                          {l.district ? `, ${l.district}` : ''}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3.5 font-semibold text-foreground tabular-nums">
+                        {formatCurrency(l.price_minor, l.currency)}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs font-medium text-foreground tabular-nums">
+                        {l.stock_qty}
                       </td>
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min="0"
-                            defaultValue={p.stock_quantity ?? 0}
-                            disabled={updatingStockId === p.id}
-                            onBlur={(e) => {
-                              const val = parseInt(e.target.value, 10)
-                              if (!Number.isNaN(val) && val !== p.stock_quantity) {
-                                handleStockUpdate(p.id, val)
-                              }
-                            }}
-                            className="w-16 rounded border border-border bg-background px-2 py-1 text-xs text-center font-medium focus:border-primary focus:outline-none"
-                          />
-                          <span className="text-xs text-muted-foreground">unités</span>
+                        <div className="flex flex-col items-start gap-1">
+                          <StatusBadge status={l.status} />
+                          {l.moderation_status !== 'approved' && (
+                            <StatusBadge status={l.moderation_status} />
+                          )}
                         </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <StatusBadge status={p.status || 'draft'} />
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {p.slug && (
-                            <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
-                              <Link href={`/produit/${p.slug}`} target="_blank" title="Voir sur la boutique">
+                          {(l.status === 'draft' || l.status === 'paused') && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => handlePublish(l)}
+                              className="h-8 gap-1 border-accent/30 text-xs text-accent hover:bg-accent/10"
+                              title="Publier l'annonce"
+                            >
+                              <Rocket className="h-3.5 w-3.5" />
+                              Publier
+                            </Button>
+                          )}
+                          {(l.status === 'active' || l.status === 'reserved') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={busy}
+                              onClick={() => handleMarkSold(l)}
+                              className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
+                              title="Marquer vendue"
+                              aria-label="Marquer vendue"
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {(l.status === 'sold' || l.status === 'paused') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={busy}
+                              onClick={() => openRelist(l)}
+                              className="h-8 w-8 text-muted-foreground hover:text-accent"
+                              title="Remettre en vente"
+                              aria-label="Remettre en vente"
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={busy}
+                            onClick={() => openEdit(l)}
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            title="Modifier"
+                            aria-label="Modifier"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          {l.slug && (
+                            <Button
+                              asChild
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            >
+                              <Link
+                                href={`/produit/${l.slug}`}
+                                target="_blank"
+                                title="Voir sur la boutique"
+                                aria-label="Voir sur la boutique"
+                              >
                                 <ExternalLink className="h-4 w-4" />
                               </Link>
                             </Button>
@@ -237,9 +649,11 @@ export default function MerchantProductsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDelete(p.id)}
+                            disabled={busy}
+                            onClick={() => setDeleting(l)}
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
                             title="Supprimer"
+                            aria-label="Supprimer"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -253,6 +667,367 @@ export default function MerchantProductsPage() {
           </div>
         )}
       </div>
+
+      {/* Inline Edit Dialog */}
+      <Dialog
+        open={Boolean(editing && editForm)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditing(null)
+            setEditForm(null)
+          }
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-display">Modifier l'annonce</DialogTitle>
+            <DialogDescription>
+              Mettez à jour les informations, le prix, le stock ou les photos sans republier de zéro.
+            </DialogDescription>
+          </DialogHeader>
+
+          {editForm && (
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="edit-title">Titre *</Label>
+                  <Input
+                    id="edit-title"
+                    value={editForm.title}
+                    onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Catégorie *</Label>
+                  <UiSelect
+                    value={editForm.category_id}
+                    onValueChange={(v) => setEditForm({ ...editForm, category_id: v })}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Choisir une catégorie" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </UiSelect>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Type</Label>
+                  <UiSelect
+                    value={editForm.listing_type}
+                    onValueChange={(v) =>
+                      setEditForm({ ...editForm, listing_type: v as ListingType })
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ALL_LISTING_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {LISTING_TYPE_LABELS[t]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </UiSelect>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>État</Label>
+                  <UiSelect
+                    value={editForm.condition}
+                    onValueChange={(v) =>
+                      setEditForm({ ...editForm, condition: v as ListingCondition })
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ALL_CONDITIONS.map((cond) => (
+                        <SelectItem key={cond} value={cond}>
+                          {CONDITION_LABELS[cond]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </UiSelect>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Devise</Label>
+                  <UiSelect
+                    value={editForm.currency}
+                    onValueChange={(v) =>
+                      setEditForm({ ...editForm, currency: v as CurrencyCode })
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SUPPORTED_CURRENCIES.map((cur) => (
+                        <SelectItem key={cur} value={cur}>
+                          {cur}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </UiSelect>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-price">Prix ({editForm.currency}) *</Label>
+                  <Input
+                    id="edit-price"
+                    value={editForm.priceMajor}
+                    onChange={(e) => setEditForm({ ...editForm, priceMajor: e.target.value })}
+                    inputMode={
+                      editForm.currency === 'XAF' || editForm.currency === 'XOF'
+                        ? 'numeric'
+                        : 'decimal'
+                    }
+                    required
+                  />
+                  {editPriceError ? (
+                    <p className="text-xs text-destructive">{editPriceError}</p>
+                  ) : editPricePreview ? (
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Affichage: {editPricePreview}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-stock">Quantité en stock *</Label>
+                  <Input
+                    id="edit-stock"
+                    type="number"
+                    min="0"
+                    value={editForm.stockQty}
+                    onChange={(e) => setEditForm({ ...editForm, stockQty: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-city">Ville *</Label>
+                  <Input
+                    id="edit-city"
+                    value={editForm.city}
+                    onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-district">Quartier</Label>
+                  <Input
+                    id="edit-district"
+                    value={editForm.district}
+                    onChange={(e) => setEditForm({ ...editForm, district: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="edit-desc">Description</Label>
+                  <Textarea
+                    id="edit-desc"
+                    rows={3}
+                    value={editForm.description}
+                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/20 p-3 sm:col-span-2">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Prix négociable</p>
+                    <p className="text-xs text-muted-foreground">
+                      Autorise les acheteurs à vous faire une offre dans la messagerie.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={editForm.is_negotiable}
+                    onCheckedChange={(checked) =>
+                      setEditForm({ ...editForm, is_negotiable: checked })
+                    }
+                    aria-label="Prix négociable"
+                  />
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Modes de remise *</Label>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {ALL_FULFILLMENT_MODES.map((mode) => {
+                      const checked = editForm.fulfillment_modes.includes(mode)
+                      return (
+                        <label
+                          key={mode}
+                          className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-2.5 text-xs font-medium hover:bg-secondary/30"
+                        >
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(val) => toggleEditFulfillment(mode, val === true)}
+                          />
+                          <span>{FULFILLMENT_LABELS[mode]}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Photos de l'annonce</Label>
+                    <div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        hidden
+                        onChange={handleUploadEditMedia}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={uploadingMedia}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="h-8 gap-1.5 text-xs"
+                      >
+                        {uploadingMedia ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        Ajouter des photos
+                      </Button>
+                    </div>
+                  </div>
+                  {loadingMedia ? (
+                    <div className="h-16 animate-pulse rounded-lg bg-secondary/50" />
+                  ) : editMedia.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                      Aucune photo enregistrée pour cette annonce.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                      {editMedia.map((m) => (
+                        <div
+                          key={m.id}
+                          className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-secondary"
+                        >
+                          <Image
+                            src={m.public_url}
+                            alt="Photo annonce"
+                            fill
+                            sizes="96px"
+                            unoptimized
+                            className="object-cover"
+                          />
+                          {m.is_primary && (
+                            <span className="absolute bottom-1 left-1 rounded bg-primary/90 px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+                              Principale
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEditMedia(m.id)}
+                            aria-label="Supprimer la photo"
+                            title="Supprimer la photo"
+                            className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-xs hover:text-destructive"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setEditing(null)
+                    setEditForm(null)
+                  }}
+                >
+                  Annuler
+                </Button>
+                <Button type="submit" disabled={savingEdit}>
+                  {savingEdit ? 'Enregistrement...' : 'Enregistrer les modifications'}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Relist Dialog */}
+      <Dialog open={Boolean(relisting)} onOpenChange={(open) => !open && setRelisting(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">Remettre en vente</DialogTitle>
+            <DialogDescription>
+              Indiquez le stock disponible pour réactiver « {relisting?.title} ».
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmRelist} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="relist-qty">Stock à remettre en vente</Label>
+              <Input
+                id="relist-qty"
+                type="number"
+                min="1"
+                value={relistQty}
+                onChange={(e) => setRelistQty(e.target.value)}
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRelisting(null)}>
+                Annuler
+              </Button>
+              <Button type="submit" disabled={confirmingRelist}>
+                {confirmingRelist ? 'Activation...' : 'Remettre en vente'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">Supprimer l'annonce</DialogTitle>
+            <DialogDescription>
+              Voulez-vous vraiment supprimer « {deleting?.title} » ? Cette action retire définitivement l'annonce de votre catalogue.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDeleting(null)}>
+              Annuler
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={confirmingDelete}
+              onClick={handleConfirmDelete}
+            >
+              {confirmingDelete ? 'Suppression...' : 'Supprimer'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

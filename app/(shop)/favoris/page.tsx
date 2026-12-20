@@ -1,29 +1,45 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
-import { Heart, Plus, ShoppingBag, X } from 'lucide-react'
+import { Heart, MapPin, Plus, ShoppingBag, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useFavorites } from '@/stores/favorites'
 import { useCart } from '@/stores/cart'
+import { formatMinor } from '@/lib/v2/money'
+import type { FavoriteItem } from '@/lib/v2/types'
 import { Button } from '@/components/ui/button'
-import type { FavoriteItem } from '@/lib/types'
+import { Badge } from '@/components/ui/badge'
+import { getListingStatusLabel } from '@/components/shop/v2-labels'
 
 export default function FavorisPage() {
   const items = useFavorites((s) => s.items)
   const remove = useFavorites((s) => s.remove)
   const addItem = useCart((s) => s.addItem)
-  const format = useCart((s) => s.format)
 
-  function add(fav: FavoriteItem) {
-    addItem({
-      productId: fav.productId,
-      title: fav.title,
-      price: fav.price,
-      thumbnail: fav.thumbnail,
-      category: fav.category,
-    })
-    toast.success('Ajouté au panier', { description: fav.title })
+  async function add(fav: FavoriteItem) {
+    if (fav.status !== 'active') return
+    try {
+      await addItem({
+        listingId: fav.listing_id,
+        title: fav.title,
+        slug: fav.slug,
+        currency: fav.currency,
+        listPriceMinor: fav.price_minor,
+        unitPriceMinor: fav.price_minor,
+        listingStatus: fav.status,
+      })
+      toast.success('Ajoute au panier', { description: fav.title })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Ajout au panier impossible.')
+    }
+  }
+
+  async function handleRemove(listingId: string) {
+    try {
+      await remove(listingId)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Suppression impossible.')
+    }
   }
 
   return (
@@ -32,79 +48,85 @@ export default function FavorisPage() {
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Mes favoris</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {items.length > 0
-            ? `${items.length} produit${items.length > 1 ? 's' : ''} enregistré${items.length > 1 ? 's' : ''}.`
-            : 'Retrouvez ici les produits que vous mettez de côté.'}
+            ? `${items.length} annonce${items.length > 1 ? 's' : ''} enregistree${items.length > 1 ? 's' : ''}.`
+            : 'Retrouvez ici les annonces que vous mettez de cote.'}
         </p>
       </header>
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-20 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-            <Heart className="h-6 w-6" strokeWidth={1.75} />
+            <Heart className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
           </span>
           <p className="mt-4 font-display text-lg font-semibold">Aucun favori pour le moment</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Parcourez le catalogue et touchez le cœur pour garder vos produits préférés à portée de main.
+            Parcourez le catalogue et touchez le coeur pour garder vos annonces preferees a portee de main.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/catalogue">Découvrir le catalogue</Link>
+            <Link href="/catalogue">Decouvrir le catalogue</Link>
           </Button>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {items.map((fav) => {
-            const href = `/produit/${fav.productId}`
+            const href = `/produit/${encodeURIComponent(fav.slug || fav.listing_id)}`
+            const available = fav.status === 'active'
             return (
               <article
-                key={fav.productId}
+                key={fav.listing_id}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-soft"
               >
                 <div className="relative">
-                  <Link href={href} className="block aspect-square overflow-hidden bg-secondary/40">
-                    {fav.thumbnail ? (
-                      <Image
-                        src={fav.thumbnail}
-                        alt={fav.title}
-                        width={480}
-                        height={480}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-muted-foreground">
-                        <ShoppingBag className="h-8 w-8" strokeWidth={1.25} />
-                      </div>
-                    )}
+                  <Link
+                    href={href}
+                    className="flex aspect-square items-center justify-center bg-secondary/40 text-muted-foreground"
+                  >
+                    <ShoppingBag className="h-9 w-9" strokeWidth={1.25} aria-hidden="true" />
                   </Link>
+                  {!available && (
+                    <Badge className="absolute left-3 top-3 bg-foreground/85 text-[10px] text-background">
+                      {getListingStatusLabel(fav.status)}
+                    </Badge>
+                  )}
                   <button
                     type="button"
                     aria-label="Retirer des favoris"
-                    onClick={() => remove(fav.productId)}
+                    onClick={() => handleRemove(fav.listing_id)}
                     className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground backdrop-blur transition-colors hover:text-destructive"
                   >
-                    <X className="h-4 w-4" strokeWidth={1.75} />
+                    <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
 
                 <div className="flex flex-1 flex-col p-4">
-                  {fav.category && (
-                    <p className="mb-1 line-clamp-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      {fav.category}
-                    </p>
-                  )}
                   <Link href={href} className="font-medium leading-snug transition-colors hover:text-primary">
                     <h2 className="line-clamp-2 min-h-[2.5rem] text-sm">{fav.title}</h2>
                   </Link>
+                  {fav.city && (
+                    <p className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                      {fav.city}
+                    </p>
+                  )}
 
                   <div className="mt-auto flex items-end justify-between gap-2 pt-4">
-                    <span className="font-display text-lg font-bold">{format(fav.price)}</span>
-                    <button
-                      type="button"
-                      aria-label={`Ajouter ${fav.title} au panier`}
-                      onClick={() => add(fav)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground transition-transform hover:scale-105 active:scale-95"
-                    >
-                      <Plus className="h-4 w-4" strokeWidth={2.25} />
-                    </button>
+                    <span className="font-display text-lg font-bold tabular-nums">
+                      {formatMinor(fav.price_minor, fav.currency)}
+                    </span>
+                    {available ? (
+                      <button
+                        type="button"
+                        aria-label={`Ajouter ${fav.title} au panier`}
+                        onClick={() => add(fav)}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-transform hover:scale-105 active:scale-95"
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <Link href={href} className="text-xs font-semibold text-primary hover:underline">
+                        Voir
+                      </Link>
+                    )}
                   </div>
                 </div>
               </article>

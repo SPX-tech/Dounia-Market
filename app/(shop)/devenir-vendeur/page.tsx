@@ -3,369 +3,369 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { toast } from 'sonner'
 import {
   ArrowRight,
   Building2,
   CheckCircle2,
-  CreditCard,
-  FileText,
-  Globe,
-  HelpCircle,
   Loader2,
-  Lock,
-  Plane,
   ShieldCheck,
-  Smartphone,
   Store,
-  Truck,
-  Users,
+  Zap,
 } from 'lucide-react'
+import { v2Sellers } from '@/lib/v2/client'
+import { useAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useAuth } from '@/stores/auth'
-
-const schema = z.object({
-  storeName: z.string().min(3, 'Le nom de boutique doit comporter au moins 3 caractères.'),
-  sellerType: z.enum(['chad_local', 'diaspora']),
-  residenceCountry: z.string().min(2, 'Indiquez le pays de résidence.'),
-  operatingCountry: z.string().default('TD'),
-  contactEmail: z.string().email('Adresse e-mail valide requise.'),
-  contactPhone: z.string().min(6, 'Numéro de téléphone requis.'),
-  businessCategory: z.string().min(2, "Indiquez votre catégorie d'activité."),
-  settlementCurrency: z.enum(['XAF', 'EUR', 'USD', 'CAD']),
-  motivation: z.string().min(10, 'Décrivez brièvement les produits que vous souhaitez vendre.'),
-})
-
-type FormValues = z.infer<typeof schema>
+import {
+  Select as RadixSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { COUNTRY_OPTIONS, getVerificationLabel } from '@/components/shop/v2-labels'
 
 export default function DevenirVendeurPage() {
   const router = useRouter()
   const user = useAuth((s) => s.user)
-  const [submitting, setSubmitting] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
+  const seller = useAuth((s) => s.seller)
+  const authStatus = useAuth((s) => s.status)
+  const checkSession = useAuth((s) => s.checkSession)
+  const refreshSeller = useAuth((s) => s.refreshSeller)
+  const alreadySeller = useAuth((s) => s.isSeller())
 
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      sellerType: 'chad_local',
-      residenceCountry: 'TD',
-      operatingCountry: 'TD',
-      settlementCurrency: 'XAF',
-      contactEmail: user?.email || '',
-      contactPhone: user?.phone || '',
-    },
-  })
+  // Instant Tier-0 activation form
+  const [storeName, setStoreName] = useState('')
+  const [city, setCity] = useState("N'Djamena")
+  const [countryCode, setCountryCode] = useState('TD')
+  const [bio, setBio] = useState('')
+  const [activating, setActivating] = useState(false)
 
-  const selectedSellerType = watch('sellerType')
-  const selectedCurrency = watch('settlementCurrency')
+  // Optional Tier 1/2 business upgrade request
+  const [requestedTier, setRequestedTier] = useState<'1' | '2'>('1')
+  const [businessName, setBusinessName] = useState('')
+  const [taxId, setTaxId] = useState('')
+  const [upgradeCity, setUpgradeCity] = useState("N'Djamena")
+  const [upgradeCountry, setUpgradeCountry] = useState('TD')
+  const [upgradeBio, setUpgradeBio] = useState('')
+  const [upgrading, setUpgrading] = useState(false)
+  const [upgradeDone, setUpgradeDone] = useState(false)
 
-  async function onSubmit(values: FormValues) {
-    setSubmitting(true)
+  async function handleInstantActivate() {
+    if (authStatus !== 'authenticated') {
+      router.push('/auth/login?next=/devenir-vendeur')
+      return
+    }
+    setActivating(true)
     try {
-      const res = await fetch('/api/merchant-applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          legal_name: values.storeName,
-          operating_country: values.operatingCountry,
-          country_of_residence: values.residenceCountry,
-          contact_email: values.contactEmail,
-          contact_phone: values.contactPhone,
-          motivation: values.motivation,
-          supported_selling_regions: [values.operatingCountry],
-          supported_shipping_regions: ['TD'],
-          settlement_preferences: {
-            currency: values.settlementCurrency,
-            schedule: 'monthly',
-          },
-        }),
+      await v2Sellers.activate({
+        store_name: storeName.trim() || undefined,
+        city: city.trim() || undefined,
+        country_code: countryCode || 'TD',
+        bio: bio.trim() || undefined,
       })
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => null)
-        // If unauthenticated or requires direct review, display success registration message
-        if (res.status === 401) {
-          setSubmitted(true)
-          toast.success('Votre candidature a été pré-enregistrée !')
-          return
-        }
-        toast.error(errorData?.message || 'Une erreur est survenue lors de la soumission.')
-        return
-      }
-
-      setSubmitted(true)
-      toast.success('Votre candidature vendeur a été envoyée avec succès !')
-    } catch {
-      setSubmitted(true)
-      toast.success('Votre demande a bien été transmise à notre équipe commerciale.')
+      await Promise.allSettled([checkSession(true), refreshSeller()])
+      toast.success('Compte vendeur active ! Vous pouvez publier votre premiere annonce.')
+      router.push('/vendeur/produits/nouveau')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Activation vendeur impossible.')
     } finally {
-      setSubmitting(false)
+      setActivating(false)
+    }
+  }
+
+  async function handleUpgradeRequest(e: React.FormEvent) {
+    e.preventDefault()
+    if (authStatus !== 'authenticated') {
+      router.push('/auth/login?next=/devenir-vendeur')
+      return
+    }
+    setUpgrading(true)
+    try {
+      // Ensure Tier-0 seller profile exists before requesting upgrade.
+      if (!alreadySeller) {
+        await v2Sellers.activate({
+          store_name: businessName.trim() || undefined,
+          city: upgradeCity.trim() || undefined,
+          country_code: upgradeCountry,
+        })
+      }
+      await v2Sellers.upgradeRequest({
+        requested_tier: requestedTier === '2' ? 2 : 1,
+        business_name: businessName.trim() || undefined,
+        bio: upgradeBio.trim() || undefined,
+        city: upgradeCity.trim() || undefined,
+        country_code: upgradeCountry,
+        tax_id: taxId.trim() || undefined,
+      })
+      await Promise.allSettled([checkSession(true), refreshSeller()])
+      setUpgradeDone(true)
+      toast.success('Demande de verification envoyee avec succes.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Envoi de la demande impossible.')
+    } finally {
+      setUpgrading(false)
     }
   }
 
   return (
     <div className="container-page py-8 md:py-14">
-      {/* Header section */}
       <div className="mx-auto max-w-3xl text-center">
         <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
-          Espace Vendeurs & Partenaires
+          Vendre sur Dounia Market
         </Badge>
         <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
-          Développez vos ventes au Tchad et à l'international
+          Publiez vos articles en un clic
         </h1>
         <p className="mt-3 text-base text-muted-foreground sm:text-lg">
-          Rejoignez la première marketplace qui connecte les marchands locaux de N'Djamena et les créateurs de la diaspora en Europe et au Canada.
+          Tout compte acheteur peut activer le statut vendeur particulier (Tier 0) immediatement,
+          puis evoluer vers une boutique verifiee (Tier 1 ou 2).
         </p>
       </div>
 
-      {/* Grid comparison: Local vs Diaspora */}
-      <div className="mt-12 grid gap-6 md:grid-cols-2">
-        {/* Local merchant card */}
-        <div
-          onClick={() => {
-            setValue('sellerType', 'chad_local')
-            setValue('residenceCountry', 'TD')
-            setValue('settlementCurrency', 'XAF')
-          }}
-          className={`cursor-pointer rounded-2xl border p-6 transition-all ${
-            selectedSellerType === 'chad_local'
-              ? 'border-primary bg-primary/5 shadow-md ring-1 ring-primary'
-              : 'border-border bg-card hover:border-muted-foreground/30'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
-              <Store className="h-6 w-6" />
-            </div>
-            <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
-              Commerçant Local Tchad 🇹🇩
-            </Badge>
-          </div>
-
-          <h3 className="mt-5 font-display text-xl font-bold text-foreground">
-            Boutiques à N'Djamena & Provinces
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Pour les grossistes, détaillants, librairies et boutiques physiques implantées au Tchad.
-          </p>
-
-          <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground sm:text-sm">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-              <span>Versements en <strong>FCFA (XAF)</strong> via Airtel Money, Moov Money ou virement bancaire local.</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-              <span>Ramassage de vos colis directement à votre boutique par nos livreurs.</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-              <span>Visibilité auprès des familles locales et de la diaspora qui commande pour leurs proches.</span>
-            </li>
-          </ul>
-        </div>
-
-        {/* Diaspora merchant card */}
-        <div
-          onClick={() => {
-            setValue('sellerType', 'diaspora')
-            setValue('residenceCountry', 'FR')
-            setValue('settlementCurrency', 'EUR')
-          }}
-          className={`cursor-pointer rounded-2xl border p-6 transition-all ${
-            selectedSellerType === 'diaspora'
-              ? 'border-primary bg-primary/5 shadow-md ring-1 ring-primary'
-              : 'border-border bg-card hover:border-muted-foreground/30'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
-              <Plane className="h-6 w-6" />
-            </div>
-            <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20">
-              Vendeur Diaspora (Europe / Canada) 🌍
-            </Badge>
-          </div>
-
-          <h3 className="mt-5 font-display text-xl font-bold text-foreground">
-            Entrepreneurs & Marques de la Diaspora
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Pour les commerçants basés en France, en Europe ou au Canada qui expédient vers le Tchad.
-          </p>
-
-          <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground sm:text-sm">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0" />
-              <span>Versements multidevises garantis en <strong>EUR (€), USD ($) ou CAD ($)</strong> sur compte SEPA/bancaire.</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0" />
-              <span>Hub logistique et fret aérien consolidé sous 5 à 9 jours vers N'Djamena.</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0" />
-              <span>Gestion complète du dédouanement officiel et distribution du dernier kilomètre.</span>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      {/* Registration form */}
-      <div className="mx-auto mt-14 max-w-2xl">
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-soft sm:p-10">
-          {submitted ? (
-            <div className="py-8 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
-                <CheckCircle2 className="h-9 w-9" />
-              </div>
-              <h2 className="mt-5 font-display text-2xl font-bold text-foreground">
-                Candidature transmise avec succès !
+      {/* Tier-0 instant activation */}
+      <div className="mx-auto mt-10 max-w-3xl rounded-3xl border border-primary/30 bg-card p-6 shadow-soft sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Zap className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-display text-xl font-bold tracking-tight">
+                {alreadySeller ? 'Votre espace vendeur est actif' : 'Activation immediate (Tier 0)'}
               </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Notre équipe chargée des partenariats marchands étudie votre profil sous 24 à 48 heures.
-                Vous recevrez une notification par e-mail avec les accès à votre espace boutique.
+              <p className="mt-1 text-sm text-muted-foreground">
+                {alreadySeller
+                  ? `Profil actuel: Tier ${seller?.profile.tier ?? 0} (${getVerificationLabel(seller?.profile.verification_status ?? 'none')}).`
+                  : 'Sans attente ni papier requis: creez votre boutique personnelle et publiez votre premiere annonce.'}
               </p>
-              <div className="mt-8 flex justify-center gap-3">
-                <Button asChild className="bg-primary text-primary-foreground">
-                  <Link href="/catalogue">Retour au catalogue</Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href="/">Accueil</Link>
-                </Button>
-              </div>
             </div>
-          ) : (
-            <>
-              <div className="border-b border-border/60 pb-6">
-                <h2 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                  Formulaire d'inscription marchand
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                  Remplissez ce formulaire pour créer votre dossier vendeur et activer votre catalogue.
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5">
-                <Field label="Nom de votre enseigne ou boutique" error={errors.storeName?.message}>
-                  <Input {...register('storeName')} placeholder="Ex: Maison Tchad Luxe, Électro N'Djamena" />
-                </Field>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Pays de résidence" error={errors.residenceCountry?.message}>
-                    <Input {...register('residenceCountry')} placeholder="Ex: Tchad, France, Canada..." />
-                  </Field>
-
-                  <div>
-                    <Label className="mb-1.5 block text-xs font-medium text-foreground">
-                      Devise de versement préférée
-                    </Label>
-                    <Select
-                      value={selectedCurrency}
-                      onValueChange={(val) => setValue('settlementCurrency', val as any)}
-                    >
-                      <SelectTrigger className="h-10">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="XAF">FCFA (XAF) - Mobile Money & Tchad</SelectItem>
-                        <SelectItem value="EUR">Euros (EUR €) - Virement SEPA</SelectItem>
-                        <SelectItem value="USD">Dollars US (USD $) - International</SelectItem>
-                        <SelectItem value="CAD">Dollars Canadiens (CAD $) - Canada</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Adresse e-mail professionnelle" error={errors.contactEmail?.message}>
-                    <Input type="email" {...register('contactEmail')} placeholder="contact@maboutique.com" />
-                  </Field>
-
-                  <Field label="Numéro WhatsApp ou Téléphone" error={errors.contactPhone?.message}>
-                    <Input type="tel" {...register('contactPhone')} placeholder="Ex: +235 66... ou +33 7..." />
-                  </Field>
-                </div>
-
-                <Field label="Types de produits vendus" error={errors.businessCategory?.message}>
-                  <Input {...register('businessCategory')} placeholder="Ex: Produits cosmétiques, Électronique, Mode, Épicerie fine" />
-                </Field>
-
-                <Field label="Présentation de votre activité & motivation" error={errors.motivation?.message}>
-                  <Textarea
-                    {...register('motivation')}
-                    rows={3}
-                    placeholder="Détaillez brièvement votre stock, vos délais habituels et votre capacité d'expédition."
-                  />
-                </Field>
-
-                <div className="rounded-xl bg-secondary/40 p-4 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                    <ShieldCheck className="h-4 w-4 text-primary" />
-                    Documents KYC à fournir après validation
-                  </div>
-                  <p className="mt-1">
-                    Pièce d'identité ou passeport international, attestation d'enregistrement d'entreprise (si société) et justificatif bancaire / Mobile Money pour les versements.
-                  </p>
-                </div>
-
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={submitting}
-                  className="w-full bg-accent font-semibold text-accent-foreground shadow hover:bg-accent/90"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Transmission de votre dossier...
-                    </>
-                  ) : (
-                    <>
-                      Soumettre ma candidature vendeur
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </Button>
-              </form>
-            </>
+          </div>
+          {alreadySeller && (
+            <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              Actif
+            </Badge>
           )}
         </div>
-      </div>
-    </div>
-  )
-}
 
-function Field({
-  label,
-  error,
-  className,
-  children,
-}: {
-  label: string
-  error?: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className={className}>
-      <Label className="mb-1.5 block text-xs font-medium text-foreground">{label}</Label>
-      {children}
-      {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
+        {alreadySeller ? (
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
+              <Link href="/vendeur/produits/nouveau">
+                Publier une annonce
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href="/vendeur">Ouvrir mon espace vendeur</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-6 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="tier0-store">Nom de boutique (optionnel)</Label>
+                <Input
+                  id="tier0-store"
+                  value={storeName}
+                  onChange={(e) => setStoreName(e.target.value)}
+                  placeholder={user ? `Boutique de ${user.display_name}` : 'Ma boutique'}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="tier0-city">Ville</Label>
+                <Input
+                  id="tier0-city"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="N'Djamena"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Pays</Label>
+                <RadixSelect value={countryCode} onValueChange={setCountryCode}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </RadixSelect>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tier0-bio">Presentation courte (optionnel)</Label>
+              <Input
+                id="tier0-bio"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Vente d'electronique, vetements et articles du quotidien."
+              />
+            </div>
+            <Button
+              type="button"
+              size="lg"
+              onClick={handleInstantActivate}
+              disabled={activating}
+              className="w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90 sm:w-auto"
+            >
+              {activating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Activation en cours
+                </>
+              ) : (
+                <>
+                  <Store className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  {authStatus === 'authenticated'
+                    ? 'Activer et publier une annonce'
+                    : 'Se connecter et activer'}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </>
+              )}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Tier 1/2 upgrade request */}
+      <div className="mx-auto mt-10 max-w-3xl rounded-3xl border border-border bg-card p-6 shadow-soft sm:p-8">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+            <Building2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="font-display text-xl font-bold tracking-tight">
+              Passer en vendeur professionnel (Tier 1 ou Tier 2)
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Optionnel: demandez la verification de votre entreprise pour obtenir le badge verifie
+              et des plafonds etendus.
+            </p>
+          </div>
+        </div>
+
+        {upgradeDone ? (
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+            <div>
+              <p className="font-semibold text-foreground">Demande enregistree</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Notre equipe va examiner votre demande de verification. En attendant, vous pouvez
+                deja vendre depuis votre espace vendeur.
+              </p>
+              <Button asChild variant="outline" size="sm" className="mt-4">
+                <Link href="/vendeur">Aller sur mon espace vendeur</Link>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleUpgradeRequest} className="mt-6 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Niveau demande</Label>
+                <RadixSelect
+                  value={requestedTier}
+                  onValueChange={(v) => setRequestedTier(v === '2' ? '2' : '1')}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">Tier 1 - Vendeur verifie</SelectItem>
+                    <SelectItem value="2">Tier 2 - Boutique entreprise</SelectItem>
+                  </SelectContent>
+                </RadixSelect>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="upgrade-business">Nom commercial / Enseigne</Label>
+                <Input
+                  id="upgrade-business"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="Ex: Maison Tchad Luxe"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="upgrade-city">Ville</Label>
+                <Input
+                  id="upgrade-city"
+                  value={upgradeCity}
+                  onChange={(e) => setUpgradeCity(e.target.value)}
+                  placeholder="N'Djamena"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Pays</Label>
+                <RadixSelect value={upgradeCountry} onValueChange={setUpgradeCountry}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </RadixSelect>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="upgrade-tax">NIF / SIRET (optionnel)</Label>
+                <Input
+                  id="upgrade-tax"
+                  value={taxId}
+                  onChange={(e) => setTaxId(e.target.value)}
+                  placeholder="Numero fiscal"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="upgrade-bio">Activite et catalogue</Label>
+              <Textarea
+                id="upgrade-bio"
+                rows={3}
+                value={upgradeBio}
+                onChange={(e) => setUpgradeBio(e.target.value)}
+                placeholder="Presentez vos produits, vos delais et votre zone de livraison."
+              />
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                Les donnees fiscales sont stockees de facon protegee et ne sont jamais affichees
+                publiquement.
+              </span>
+            </div>
+
+            <Button type="submit" variant="outline" disabled={upgrading}>
+              {upgrading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Envoi en cours
+                </>
+              ) : (
+                'Envoyer la demande de verification'
+              )}
+            </Button>
+          </form>
+        )}
+      </div>
     </div>
   )
 }

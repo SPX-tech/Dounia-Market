@@ -1,0 +1,1165 @@
+// Canonical TypeScript contract generated from Dounia-backend docs/openapi/v2.json (OpenAPI 3.1.0).
+// Do not store raw session tokens in client state or localStorage.
+
+export type CurrencyCode = 'XAF' | 'XOF' | 'EUR' | 'USD' | 'CAD'
+
+export type UserRole = 'buyer' | 'seller' | 'admin' | 'super_admin' | (string & {})
+
+export type UserStatus = 'active' | 'suspended' | 'banned' | (string & {})
+
+export type SellerVerificationStatus = 'none' | 'pending' | 'verified' | 'rejected' | (string & {})
+
+export type StoreType = 'personal' | 'business' | (string & {})
+
+export type StoreStatus = 'active' | 'paused' | (string & {})
+
+export type ListingCondition = 'new' | 'like_new' | 'used' | 'for_parts' | (string & {})
+
+export type ListingType = 'c2c' | 'b2c' | (string & {})
+
+export type ListingStatus = 'draft' | 'active' | 'paused' | 'reserved' | 'sold' | 'removed' | (string & {})
+
+export type ModerationStatus = 'approved' | 'pending' | 'rejected' | (string & {})
+
+export type FulfillmentMode = 'pickup' | 'local_delivery' | 'shipping' | (string & {})
+
+export type ListingSort = 'relevance' | 'newest' | 'price_asc' | 'price_desc'
+
+export type OtpChannel = 'email' | 'phone'
+
+export type OtpPurpose = 'login' | 'verify_email' | 'verify_phone'
+
+export type SellerSuborderNextStatus = 'preparing' | 'ready_for_pickup' | 'shipped'
+
+export type ReportTargetType = 'listing' | 'user' | 'message'
+
+export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'dismissed' | (string & {})
+
+export type DisputeDecision = 'release_to_seller' | 'refund_buyer'
+
+export type ReviewRole = 'buyer_to_seller' | 'seller_to_buyer' | (string & {})
+
+export type MessageKind = 'text' | 'image' | 'offer' | 'system' | (string & {})
+
+export type OfferStatus = 'pending' | 'accepted' | 'declined' | 'countered' | 'expired' | 'withdrawn' | (string & {})
+
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'partially_fulfilled'
+  | 'fulfilled'
+  | 'completed'
+  | 'cancelled'
+  | 'refunded'
+  | (string & {})
+
+export type SuborderStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'preparing'
+  | 'ready_for_pickup'
+  | 'shipped'
+  | 'delivered'
+  | 'completed'
+  | 'cancelled'
+  | 'disputed'
+  | 'refunded'
+  | (string & {})
+
+export type EscrowStatus = 'held' | 'released' | 'refunded' | 'disputed' | (string & {})
+
+export type PayoutStatus = 'pending' | 'processing' | 'paid' | 'failed' | 'cancelled' | (string & {})
+
+export type WalletEntryDirection = 'credit' | 'debit' | (string & {})
+
+// ---------------------------------------------------------------------------
+// RFC 9457 Problem Details
+// ---------------------------------------------------------------------------
+
+export interface ProblemDetailItem {
+  location?: string
+  message?: string
+  value?: unknown
+}
+
+export interface ProblemDetails {
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  instance?: string
+  errors?: ProblemDetailItem[] | null
+}
+
+// ---------------------------------------------------------------------------
+// Auth, User & Session
+// ---------------------------------------------------------------------------
+
+export interface User {
+  id: string
+  display_name: string
+  email?: string
+  email_verified_at?: string
+  phone?: string
+  phone_verified_at?: string
+  avatar_url?: string
+  roles: UserRole[] | null
+  status: UserStatus
+  created_at: string
+  updated_at: string
+}
+
+export interface UserSummary {
+  id: string
+  display_name: string
+  email?: string
+  phone?: string
+  roles: UserRole[] | null
+  status: UserStatus
+  created_at: string
+  updated_at: string
+}
+
+export interface Session {
+  id: string
+  user_id: string
+  device_label?: string
+  ip_address?: string
+  user_agent?: string
+  is_current?: boolean
+  expires_at: string
+  last_used_at: string
+  revoked_at?: string
+  created_at: string
+}
+
+/** Raw upstream Go v2 auth payload (only handled server-side inside BFF routes). */
+export interface AuthResult {
+  token: string
+  expires_at: string
+  session: Session
+  user: User
+}
+
+/** Sanitized auth payload returned to the browser by Next.js BFF routes (never includes token). */
+export interface SanitizedAuthResult {
+  expires_at: string
+  session: Session
+  user: User
+}
+
+export interface RegisterRequestBody {
+  display_name: string
+  email?: string
+  phone?: string
+  password: string
+  device_label?: string
+}
+
+export interface LoginRequestBody {
+  email?: string
+  phone?: string
+  password: string
+  device_label?: string
+}
+
+export interface OtpSendRequestBody {
+  channel: OtpChannel
+  destination: string
+  purpose: OtpPurpose
+}
+
+export interface OTPSendResult {
+  sent: boolean
+  channel: string
+  destination_masked: string
+  purpose: string
+  expires_at: string
+}
+
+export interface OtpVerifyRequestBody {
+  channel: OtpChannel
+  destination: string
+  purpose: OtpPurpose
+  code: string
+  device_label?: string
+  display_name?: string
+}
+
+export interface LogoutOutputBody {
+  revoked: boolean
+}
+
+export interface LogoutAllOutputBody {
+  revoked_count: number
+}
+
+export interface SessionsListOutputBody {
+  sessions: Session[] | null
+}
+
+export interface RevokeSessionOutputBody {
+  revoked: boolean
+  session_id: string
+}
+
+export interface UpdateMeRequestBody {
+  display_name?: string
+  avatar_url?: string
+}
+
+// ---------------------------------------------------------------------------
+// Sellers & Stores
+// ---------------------------------------------------------------------------
+
+export interface Store {
+  id: string
+  owner_id: string
+  slug: string
+  name: string
+  description?: string
+  city?: string
+  country_code: string
+  store_type: StoreType
+  status: StoreStatus
+  created_at: string
+  updated_at: string
+}
+
+export interface StoreSummary {
+  id: string
+  slug: string
+  name: string
+  store_type: StoreType
+  city?: string
+  country_code: string
+}
+
+export interface PublicStoreView {
+  store: Store
+  seller_display_name: string
+  seller_tier: number
+  seller_verification_status: SellerVerificationStatus
+  seller_rating_avg_bp: number
+  seller_rating_count: number
+}
+
+export interface ListStoresOutputBody {
+  stores: Store[] | null
+}
+
+export interface CreateStoreRequestBody {
+  name: string
+  slug?: string
+  description?: string
+  city?: string
+  country_code?: string
+  store_type?: 'personal' | 'business'
+}
+
+export interface UpdateStoreRequestBody {
+  name?: string
+  description?: string
+  city?: string
+  country_code?: string
+  status?: 'active' | 'paused'
+}
+
+export interface SellerProfile {
+  user_id: string
+  tier: number
+  verification_status: SellerVerificationStatus
+  business_name?: string
+  bio?: string
+  city?: string
+  country_code: string
+  tax_id_masked?: string
+  rating_avg_bp: number
+  rating_count: number
+  response_time_sec?: number
+  created_at: string
+  updated_at: string
+}
+
+export interface SellerSummary {
+  user_id: string
+  display_name: string
+  avatar_url?: string
+  city?: string
+  country_code: string
+  tier: number
+  verification_status: SellerVerificationStatus
+  rating_avg_bp: number
+  rating_count: number
+  response_time_sec?: number
+}
+
+export interface PublicSellerProfile {
+  user_id: string
+  display_name: string
+  avatar_url?: string
+  bio?: string
+  business_name?: string
+  city?: string
+  country_code: string
+  tier: number
+  verification_status: SellerVerificationStatus
+  rating_avg_bp: number
+  rating_count: number
+  response_time_sec?: number
+  stores: Store[] | null
+  created_at: string
+}
+
+export interface SellerMeResponse {
+  profile: SellerProfile
+  roles: UserRole[] | null
+  stores: Store[] | null
+}
+
+export interface ActivateRequestBody {
+  store_name?: string
+  bio?: string
+  city?: string
+  country_code?: string
+}
+
+export interface ActivateResponse {
+  profile: SellerProfile
+  roles: UserRole[] | null
+  personal_store: Store
+  stores: Store[] | null
+}
+
+export interface UpdateSellerMeRequestBody {
+  business_name?: string
+  bio?: string
+  city?: string
+  country_code?: string
+}
+
+export interface UpgradeRequestBody {
+  requested_tier: 1 | 2
+  business_name?: string
+  bio?: string
+  city?: string
+  country_code?: string
+  tax_id?: string
+}
+
+export interface PendingSeller {
+  user_id: string
+  display_name: string
+  email?: string
+  phone?: string
+  business_name?: string
+  city?: string
+  country_code: string
+  tax_id_masked?: string
+  tier: number
+  user_status: UserStatus
+  verification_status: SellerVerificationStatus
+  updated_at: string
+}
+
+export interface ListPendingSellersOutputBody {
+  sellers: PendingSeller[] | null
+}
+
+export interface ReviewSellerInputBody {
+  decision: 'approve' | 'reject'
+  tier?: 1 | 2
+  note?: string
+}
+
+export interface SellerReviewResult {
+  user_id: string
+  tier: number
+  verification_status: SellerVerificationStatus
+  updated_at: string
+}
+
+// ---------------------------------------------------------------------------
+// Catalog: Categories, Listings & Media
+// ---------------------------------------------------------------------------
+
+export interface Category {
+  id: string
+  slug: string
+  name: string
+  parent_id?: string
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface CategorySummary {
+  id: string
+  slug: string
+  name: string
+}
+
+export interface ListCategoriesOutputBody {
+  items: Category[] | null
+}
+
+export interface CreateCategoryInputBody {
+  name: string
+  slug?: string
+  parent_id?: string
+  sort_order?: number
+  is_active?: boolean
+}
+
+export interface UpdateCategoryInputBody {
+  name?: string
+  slug?: string
+  parent_id?: string
+  clear_parent?: boolean
+  sort_order?: number
+  is_active?: boolean
+}
+
+export interface ListingMedia {
+  id: string
+  listing_id: string
+  storage_key: string
+  public_url: string
+  mime_type: string
+  size_bytes: number
+  sort_order: number
+  is_primary: boolean
+  created_at: string
+}
+
+export interface Listing {
+  id: string
+  store_id: string
+  seller_id: string
+  category_id: string
+  slug: string
+  title: string
+  description: string
+  condition: ListingCondition
+  listing_type: ListingType
+  price_minor: number
+  currency: CurrencyCode
+  stock_qty: number
+  is_negotiable: boolean
+  fulfillment_modes: FulfillmentMode[] | null
+  city: string
+  district?: string
+  lat?: number
+  lng?: number
+  status: ListingStatus
+  moderation_status: ModerationStatus
+  sold_at?: string
+  expires_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ListingSummary extends Listing {
+  category: CategorySummary
+  store: StoreSummary
+  seller: SellerSummary
+  media_count: number
+  primary_media?: ListingMedia
+  score?: number
+}
+
+export interface ListingDetail extends Listing {
+  category: CategorySummary
+  store: StoreSummary
+  seller: SellerSummary
+  media: ListingMedia[] | null
+}
+
+export interface ListingPage {
+  items: ListingSummary[] | null
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface ListingSearchParams {
+  q?: string
+  category_id?: string
+  city?: string
+  condition?: ListingCondition
+  listing_type?: ListingType
+  currency?: CurrencyCode
+  min_price_minor?: number | string
+  max_price_minor?: number | string
+  status?: 'active' | 'sold' | 'reserved'
+  sort?: ListingSort
+  limit?: number
+  offset?: number
+}
+
+export interface CreateListingInputBody {
+  store_id?: string
+  category_id: string
+  title: string
+  description?: string
+  condition: ListingCondition
+  listing_type?: ListingType
+  price_minor: number
+  currency: CurrencyCode
+  stock_qty?: number
+  is_negotiable?: boolean
+  fulfillment_modes?: FulfillmentMode[]
+  city: string
+  district?: string
+  lat?: number
+  lng?: number
+  status?: 'draft' | 'active'
+}
+
+export interface UpdateListingInputBody {
+  category_id?: string
+  title?: string
+  description?: string
+  condition?: ListingCondition
+  listing_type?: ListingType
+  price_minor?: number
+  currency?: CurrencyCode
+  stock_qty?: number
+  is_negotiable?: boolean
+  fulfillment_modes?: FulfillmentMode[]
+  city?: string
+  district?: string
+  clear_district?: boolean
+  lat?: number
+  lng?: number
+  clear_coords?: boolean
+}
+
+export interface RelistListingInputBody {
+  stock_qty?: number
+}
+
+export interface ListingModerationResult {
+  listing_id: string
+  status: ListingStatus
+  moderation_status: ModerationStatus
+  updated_at: string
+}
+
+// ---------------------------------------------------------------------------
+// Cart & Addresses
+// ---------------------------------------------------------------------------
+
+export interface CartItemView {
+  listing_id: string
+  seller_id: string
+  store_id: string
+  title: string
+  currency: CurrencyCode
+  list_price_minor: number
+  unit_price_minor: number
+  qty: number
+  line_total_minor: number
+  stock_qty: number
+  listing_status: ListingStatus
+  offer_applied: boolean
+  offer_id?: string
+}
+
+export interface CartView {
+  id: string
+  currency?: CurrencyCode
+  subtotal_minor: number
+  items: CartItemView[] | null
+}
+
+export interface AddCartItemInputBody {
+  listing_id: string
+  qty: number
+}
+
+export interface UpdateCartItemInputBody {
+  qty: number
+}
+
+export interface DeliveryAddress {
+  id: string
+  user_id: string
+  label: string
+  recipient_name: string
+  phone: string
+  country_code: string
+  city: string
+  district?: string
+  address_line: string
+  notes?: string
+  is_default: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AddressesOutputBody {
+  addresses: DeliveryAddress[] | null
+}
+
+export interface CreateAddressInputBody {
+  label: string
+  recipient_name: string
+  phone: string
+  country_code?: string
+  city: string
+  district?: string
+  address_line: string
+  notes?: string
+  is_default?: boolean
+}
+
+export interface PatchAddressInputBody {
+  label?: string
+  recipient_name?: string
+  phone?: string
+  country_code?: string
+  city?: string
+  district?: string
+  address_line?: string
+  notes?: string
+  is_default?: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Checkout, Orders & Suborders
+// ---------------------------------------------------------------------------
+
+export interface PreviewItem {
+  listing_id: string
+  title: string
+  unit_price_minor: number
+  qty: number
+  line_total_minor: number
+  offer_applied: boolean
+  offer_id?: string
+}
+
+export interface PreviewSuborder {
+  seller_id: string
+  store_id: string
+  currency: CurrencyCode
+  subtotal_minor: number
+  shipping_minor: number
+  commission_minor: number
+  seller_net_minor: number
+  items: PreviewItem[] | null
+}
+
+export interface CheckoutPreview {
+  currency: CurrencyCode
+  subtotal_minor: number
+  shipping_minor: number
+  total_minor: number
+  suborders: PreviewSuborder[] | null
+}
+
+export interface CreateOrderInputBody {
+  delivery_address_id?: string
+  delivery_address?: Record<string, unknown>
+  fulfillment_mode?: FulfillmentMode
+  provider?: string
+  customer_email?: string
+  customer_phone?: string
+}
+
+export interface HandoffPINInfo {
+  suborder_id: string
+  pin: string
+}
+
+export interface PaymentIntentSummary {
+  id: string
+  provider: string
+  provider_ref?: string
+  currency: CurrencyCode
+  amount_minor: number
+  status: string
+  settled_at?: string
+}
+
+export interface OrderItem {
+  id: string
+  suborder_id: string
+  listing_id: string
+  offer_id?: string
+  title_snapshot: string
+  unit_price_minor: number
+  qty: number
+  line_total_minor: number
+  created_at: string
+}
+
+export interface Suborder {
+  id: string
+  order_id: string
+  seller_id: string
+  store_id: string
+  currency: CurrencyCode
+  subtotal_minor: number
+  shipping_minor: number
+  commission_minor: number
+  seller_net_minor: number
+  status: SuborderStatus
+  tracking_code?: string
+  delivered_at?: string
+  completed_at?: string
+  items: OrderItem[] | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SellerSuborderView extends Suborder {
+  order_reference: string
+  buyer_id: string
+  fulfillment_mode: FulfillmentMode
+  delivery_address: unknown
+}
+
+export interface Order {
+  id: string
+  reference: string
+  buyer_id: string
+  currency: CurrencyCode
+  subtotal_minor: number
+  shipping_minor: number
+  total_minor: number
+  status: OrderStatus
+  fulfillment_mode: FulfillmentMode
+  delivery_address: unknown
+  payment_intent?: PaymentIntentSummary
+  suborders: Suborder[] | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CheckoutResult {
+  order: Order
+  checkout_url?: string
+  handoff_pins?: HandoffPINInfo[] | null
+}
+
+export interface ListOrdersOutputBody {
+  orders: Order[] | null
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface SellerOrdersOutputBody {
+  suborders: SellerSuborderView[] | null
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface SellerSuborderStatusInputBody {
+  status: SellerSuborderNextStatus
+  tracking_code?: string
+}
+
+export interface ConfirmDeliveryInputBody {
+  explicit_confirm?: boolean
+  handoff_pin?: string
+}
+
+// ---------------------------------------------------------------------------
+// Ledger: Escrow, Wallet & Payouts
+// ---------------------------------------------------------------------------
+
+export interface EscrowHold {
+  id: string
+  suborder_id: string
+  buyer_id: string
+  seller_id: string
+  currency: CurrencyCode
+  gross_minor: number
+  commission_minor: number
+  seller_net_minor: number
+  status: EscrowStatus
+  capture_tx_id?: string
+  release_tx_id?: string
+  auto_release_at?: string
+  disputed_at?: string
+  released_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface DisputeInputBody {
+  reason: string
+}
+
+export interface WalletBalance {
+  currency: CurrencyCode
+  available_minor: number
+  held_in_escrow_minor: number
+  pending_payouts_minor: number
+}
+
+export interface BalancesOutputBody {
+  balances: WalletBalance[] | null
+}
+
+export interface WalletBalances {
+  balances: WalletBalance[] | null
+}
+
+export interface LedgerEntry {
+  id: string
+  transaction_id: string
+  currency: CurrencyCode
+  direction: WalletEntryDirection
+  amount_minor: number
+  reference_type: string
+  reference_id?: string
+  created_at: string
+}
+
+export type WalletEntryView = LedgerEntry
+
+export interface WalletEntriesOutputBody {
+  entries: LedgerEntry[] | null
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface Payout {
+  id: string
+  seller_id: string
+  currency: CurrencyCode
+  amount_minor: number
+  destination_type: string
+  destination_masked: string
+  provider: string
+  provider_ref?: string
+  status: PayoutStatus
+  idempotency_key: string
+  ledger_tx_id?: string
+  created_at: string
+  updated_at: string
+}
+
+export type PayoutRequest = Payout
+
+export interface CreatePayoutInputBody {
+  currency: CurrencyCode
+  amount_minor: number
+  destination_type: string
+  destination_masked: string
+  provider?: string
+}
+
+export interface ListPayoutsOutputBody {
+  payouts: Payout[] | null
+  total: number
+  limit: number
+  offset: number
+}
+
+// ---------------------------------------------------------------------------
+// Chat, Offers & Realtime SSE Events
+// ---------------------------------------------------------------------------
+
+export interface Conversation {
+  id: string
+  listing_id: string
+  listing_title?: string
+  buyer_id: string
+  seller_id: string
+  buyer_unread_count: number
+  seller_unread_count: number
+  unread_count: number
+  last_message_at?: string
+  created_at: string
+}
+
+export interface ListConversationsOutputBody {
+  conversations: Conversation[] | null
+}
+
+export interface CreateConversationInputBody {
+  listing_id: string
+}
+
+export interface Message {
+  id: string
+  conversation_id: string
+  sender_id: string
+  kind: MessageKind
+  body: string
+  media_url?: string
+  offer_id?: string
+  redacted: boolean
+  created_at: string
+}
+
+export interface MessagePage {
+  messages: Message[] | null
+  has_more: boolean
+  next_before?: string
+}
+
+export interface SendMessageInputBody {
+  body?: string
+  kind?: 'text' | 'image'
+  media_url?: string
+}
+
+export interface Offer {
+  id: string
+  conversation_id: string
+  listing_id: string
+  buyer_id: string
+  seller_id: string
+  proposer_id: string
+  parent_offer_id?: string
+  amount_minor: number
+  currency: CurrencyCode
+  qty: number
+  status: OfferStatus
+  accepted_at?: string
+  expires_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface MakeOfferInputBody {
+  amount_minor: number
+  currency: CurrencyCode
+  qty?: number
+}
+
+export interface CounterOfferInputBody {
+  amount_minor: number
+  currency?: CurrencyCode
+  qty?: number
+}
+
+export interface OfferActionResult {
+  offer: Offer
+  message: Message
+}
+
+export type RealtimeEventType =
+  | 'message.created'
+  | 'offer.created'
+  | 'offer.countered'
+  | 'offer.accepted'
+  | 'offer.declined'
+  | (string & {})
+
+export interface RealtimeEvent {
+  type: RealtimeEventType
+  conversation_id?: string
+  message?: Message
+  offer?: Offer
+  order_id?: string
+  order_reference?: string
+  suborder_id?: string
+  status?: string
+  timestamp: string
+}
+
+// ---------------------------------------------------------------------------
+// Trust, Reviews, Favorites, Saved Searches, Blocks & Reports
+// ---------------------------------------------------------------------------
+
+export interface Review {
+  id: string
+  suborder_id: string
+  reviewer_id: string
+  reviewee_id: string
+  role: ReviewRole
+  rating: number
+  comment: string
+  reveal_deadline_at: string
+  revealed_at?: string
+  created_at: string
+}
+
+export interface SubmitReviewInputBody {
+  rating: number
+  comment?: string
+}
+
+export interface PublicReviewsPage {
+  rating_avg_bp: number
+  rating_count: number
+  reviews: Review[] | null
+}
+
+export interface FavoriteItem {
+  listing_id: string
+  title: string
+  slug: string
+  price_minor: number
+  currency: CurrencyCode
+  status: ListingStatus
+  city: string
+  created_at: string
+}
+
+export type Favorite = FavoriteItem
+
+export interface ListFavoritesOutputBody {
+  favorites: FavoriteItem[] | null
+}
+
+export interface SavedSearch {
+  id: string
+  user_id: string
+  name: string
+  query_params: Record<string, unknown>
+  notify_enabled: boolean
+  created_at: string
+}
+
+export interface CreateSavedSearchInputBody {
+  name: string
+  notify_enabled?: boolean
+  query_params?: Record<string, unknown>
+}
+
+export interface ListSavedSearchesOutputBody {
+  saved_searches: SavedSearch[] | null
+}
+
+export interface BlockedUser {
+  blocked_id: string
+  display_name: string
+  created_at: string
+}
+
+export interface ListBlocksOutputBody {
+  blocks: BlockedUser[] | null
+}
+
+export interface Report {
+  id: string
+  reporter_id: string
+  target_type: ReportTargetType
+  target_id: string
+  reason: string
+  details: string
+  status: ReportStatus
+  resolution_note?: string
+  resolved_by?: string
+  created_at: string
+  updated_at: string
+}
+
+export type AdminReport = Report
+
+export interface CreateReportInputBody {
+  target_type: ReportTargetType
+  target_id: string
+  reason: string
+  details?: string
+}
+
+export interface ListReportsOutputBody {
+  reports: Report[] | null
+}
+
+// ---------------------------------------------------------------------------
+// Admin, Audit Logs & System
+// ---------------------------------------------------------------------------
+
+export interface DashboardStats {
+  users_count: number
+  active_listings_count: number
+  open_reports_count: number
+  disputed_escrows_count: number
+  pending_seller_upgrades_count: number
+  pending_manual_payments_count: number
+  pending_manual_payouts_count: number
+}
+
+export type AdminDashboard = DashboardStats
+
+export interface AuditLogEntry {
+  id: number
+  action: string
+  actor_id?: string
+  actor_role?: string
+  resource_type: string
+  resource_id?: string
+  request_id?: string
+  metadata: Record<string, unknown>
+  created_at: string
+}
+
+export type AuditLog = AuditLogEntry
+
+export interface ListAuditLogsOutputBody {
+  audit_logs: AuditLogEntry[] | null
+}
+
+export interface ListUsersOutputBody {
+  users: UserSummary[] | null
+}
+
+export interface UpdateUserStatusInputBody {
+  status: 'active' | 'suspended' | 'banned'
+  reason?: string
+}
+
+export interface ModerateListingInputBody {
+  moderation_status: 'approved' | 'pending' | 'rejected'
+  note?: string
+  remove?: boolean
+}
+
+export interface ResolveReportInputBody {
+  status: 'reviewing' | 'resolved' | 'dismissed'
+  resolution_note?: string
+}
+
+export interface ResolveDisputeInputBody {
+  decision: DisputeDecision
+  idempotency_key?: string
+  note?: string
+}
+
+export interface ConfirmPaymentInputBody {
+  provider_ref: string
+  idempotency_key?: string
+}
+
+export interface ConfirmPayoutInputBody {
+  provider_ref: string
+  idempotency_key?: string
+}
+
+export interface ActionConfirmation {
+  ok: boolean
+  resource_id: string
+  action: string
+  idempotency_key?: string
+}
+
+export interface WebhookResult {
+  received: boolean
+  duplicate: boolean
+  event_id: string
+  status: string
+}
+
+export interface HealthOutputBody {
+  status: string
+  service: string
+  version: string
+}
+
+export interface ReadyOutputBody {
+  status: string
+  database: string
+}

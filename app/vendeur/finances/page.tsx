@@ -1,178 +1,214 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Wallet,
-  Building2,
-  Smartphone,
-  PlusCircle,
-  CheckCircle2,
-  Trash2,
-  CreditCard,
-  TrendingUp,
+  Lock,
   Clock,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Send,
+  Loader2,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { merchantApi, MerchantPayoutMethodPayload } from '@/lib/merchant'
+import { createIdempotencyKey, v2Wallet } from '@/lib/v2/client'
 import {
+  formatMinor,
+  isZeroDecimalCurrency,
+  parseMajorToMinor,
+  SUPPORTED_CURRENCIES,
+} from '@/lib/v2/money'
+import type { CurrencyCode, LedgerEntry, Payout, WalletBalance } from '@/lib/v2/types'
+import {
+  EmptyState,
+  LoadingRows,
   PageHeader,
   StatCard,
   StatusBadge,
-  LoadingRows,
-  EmptyState,
   formatCurrency,
   formatDate,
+  getErrorMessage,
 } from '@/components/merchant/merchant-kit'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toast } from 'sonner'
+import {
+  Select as UiSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+
+const DESTINATION_TYPES = [
+  { value: 'mobile_money', label: 'Mobile Money (Airtel / Moov / Orange)' },
+  { value: 'bank_transfer', label: 'Virement bancaire local / international' },
+  { value: 'sepa', label: 'Compte bancaire SEPA (EUR)' },
+  { value: 'interac', label: 'Virement Interac (CAD)' },
+] as const
+
+const PROVIDERS = [
+  { value: 'airtel_money', label: 'Airtel Money' },
+  { value: 'moov_money', label: 'Moov Money' },
+  { value: 'orange_money', label: 'Orange Money' },
+  { value: 'manual_bank', label: 'Virement bancaire manuel' },
+] as const
 
 export default function MerchantFinancesPage() {
-  const token = useAuth((s) => s.token)
+  const authStatus = useAuth((s) => s.status)
+
   const [loading, setLoading] = useState(true)
-  const [balances, setBalances] = useState<Record<string, number>>({})
-  const [payoutMethods, setPayoutMethods] = useState<any[]>([])
-  const [payoutBatches, setPayoutBatches] = useState<any[]>([])
+  const [balances, setBalances] = useState<WalletBalance[]>([])
+  const [entries, setEntries] = useState<LedgerEntry[]>([])
+  const [payouts, setPayouts] = useState<Payout[]>([])
+  const [entryCurrencyFilter, setEntryCurrencyFilter] = useState<string>('ALL')
 
-  // Modal / Form state for adding payout method
-  const [showAddMethod, setShowAddMethod] = useState(false)
-  const [submittingMethod, setSubmittingMethod] = useState(false)
-  const [methodType, setMethodType] = useState<MerchantPayoutMethodPayload['type']>('bank_account_sepa')
-  const [currency, setCurrency] = useState('EUR')
-  const [country, setCountry] = useState('FR')
-  const [accountHolder, setAccountHolder] = useState('')
-  const [accountIdentifier, setAccountIdentifier] = useState('')
-  const [bankName, setBankName] = useState('')
-  const [operator, setOperator] = useState<'airtel' | 'moov'>('airtel')
+  // Payout form state + idempotency key pinned until fields change or request succeeds
+  const [payoutCurrency, setPayoutCurrency] = useState<CurrencyCode>('XAF')
+  const [amountInput, setAmountInput] = useState('')
+  const [destinationType, setDestinationType] = useState('mobile_money')
+  const [provider, setProvider] = useState('airtel_money')
+  const [destinationMasked, setDestinationMasked] = useState('')
+  const idempotencyKeyRef = useRef<string | null>(null)
+  const [submittingPayout, setSubmittingPayout] = useState(false)
 
-  const fetchData = async () => {
-    if (!token) return
+  const refreshAll = useCallback(async (currFilter: string) => {
     setLoading(true)
-    try {
-      const [earningsRes, methodsRes, batchesRes] = await Promise.allSettled([
-        merchantApi.earnings(token),
-        merchantApi.payoutMethods(token),
-        merchantApi.payoutBatches(token),
-      ])
-
-      if (earningsRes.status === 'fulfilled') {
-        const b =
-          earningsRes.value?.balances_by_currency ||
-          earningsRes.value?.aggregates?.totals_by_currency ||
-          {}
-        setBalances(b)
-      }
-      if (methodsRes.status === 'fulfilled') {
-        const m = methodsRes.value?.data || []
-        setPayoutMethods(Array.isArray(m) ? m : [])
-      }
-      if (batchesRes.status === 'fulfilled') {
-        const b = batchesRes.value?.data || []
-        setPayoutBatches(Array.isArray(b) ? b : [])
-      }
-    } catch {
-      toast.error('Erreur lors du chargement des informations financières.')
-    } finally {
-      setLoading(false)
+    const [balRes, entRes, payRes] = await Promise.allSettled([
+      v2Wallet.balances(),
+      v2Wallet.entries({
+        currency: currFilter !== 'ALL' ? (currFilter as CurrencyCode) : undefined,
+        limit: 50,
+      }),
+      v2Wallet.listPayouts({ limit: 50 }),
+    ])
+    if (balRes.status === 'fulfilled') setBalances(balRes.value.balances ?? [])
+    if (entRes.status === 'fulfilled') setEntries(entRes.value.entries ?? [])
+    if (payRes.status === 'fulfilled') setPayouts(payRes.value.payouts ?? [])
+    if (balRes.status === 'rejected') {
+      toast.error(getErrorMessage(balRes.reason, 'Impossible de charger les soldes.'))
     }
-  }
+    setLoading(false)
+  }, [])
 
   useEffect(() => {
-    fetchData()
-  }, [token])
+    if (authStatus !== 'authenticated') return
+    let active = true
 
-  const handleTypeChange = (newType: MerchantPayoutMethodPayload['type']) => {
-    setMethodType(newType)
-    if (newType === 'bank_account_sepa') {
-      setCurrency('EUR')
-      setCountry('FR')
-    } else if (newType === 'bank_account_north_america') {
-      setCurrency('CAD')
-      setCountry('CA')
-    } else if (newType === 'mobile_money' || newType === 'bank_account_chadian') {
-      setCurrency('XAF')
-      setCountry('TD')
-    } else {
-      setCurrency('USD')
-      setCountry('FR')
+    Promise.allSettled([
+      v2Wallet.balances(),
+      v2Wallet.entries({
+        currency: entryCurrencyFilter !== 'ALL' ? (entryCurrencyFilter as CurrencyCode) : undefined,
+        limit: 50,
+      }),
+      v2Wallet.listPayouts({ limit: 50 }),
+    ])
+      .then(([balRes, entRes, payRes]) => {
+        if (!active) return
+        if (balRes.status === 'fulfilled') setBalances(balRes.value.balances ?? [])
+        if (entRes.status === 'fulfilled') setEntries(entRes.value.entries ?? [])
+        if (payRes.status === 'fulfilled') setPayouts(payRes.value.payouts ?? [])
+        if (balRes.status === 'rejected') {
+          toast.error(getErrorMessage(balRes.reason, 'Impossible de charger le portefeuille.'))
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
     }
+  }, [authStatus, entryCurrencyFilter])
+
+  const resetIdempotency = () => {
+    idempotencyKeyRef.current = null
   }
 
-  const handleAddPayoutMethod = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!token) return
+  const selectedBalance = balances.find((b) => b.currency === payoutCurrency)
 
-    if (!accountHolder.trim() || !accountIdentifier.trim()) {
-      toast.error('Veuillez remplir le titulaire et le numéro de compte / IBAN.')
+  const handleRequestPayout = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!destinationMasked.trim()) {
+      toast.error('Veuillez renseigner le numéro ou compte de destination.')
       return
     }
 
-    setSubmittingMethod(true)
+    let amountMinor: number
     try {
-      await merchantApi.payoutMethodCreate(token, {
-        type: methodType,
-        currency,
-        country,
-        account_holder_name: accountHolder.trim(),
-        account_identifier: accountIdentifier.trim(),
-        bank_name: bankName.trim() || null,
-        operator: methodType === 'mobile_money' ? operator : null,
-        is_default: payoutMethods.length === 0,
-      })
-
-      toast.success('Méthode de versement enregistrée avec succès.')
-      setShowAddMethod(false)
-      setAccountHolder('')
-      setAccountIdentifier('')
-      setBankName('')
-      fetchData()
-    } catch (err: any) {
-      toast.error(err.message || "Erreur lors de l'enregistrement.")
-    } finally {
-      setSubmittingMethod(false)
+      amountMinor = parseMajorToMinor(amountInput, payoutCurrency)
+      if (amountMinor <= 0) {
+        toast.error('Le montant du retrait doit être supérieur à 0.')
+        return
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Montant invalide.')
+      return
     }
-  }
 
-  const handleDeleteMethod = async (id: number) => {
-    if (!token || !confirm('Supprimer cette méthode de versement ?')) return
-    try {
-      await merchantApi.payoutMethodDelete(token, id)
-      setPayoutMethods((prev) => prev.filter((m) => m.id !== id))
-      toast.success('Méthode de versement supprimée.')
-    } catch {
-      toast.error('Impossible de supprimer la méthode de versement.')
-    }
-  }
-
-  const handleSetDefault = async (id: number) => {
-    if (!token) return
-    try {
-      await merchantApi.payoutMethodSetDefault(token, id)
-      setPayoutMethods((prev) =>
-        prev.map((m) => ({ ...m, is_default: m.id === id })),
+    if (selectedBalance && amountMinor > selectedBalance.available_minor) {
+      toast.error(
+        `Solde insuffisant. Disponible: ${formatMinor(selectedBalance.available_minor, payoutCurrency)}.`,
       )
-      toast.success('Méthode définie par défaut.')
-    } catch {
-      toast.error('Impossible de modifier la méthode par défaut.')
+      return
+    }
+
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createIdempotencyKey()
+    }
+    const requestKey = idempotencyKeyRef.current
+
+    setSubmittingPayout(true)
+    try {
+      await v2Wallet.createPayout(
+        {
+          currency: payoutCurrency,
+          amount_minor: amountMinor,
+          destination_type: destinationType,
+          destination_masked: destinationMasked.trim(),
+          provider,
+        },
+        requestKey,
+      )
+      toast.success('Demande de retrait enregistrée.')
+      setAmountInput('')
+      setDestinationMasked('')
+      idempotencyKeyRef.current = null
+      await refreshAll(entryCurrencyFilter)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de soumettre la demande de retrait.'))
+    } finally {
+      setSubmittingPayout(false)
     }
   }
 
-  const balanceCurrencies = Object.keys(balances)
+  let amountPreview: string | null = null
+  let amountError: string | null = null
+  if (amountInput.trim()) {
+    try {
+      amountPreview = formatMinor(parseMajorToMinor(amountInput, payoutCurrency), payoutCurrency)
+    } catch (err) {
+      amountError = err instanceof Error ? err.message : 'Montant invalide'
+    }
+  }
+
+  const zeroDecimal = isZeroDecimalCurrency(payoutCurrency)
 
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Finances & Versements (Payouts)"
-        subtitle="Suivez vos revenus en temps réel, gérez vos comptes bancaires et planifiez vos règlements."
+        title="Portefeuille et versements"
+        subtitle="Soldes multi-devises, écritures du grand livre et demandes de retrait idempotentes."
         action={
           <Button
+            variant="outline"
             size="sm"
-            onClick={() => setShowAddMethod(!showAddMethod)}
-            className="gap-2"
+            onClick={() => refreshAll(entryCurrencyFilter)}
+            disabled={loading}
           >
-            <PlusCircle className="h-4 w-4" />
-            Ajouter un compte de versement
+            Actualiser
           </Button>
         }
       />
@@ -181,269 +217,350 @@ export default function MerchantFinancesPage() {
         <LoadingRows count={4} />
       ) : (
         <>
-          {/* Cartes de solde par devise */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {balanceCurrencies.length === 0 ? (
-              <StatCard
-                label="Solde disponible"
-                value="0 FCFA"
-                hint="Aucun solde en attente pour le moment"
-                icon={<TrendingUp className="h-5 w-5" />}
-              />
-            ) : (
-              balanceCurrencies.map((curr) => (
+          {/* Multi-currency Balances */}
+          <div className="space-y-4">
+            {balances.length === 0 ? (
+              <div className="grid gap-4 sm:grid-cols-3">
                 <StatCard
-                  key={curr}
-                  label={`Solde disponible (${curr})`}
-                  value={formatCurrency(balances[curr], curr)}
-                  hint="Disponible pour demande de transfert"
+                  label="Solde disponible (XAF)"
+                  value={formatMinor(0, 'XAF')}
+                  hint="Prêt pour retrait"
                   icon={<Wallet className="h-5 w-5" />}
                 />
+                <StatCard
+                  label="En séquestre (XAF)"
+                  value={formatMinor(0, 'XAF')}
+                  hint="Commandes en cours de livraison"
+                  icon={<Lock className="h-5 w-5" />}
+                />
+                <StatCard
+                  label="Retraits en cours (XAF)"
+                  value={formatMinor(0, 'XAF')}
+                  hint="En attente de validation"
+                  icon={<Clock className="h-5 w-5" />}
+                />
+              </div>
+            ) : (
+              balances.map((b) => (
+                <div key={b.currency} className="space-y-2">
+                  <h2 className="font-display text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                    Portefeuille {b.currency}
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <StatCard
+                      label={`Disponible (${b.currency})`}
+                      value={formatCurrency(b.available_minor, b.currency)}
+                      hint="Retirable immédiatement"
+                      icon={<Wallet className="h-5 w-5" />}
+                    />
+                    <StatCard
+                      label={`En séquestre (${b.currency})`}
+                      value={formatCurrency(b.held_in_escrow_minor, b.currency)}
+                      hint="Libéré après livraison confirmée"
+                      icon={<Lock className="h-5 w-5" />}
+                    />
+                    <StatCard
+                      label={`Retraits en attente (${b.currency})`}
+                      value={formatCurrency(b.pending_payouts_minor, b.currency)}
+                      hint="En cours de traitement"
+                      icon={<Clock className="h-5 w-5" />}
+                    />
+                  </div>
+                </div>
               ))
             )}
           </div>
 
-          {/* Formulaire d'ajout de coordonnées financières */}
-          {showAddMethod && (
-            <div className="rounded-xl border border-primary/20 bg-card p-6 shadow-soft space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-base text-foreground flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-primary" />
-                  Nouveau compte de règlement
-                </h3>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowAddMethod(false)}
-                  className="text-xs"
+          {/* Idempotent Payout Request Form */}
+          <div className="rounded-xl border border-border bg-card p-6 shadow-soft">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-foreground">
+                  Demander un retrait
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Chaque demande dispose d'une clé d'idempotence unique pour éviter tout double débit.
+                </p>
+              </div>
+              <span className="rounded-md border border-border bg-secondary/40 px-2 py-1 font-mono text-[10px] text-muted-foreground">
+                Clé idempotente générée automatiquement
+              </span>
+            </div>
+
+            <form onSubmit={handleRequestPayout} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-1.5">
+                <Label>Devise *</Label>
+                <UiSelect
+                  value={payoutCurrency}
+                  onValueChange={(v) => {
+                    setPayoutCurrency(v as CurrencyCode)
+                    resetIdempotency()
+                  }}
                 >
-                  Fermer
-                </Button>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_CURRENCIES.map((cur) => (
+                      <SelectItem key={cur} value={cur}>
+                        {cur}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </UiSelect>
+                {selectedBalance && (
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    Disponible: {formatMinor(selectedBalance.available_minor, payoutCurrency)}
+                  </p>
+                )}
               </div>
 
-              <form onSubmit={handleAddPayoutMethod} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label>Type de méthode de versement</Label>
-                    <select
-                      value={methodType}
-                      onChange={(e) =>
-                        handleTypeChange(e.target.value as MerchantPayoutMethodPayload['type'])
-                      }
-                      className="w-full h-10 rounded-md border border-border bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                    >
-                      <option value="bank_account_sepa">Compte bancaire européen (IBAN / SEPA - EUR)</option>
-                      <option value="bank_account_north_america">Compte bancaire Amérique du Nord (Canada / USA - CAD / USD)</option>
-                      <option value="mobile_money">Mobile Money Tchad (Airtel / Moov - XAF)</option>
-                      <option value="bank_account_chadian">Compte bancaire tchadien (Banque locale - XAF)</option>
-                      <option value="bank_account_international">Virement bancaire international (SWIFT)</option>
-                    </select>
-                  </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="payout-amount">Montant ({payoutCurrency}) *</Label>
+                <Input
+                  id="payout-amount"
+                  value={amountInput}
+                  onChange={(e) => {
+                    setAmountInput(e.target.value)
+                    resetIdempotency()
+                  }}
+                  inputMode={zeroDecimal ? 'numeric' : 'decimal'}
+                  placeholder={zeroDecimal ? 'Ex : 15000' : 'Ex : 50.00'}
+                  required
+                />
+                {amountError ? (
+                  <p className="text-[11px] text-destructive">{amountError}</p>
+                ) : amountPreview ? (
+                  <p className="text-[11px] font-medium text-accent tabular-nums">{amountPreview}</p>
+                ) : null}
+              </div>
 
-                  <div className="space-y-1.5">
-                    <Label>Titulaire du compte *</Label>
-                    <Input
-                      placeholder="Ex : Spencer O. ou Nom de l'entreprise"
-                      value={accountHolder}
-                      onChange={(e) => setAccountHolder(e.target.value)}
-                      required
-                    />
-                  </div>
+              <div className="space-y-1.5">
+                <Label>Type de destination *</Label>
+                <UiSelect
+                  value={destinationType}
+                  onValueChange={(v) => {
+                    setDestinationType(v)
+                    resetIdempotency()
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DESTINATION_TYPES.map((dt) => (
+                      <SelectItem key={dt.value} value={dt.value}>
+                        {dt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </UiSelect>
+              </div>
 
-                  <div className="space-y-1.5">
-                    <Label>
-                      {methodType === 'mobile_money'
-                        ? 'Numéro de téléphone Airtel / Moov *'
-                        : 'IBAN ou Numéro de compte *'}
-                    </Label>
-                    <Input
-                      placeholder={
-                        methodType === 'mobile_money'
-                          ? 'Ex : +235 66 00 00 00'
-                          : 'Ex : FR76 3000 ...'
-                      }
-                      value={accountIdentifier}
-                      onChange={(e) => setAccountIdentifier(e.target.value)}
-                      required
-                    />
-                  </div>
+              <div className="space-y-1.5">
+                <Label>Opérateur / Canal</Label>
+                <UiSelect
+                  value={provider}
+                  onValueChange={(v) => {
+                    setProvider(v)
+                    resetIdempotency()
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROVIDERS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </UiSelect>
+              </div>
 
-                  {methodType === 'mobile_money' ? (
-                    <div className="space-y-1.5">
-                      <Label>Opérateur Mobile Money</Label>
-                      <select
-                        value={operator}
-                        onChange={(e) => setOperator(e.target.value as 'airtel' | 'moov')}
-                        className="w-full h-10 rounded-md border border-border bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                      >
-                        <option value="airtel">Airtel Money Tchad</option>
-                        <option value="moov">Moov Money Tchad</option>
-                      </select>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <Label>Nom de la banque (Optionnel)</Label>
-                      <Input
-                        placeholder="Ex : BNP Paribas, Desjardins, Orabank..."
-                        value={bankName}
-                        onChange={(e) => setBankName(e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <Label>Devise de réception</Label>
-                    <Input value={currency} disabled className="bg-secondary/40 font-mono text-xs" />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowAddMethod(false)}
-                  >
-                    Annuler
-                  </Button>
-                  <Button type="submit" disabled={submittingMethod}>
-                    {submittingMethod ? 'Enregistrement...' : 'Enregistrer'}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* Liste des comptes de versement configurés */}
-          <div className="rounded-xl border border-border bg-card shadow-soft overflow-hidden">
-            <div className="p-5 border-b border-border">
-              <h2 className="font-display text-base font-bold text-foreground">
-                Mes comptes de versement enregistrés
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Vos versements y sont directement crédités lors des campagnes de paiement.
-              </p>
-            </div>
-
-            {payoutMethods.length === 0 ? (
-              <div className="p-8">
-                <EmptyState
-                  title="Aucun compte bancaire ou mobile money"
-                  message="Ajoutez votre RIB ou votre numéro Mobile Money pour recevoir vos paiements."
-                  action={
-                    <Button size="sm" onClick={() => setShowAddMethod(true)}>
-                      Ajouter un compte
-                    </Button>
-                  }
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+                <Label htmlFor="payout-dest">Coordonnées de versement (masquées ou référence) *</Label>
+                <Input
+                  id="payout-dest"
+                  value={destinationMasked}
+                  onChange={(e) => {
+                    setDestinationMasked(e.target.value)
+                    resetIdempotency()
+                  }}
+                  placeholder="Ex : +235 66 ** ** 42 ou FR76 **** 9012"
+                  required
                 />
               </div>
-            ) : (
-              <div className="divide-y divide-border">
-                {payoutMethods.map((m) => {
-                  let Icon = Building2
-                  if (m.type === 'mobile_money') Icon = Smartphone
-                  if (m.type === 'bank_account_sepa') Icon = CreditCard
 
-                  return (
-                    <div
-                      key={m.id}
-                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-secondary/15 transition-colors"
-                    >
-                      <div className="flex items-start gap-3.5">
-                        <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                          <Icon className="h-5 w-5" strokeWidth={1.75} />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm text-foreground">
-                              {m.account_holder_name}
-                            </span>
-                            {m.is_default && (
-                              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                                Par défaut
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs font-mono text-muted-foreground mt-0.5">
-                            {m.account_identifier}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            {m.bank_name || m.operator?.toUpperCase() || m.type} • Devise :{' '}
-                            <span className="font-semibold text-foreground">{m.currency}</span>
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        {!m.is_default && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleSetDefault(m.id)}
-                            className="text-xs h-8"
-                          >
-                            Définir par défaut
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeleteMethod(m.id)}
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          title="Supprimer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
+              <div className="flex items-end">
+                <Button type="submit" disabled={submittingPayout} className="w-full gap-2">
+                  {submittingPayout ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  Demander le retrait
+                </Button>
               </div>
-            )}
+            </form>
           </div>
 
-          {/* Historique des campagnes de versement */}
-          <div className="rounded-xl border border-border bg-card shadow-soft overflow-hidden">
-            <div className="p-5 border-b border-border">
-              <h2 className="font-display text-base font-bold text-foreground">
-                Historique des reversements
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Historique des virements effectués vers vos comptes bancaires ou numéros Mobile Money.
-              </p>
+          {/* Ledger Entries Table */}
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
+              <div>
+                <h2 className="font-display text-base font-bold text-foreground">
+                  Écritures du grand livre
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Historique comptable immuable de vos crédits et débits.
+                </p>
+              </div>
+              <UiSelect
+                value={entryCurrencyFilter}
+                onValueChange={(v) => {
+                  setLoading(true)
+                  setEntryCurrencyFilter(v)
+                }}
+              >
+                <SelectTrigger className="w-36">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Toutes devises</SelectItem>
+                  {SUPPORTED_CURRENCIES.map((cur) => (
+                    <SelectItem key={cur} value={cur}>
+                      {cur}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </UiSelect>
             </div>
 
-            {payoutBatches.length === 0 ? (
+            {entries.length === 0 ? (
               <div className="p-8">
                 <EmptyState
-                  title="Aucun versement effectué pour le moment"
-                  message="Vos futurs lots de versement apparaîtront ici avec les références bancaires."
+                  title="Aucune écriture enregistrée"
+                  message="Les ventes libérées du séquestre et vos retraits apparaîtront ici."
                 />
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+                  <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <tr>
-                      <th className="px-5 py-3">Réf. Lot</th>
                       <th className="px-5 py-3">Date</th>
-                      <th className="px-5 py-3">Montant</th>
-                      <th className="px-5 py-3">Statut</th>
+                      <th className="px-5 py-3">Type / Référence</th>
+                      <th className="px-5 py-3">Sens</th>
+                      <th className="px-5 py-3 text-right">Montant</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {payoutBatches.map((b) => (
-                      <tr key={b.id} className="hover:bg-secondary/20 transition-colors">
-                        <td className="px-5 py-3.5 font-medium text-foreground">
-                          {b.batch_reference || `#BATCH-${b.id}`}
+                    {entries.map((entry) => {
+                      const isCredit = entry.direction === 'credit'
+                      return (
+                        <tr key={entry.id} className="hover:bg-secondary/20">
+                          <td className="px-5 py-3 text-xs text-muted-foreground">
+                            {formatDate(entry.created_at)}
+                          </td>
+                          <td className="px-5 py-3">
+                            <p className="text-xs font-medium text-foreground">
+                              {entry.reference_type}
+                            </p>
+                            {entry.reference_id && (
+                              <p className="font-mono text-[11px] text-muted-foreground">
+                                {entry.reference_id}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-5 py-3">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                isCredit
+                                  ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                  : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {isCredit ? (
+                                <ArrowDownLeft className="h-3 w-3" />
+                              ) : (
+                                <ArrowUpRight className="h-3 w-3" />
+                              )}
+                              {isCredit ? 'Crédit' : 'Débit'}
+                            </span>
+                          </td>
+                          <td
+                            className={`px-5 py-3 text-right font-semibold tabular-nums ${
+                              isCredit
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : 'text-foreground'
+                            }`}
+                          >
+                            {isCredit ? '+' : '-'}
+                            {formatCurrency(entry.amount_minor, entry.currency)}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Payout History Table */}
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+            <div className="border-b border-border p-5">
+              <h2 className="font-display text-base font-bold text-foreground">
+                Historique des demandes de retrait
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Suivi des virements et transferts Mobile Money demandés.
+              </p>
+            </div>
+
+            {payouts.length === 0 ? (
+              <div className="p-8">
+                <EmptyState
+                  title="Aucun retrait demandé"
+                  message="Utilisez le formulaire ci-dessus dès que vous disposez d'un solde disponible."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="px-5 py-3">Date</th>
+                      <th className="px-5 py-3">Destination</th>
+                      <th className="px-5 py-3">Canal</th>
+                      <th className="px-5 py-3">Montant</th>
+                      <th className="px-5 py-3">Statut</th>
+                      <th className="px-5 py-3">Réf. prestataire</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {payouts.map((p) => (
+                      <tr key={p.id} className="hover:bg-secondary/20">
+                        <td className="px-5 py-3 text-xs text-muted-foreground">
+                          {formatDate(p.created_at)}
                         </td>
-                        <td className="px-5 py-3.5 text-xs text-muted-foreground">
-                          {formatDate(b.created_at)}
+                        <td className="px-5 py-3">
+                          <p className="font-mono text-xs font-medium text-foreground">
+                            {p.destination_masked}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">{p.destination_type}</p>
                         </td>
-                        <td className="px-5 py-3.5 font-semibold text-foreground">
-                          {formatCurrency(b.total_amount || b.net_amount, b.currency || 'EUR')}
+                        <td className="px-5 py-3 text-xs text-muted-foreground">{p.provider}</td>
+                        <td className="px-5 py-3 font-semibold text-foreground tabular-nums">
+                          {formatCurrency(p.amount_minor, p.currency)}
                         </td>
-                        <td className="px-5 py-3.5">
-                          <StatusBadge status={b.status || 'paid'} />
+                        <td className="px-5 py-3">
+                          <StatusBadge status={p.status} />
+                        </td>
+                        <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
+                          {p.provider_ref || '-'}
                         </td>
                       </tr>
                     ))}

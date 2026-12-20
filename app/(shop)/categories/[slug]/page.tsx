@@ -3,8 +3,8 @@
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { PackageOpen } from 'lucide-react'
-import { getProducts } from '@/lib/products'
-import type { Product } from '@/lib/types'
+import { v2Catalog } from '@/lib/v2/client'
+import type { Category, ListingSummary } from '@/lib/v2/types'
 import { ProductCard } from '@/components/shop/product-card'
 import { ProductCardSkeleton } from '@/components/shop/product-card-skeleton'
 import { Button } from '@/components/ui/button'
@@ -19,36 +19,49 @@ function titleFromSlug(slug: string) {
 
 export default function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
-  const [products, setProducts] = useState<Product[]>([])
-  const [loading, setLoading] = useState(true)
+  const [category, setCategory] = useState<Category | null>(null)
+  const [listings, setListings] = useState<ListingSummary[]>([])
+  const [loadedSlug, setLoadedSlug] = useState<string | null>(null)
   const [error, setError] = useState(false)
 
-  // Reset to the loading state during render when navigating between categories.
-  const [prevSlug, setPrevSlug] = useState(slug)
-  if (prevSlug !== slug) {
-    setPrevSlug(slug)
-    setLoading(true)
-    setError(false)
-  }
-
-  const title = titleFromSlug(slug)
+  const loading = loadedSlug !== slug
 
   useEffect(() => {
     let active = true
-    getProducts({ category: slug, limit: 100 })
-      .then((res) => {
-        if (active) setProducts(res.products)
+
+    v2Catalog
+      .listCategories()
+      .then(async (res) => {
+        if (!active) return
+        const found = (res.items ?? []).find((c) => c.slug === slug || c.id === slug) ?? null
+        setError(false)
+        setCategory(found)
+        if (!found) {
+          setListings([])
+          return
+        }
+        const page = await v2Catalog.searchListings({
+          category_id: found.id,
+          status: 'active',
+          sort: 'newest',
+          limit: 48,
+          offset: 0,
+        })
+        if (active) setListings(page.items ?? [])
       })
       .catch(() => {
         if (active) setError(true)
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setLoadedSlug(slug)
       })
+
     return () => {
       active = false
     }
   }, [slug])
+
+  const title = loadedSlug === slug && category?.name ? category.name : titleFromSlug(slug)
 
   return (
     <div className="container-page py-10 md:py-14">
@@ -63,7 +76,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
       <header className="mt-4 max-w-2xl">
         <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">{title}</h1>
         <p className="mt-3 text-muted-foreground">
-          Tous nos produits de la categorie {title.toLowerCase()}, prets a etre livres a N'Djamena.
+          Annonces actives dans la categorie {title.toLowerCase()}.
         </p>
       </header>
 
@@ -84,14 +97,14 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
               Reessayer
             </Button>
           </div>
-        ) : products.length === 0 ? (
+        ) : listings.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
-              <PackageOpen className="h-7 w-7" strokeWidth={1.5} />
+              <PackageOpen className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
             </div>
             <h2 className="mt-5 font-display text-xl font-bold tracking-tight">Aucun produit ici</h2>
             <p className="mt-2 max-w-md text-sm text-muted-foreground">
-              Cette categorie ne contient pas encore de produits. Decouvrez le reste de notre catalogue.
+              Cette categorie ne contient pas encore d'annonces actives. Decouvrez le reste du catalogue.
             </p>
             <Button asChild className="mt-6">
               <Link href="/catalogue">Voir tout le catalogue</Link>
@@ -99,8 +112,8 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
-            {products.map((p) => (
-              <ProductCard key={p.id} product={p} />
+            {listings.map((item) => (
+              <ProductCard key={item.id} listing={item} />
             ))}
           </div>
         )}

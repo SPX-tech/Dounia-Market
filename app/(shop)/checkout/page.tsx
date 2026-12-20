@@ -1,242 +1,280 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { toast } from 'sonner'
 import {
-  AlertCircle,
   Banknote,
   Building2,
   CheckCircle2,
-  Clock,
-  CreditCard,
-  Info,
   Loader2,
   Lock,
-  MessageCircle,
-  Plane,
-  Ship,
+  MapPin,
+  Package,
+  Plus,
+  ShieldCheck,
   ShoppingBag,
-  Smartphone,
+  Tag,
   Truck,
 } from 'lucide-react'
-import { useCart, selectSubtotal } from '@/stores/cart'
+import { toast } from 'sonner'
+import {
+  createIdempotencyKey,
+  v2Addresses,
+  v2Checkout,
+} from '@/lib/v2/client'
+import { formatMinor } from '@/lib/v2/money'
+import type {
+  CheckoutPreview,
+  DeliveryAddress,
+  FulfillmentMode,
+} from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
-import { usePaystack } from '@/hooks/use-paystack'
+import { useCart } from '@/stores/cart'
+import { COUNTRY_OPTIONS, getFulfillmentLabel } from '@/components/shop/v2-labels'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import {
+  Select as RadixSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Badge } from '@/components/ui/badge'
-import { fetchShippingMethods, FALLBACK_SHIPPING_METHODS } from '@/lib/shipping'
-import { fetchPaymentMethods, FALLBACK_PAYMENT_METHODS, COD_MAX_XAF } from '@/lib/payment'
-import type { PaymentMethodConfig, ShippingMethod } from '@/lib/types'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 
-const PAYMENT_ENABLED = process.env.NEXT_PUBLIC_CHECKOUT_PAYMENT_ENABLED !== 'false'
+const FULFILLMENT_OPTIONS: Array<{ value: FulfillmentMode; label: string; desc: string }> = [
+  {
+    value: 'local_delivery',
+    label: 'Livraison locale',
+    desc: "Remise par coursier a l'adresse indiquee.",
+  },
+  {
+    value: 'pickup',
+    label: 'Retrait sur place',
+    desc: 'Remise en main propre chez le vendeur avec code PIN.',
+  },
+  {
+    value: 'shipping',
+    label: 'Expedition',
+    desc: 'Envoi suivi entre villes ou pays.',
+  },
+]
 
-const schema = z.object({
-  customerFirstName: z.string().min(2, 'Indiquez votre prénom.'),
-  customerLastName: z.string().min(2, 'Indiquez votre nom.'),
-  email: z.string().email('Adresse e-mail valide requise.'),
-  customerPhone: z.string().min(6, 'Numéro de contact requis (ex: +33... ou +235...).'),
-  recipientName: z.string().min(2, 'Indiquez le nom du destinataire.'),
-  recipientPhone: z.string().min(6, 'Indiquez un numéro valide pour la livraison.'),
-  shippingAddress1: z.string().min(4, 'Indiquez une adresse ou un quartier de livraison.'),
-  shippingCity: z.string().min(2, 'Indiquez la ville de destination.'),
-  shippingCountry: z.string().default('Tchad'),
-  deliveryInstructions: z.string().optional(),
-  notifyWhatsApp: z.boolean().default(true),
-})
-
-type FormValues = z.infer<typeof schema>
+const PAYMENT_OPTIONS = [
+  {
+    value: 'manual',
+    label: 'Mobile Money / Virement manuel',
+    desc: 'Commande enregistree; un administrateur valide votre reference de paiement.',
+    icon: Building2,
+  },
+  {
+    value: 'cod',
+    label: 'Paiement a la livraison (COD)',
+    desc: "Reglez directement a la remise apres verification de l'article.",
+    icon: Banknote,
+  },
+] as const
 
 export default function CheckoutPage() {
   const router = useRouter()
-  const items = useCart((s) => s.items)
-  const format = useCart((s) => s.format)
-  const currency = useCart((s) => s.currency)
-  const rates = useCart((s) => s.rates)
-  const clearCart = useCart((s) => s.clear)
-  const subtotal = useCart(selectSubtotal)
   const user = useAuth((s) => s.user)
-  const { resumeTransaction } = usePaystack()
+  const authStatus = useAuth((s) => s.status)
+  const cartItems = useCart((s) => s.items)
+  const refreshCart = useCart((s) => s.refresh)
 
+  const [addresses, setAddresses] = useState<DeliveryAddress[]>([])
+  const [selectedAddressId, setSelectedAddressId] = useState<string>('')
+  const [preview, setPreview] = useState<CheckoutPreview | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [previewError, setPreviewError] = useState<string | null>(null)
+
+  const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('local_delivery')
+  const [provider, setProvider] = useState<'manual' | 'cod'>('manual')
+  const [customerEmail, setCustomerEmail] = useState<string | null>(null)
+  const [customerPhone, setCustomerPhone] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>(FALLBACK_SHIPPING_METHODS)
-  const [selectedShippingCode, setSelectedShippingCode] = useState<string>('LOCAL-NDJ')
 
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodConfig[]>(FALLBACK_PAYMENT_METHODS)
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('card')
+  const emailValue = customerEmail ?? user?.email ?? ''
+  const phoneValue = customerPhone ?? user?.phone ?? ''
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      shippingCity: "N'Djamena",
-      shippingCountry: 'Tchad',
-      notifyWhatsApp: true,
-    },
-  })
+  // Stable idempotency key for this checkout submission attempt.
+  const idempotencyKeyRef = useRef<string>(createIdempotencyKey())
 
-  // Load available shipping and payment methods
-  useEffect(() => {
-    fetchShippingMethods().then((methods) => {
-      if (methods.length > 0) {
-        setShippingMethods(methods)
-        if (!methods.find((m) => m.code === selectedShippingCode)) {
-          setSelectedShippingCode(methods[0].code)
-        }
-      }
-    })
-
-    fetchPaymentMethods({ currency }).then((methods) => {
-      if (methods.length > 0) {
-        setPaymentMethods(methods)
-        if (!methods.find((m) => m.method === selectedPaymentMethod)) {
-          setSelectedPaymentMethod(methods[0].method)
-        }
-      }
-    })
-  }, [currency])
+  // Quick add address dialog
+  const [addrOpen, setAddrOpen] = useState(false)
+  const [addrLabel, setAddrLabel] = useState('Maison')
+  const [addrRecipient, setAddrRecipient] = useState('')
+  const [addrPhone, setAddrPhone] = useState('')
+  const [addrLine, setAddrLine] = useState('')
+  const [addrDistrict, setAddrDistrict] = useState('')
+  const [addrCity, setAddrCity] = useState("N'Djamena")
+  const [addrCountry, setAddrCountry] = useState('TD')
+  const [addrNotes, setAddrNotes] = useState('')
+  const [addrSaving, setAddrSaving] = useState(false)
 
   useEffect(() => {
-    if (user) {
-      reset((prev) => ({
-        ...prev,
-        customerFirstName: user.firstName || prev.customerFirstName,
-        customerLastName: user.lastName || prev.customerLastName,
-        email: user.email || prev.email,
-        customerPhone: user.phone || prev.customerPhone,
-        shippingCity: prev.shippingCity || "N'Djamena",
-      }))
+    if (authStatus !== 'authenticated') return
+    let active = true
+    Promise.all([v2Addresses.list(), v2Checkout.preview()])
+      .then(([addrRes, prevRes]) => {
+        if (!active) return
+        const list = addrRes.addresses ?? []
+        setAddresses(list)
+        setSelectedAddressId((current) => {
+          if (current && list.some((a) => a.id === current)) return current
+          const def = list.find((a) => a.is_default) ?? list[0]
+          return def?.id ?? ''
+        })
+        setPreview(prevRes)
+        setPreviewError(null)
+      })
+      .catch((err) => {
+        if (!active) return
+        setPreviewError(
+          err instanceof Error ? err.message : 'Impossible de preparer votre commande.',
+        )
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
     }
-  }, [user, reset])
+  }, [authStatus])
 
-  const selectedShipping = useMemo(() => {
-    return shippingMethods.find((m) => m.code === selectedShippingCode) || shippingMethods[0] || null
-  }, [shippingMethods, selectedShippingCode])
+  async function handleCreateAddress(e: React.FormEvent) {
+    e.preventDefault()
+    if (!addrRecipient.trim() || !addrPhone.trim() || !addrLine.trim() || !addrCity.trim()) {
+      toast.error('Completez les champs obligatoires.')
+      return
+    }
+    setAddrSaving(true)
+    try {
+      const created = await v2Addresses.create({
+        label: addrLabel.trim() || 'Adresse',
+        recipient_name: addrRecipient.trim(),
+        phone: addrPhone.trim(),
+        address_line: addrLine.trim(),
+        district: addrDistrict.trim() || undefined,
+        city: addrCity.trim(),
+        country_code: addrCountry,
+        notes: addrNotes.trim() || undefined,
+        is_default: addresses.length === 0,
+      })
+      setAddresses((prev) => [...prev, created])
+      setSelectedAddressId(created.id)
+      setAddrOpen(false)
+      setAddrRecipient('')
+      setAddrPhone('')
+      setAddrLine('')
+      setAddrDistrict('')
+      setAddrNotes('')
+      toast.success('Adresse ajoutee')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Ajout de l'adresse impossible.")
+    } finally {
+      setAddrSaving(false)
+    }
+  }
 
-  // Conversion of shipping & customs fees to EUR base for universal display with cart format
-  const xafRate = rates.XAF || 655.957
-  const shippingFeeEur = useMemo(() => {
-    if (!selectedShipping) return 0
-    const xafAmount = selectedShipping.delivery_fee_minor / 100
-    return xafAmount / xafRate
-  }, [selectedShipping, xafRate])
-
-  const customsFeeEur = useMemo(() => {
-    if (!selectedShipping || !selectedShipping.customs_fee_minor) return 0
-    const xafAmount = selectedShipping.customs_fee_minor / 100
-    return xafAmount / xafRate
-  }, [selectedShipping, xafRate])
-
-  const orderTotalEur = subtotal + shippingFeeEur + customsFeeEur
-  const orderTotalXaf = Math.round(orderTotalEur * xafRate)
-
-  // Cash on Delivery (COD) restriction: max 150 000 FCFA
-  const isCodExceeded = orderTotalXaf > COD_MAX_XAF
-  const effectivePaymentMethod =
-    isCodExceeded && selectedPaymentMethod === 'cash_on_delivery' ? 'card' : selectedPaymentMethod
-
-  async function onSubmit(values: FormValues) {
-    if (!PAYMENT_ENABLED) return
-    if (items.length === 0) {
+  async function handlePlaceOrder(e: React.FormEvent) {
+    e.preventDefault()
+    if (!preview || (preview.suborders?.length ?? 0) === 0) {
       toast.error('Votre panier est vide.')
       return
     }
-
-    if (effectivePaymentMethod === 'cash_on_delivery' && isCodExceeded) {
-      toast.error(
-        `Le montant dépasse le plafond de ${new Intl.NumberFormat('fr-FR').format(COD_MAX_XAF)} FCFA pour le paiement à la livraison.`,
-      )
+    if (fulfillmentMode !== 'pickup' && !selectedAddressId) {
+      toast.error('Selectionnez ou ajoutez une adresse de livraison.')
       return
     }
 
     setSubmitting(true)
     try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: values.email,
-          customer_first_name: values.customerFirstName,
-          customer_last_name: values.customerLastName,
-          customer_phone: values.customerPhone,
-          recipient_name: values.recipientName,
-          recipient_phone: values.recipientPhone,
-          shipping_address_1: values.shippingAddress1,
-          shipping_city: values.shippingCity,
-          shipping_country: values.shippingCountry,
-          delivery_instructions: values.deliveryInstructions || null,
-          shipping_method_code: selectedShipping?.code || 'LOCAL-NDJ',
-          shipping_method_id: selectedShipping?.id || null,
-          payment_method: effectivePaymentMethod,
-          currency,
-          notify_whatsapp: values.notifyWhatsApp,
-          whatsapp_phone: values.recipientPhone || values.customerPhone,
-          items: items.map((i) => ({
-            product_id: i.productId,
-            variant_id: i.variantId ?? null,
-            quantity: i.quantity,
-          })),
-        }),
-      })
+      const result = await v2Checkout.createOrder(
+        {
+          delivery_address_id: selectedAddressId || undefined,
+          fulfillment_mode: fulfillmentMode,
+          provider,
+          customer_email: emailValue.trim() || undefined,
+          customer_phone: phoneValue.trim() || undefined,
+        },
+        idempotencyKeyRef.current,
+      )
 
-      const data = await res.json().catch(() => null)
-      if (!res.ok) {
-        toast.error(data?.message || "La commande n'a pas pu être créée.")
+      // Store one-time 6-digit handoff PINs in sessionStorage only (never in URL).
+      if (result.handoff_pins && result.handoff_pins.length > 0) {
+        try {
+          sessionStorage.setItem(
+            `dounia_handoff_pins:${result.order.id}`,
+            JSON.stringify(result.handoff_pins),
+          )
+        } catch {
+          // Ignore storage quota errors cleanly.
+        }
+      }
+
+      idempotencyKeyRef.current = createIdempotencyKey()
+      await refreshCart()
+
+      if (result.checkout_url) {
+        window.location.assign(result.checkout_url)
         return
       }
 
-      const orderRef = data?.reference || data?.data?.reference
-
-      // 1. Online Card Payment via Paystack
-      if (effectivePaymentMethod === 'card') {
-        const accessCode = data?.access_code || data?.data?.access_code
-        if (accessCode) {
-          await resumeTransaction(accessCode)
-          return
-        }
-        if (data?.authorization_url) {
-          window.location.assign(data.authorization_url)
-          return
-        }
-      }
-
-      // 2. Direct confirmation for COD, Mobile Money, and Bank Transfer
-      clearCart()
-      toast.success('Commande enregistrée avec succès !')
+      toast.success('Commande enregistree !')
       router.push(
-        `/checkout/confirmation?orderReference=${encodeURIComponent(orderRef || '')}&mode=direct&method=${encodeURIComponent(effectivePaymentMethod)}&whatsapp=${values.notifyWhatsApp ? '1' : '0'}`,
+        `/checkout/confirmation?orderId=${encodeURIComponent(result.order.id)}&ref=${encodeURIComponent(result.order.reference)}`,
       )
-    } catch {
-      toast.error('Une erreur est survenue lors de la validation. Veuillez réessayer.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "La commande n'a pas pu etre creee.")
     } finally {
       setSubmitting(false)
     }
   }
 
+  if (loading || authStatus === 'idle' || authStatus === 'loading') {
+    return (
+      <div className="container-page py-10 md:py-14">
+        <Skeleton className="h-10 w-64" />
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+          <div className="space-y-4">
+            <Skeleton className="h-44 rounded-2xl" />
+            <Skeleton className="h-44 rounded-2xl" />
+          </div>
+          <Skeleton className="h-72 rounded-2xl" />
+        </div>
+      </div>
+    )
+  }
 
-  if (items.length === 0) {
+  if (previewError || !preview || (preview.suborders?.length ?? 0) === 0 || cartItems.length === 0) {
     return (
       <div className="container-page py-10 md:py-14">
         <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">Commande</h1>
         <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
-            <ShoppingBag className="h-7 w-7" strokeWidth={1.5} />
+            <ShoppingBag className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
           </div>
-          <h2 className="mt-5 font-display text-xl font-bold tracking-tight">Aucun article à commander</h2>
+          <h2 className="mt-5 font-display text-xl font-bold tracking-tight">
+            {previewError ? 'Verification du panier impossible' : 'Aucun article a commander'}
+          </h2>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            Ajoutez des produits à votre panier avant de finaliser votre commande.
+            {previewError || 'Ajoutez des articles a votre panier avant de valider votre commande.'}
           </p>
           <Button asChild className="mt-6">
             <Link href="/catalogue">Explorer le catalogue</Link>
@@ -249,413 +287,394 @@ export default function CheckoutPage() {
   return (
     <div className="container-page py-8 md:py-12">
       <div className="mb-8">
-        <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">Finaliser votre commande</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
+          Finaliser votre commande
+        </h1>
         <p className="mt-2 text-muted-foreground">
-          Expédition locale ou internationale avec dédouanement et suivi en direct.
+          Montants verifies par le serveur, protection sequestre et remise securisee par code PIN.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-8">
-          {/* Section 1: Informations acheteur et destinataire */}
+      <form onSubmit={handlePlaceOrder} className="grid gap-8 lg:grid-cols-[1fr_400px]">
+        <div className="space-y-6">
+          {/* Fulfillment Mode */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                1
-              </span>
-              <h2 className="font-display text-lg font-bold tracking-tight">Coordonnées & Destinataire</h2>
+              <Truck className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold tracking-tight">Mode de remise</h2>
             </div>
 
-            <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Vos informations (Acheteur)
-                </span>
-              </div>
-              <Field label="Prénom de l'acheteur" error={errors.customerFirstName?.message}>
-                <Input {...register('customerFirstName')} autoComplete="given-name" placeholder="Ex: Moussa" />
-              </Field>
-              <Field label="Nom de l'acheteur" error={errors.customerLastName?.message}>
-                <Input {...register('customerLastName')} autoComplete="family-name" placeholder="Ex: Déby" />
-              </Field>
-              <Field label="Adresse e-mail" error={errors.email?.message}>
-                <Input type="email" {...register('email')} autoComplete="email" placeholder="moussa@exemple.com" />
-              </Field>
-              <Field label="Téléphone de contact" error={errors.customerPhone?.message}>
-                <Input type="tel" {...register('customerPhone')} placeholder="Ex: +33 6... ou +235 6..." />
-              </Field>
-
-              <div className="pt-2 sm:col-span-2">
-                <Separator className="my-2" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Destinataire de la livraison
-                </span>
-              </div>
-
-              <Field label="Nom complet du destinataire" error={errors.recipientName?.message}>
-                <Input {...register('recipientName')} autoComplete="name" placeholder="Nom de la personne qui reçoit" />
-              </Field>
-              <Field label="Téléphone du destinataire" error={errors.recipientPhone?.message}>
-                <Input type="tel" {...register('recipientPhone')} placeholder="Ex: +235 66 12 34 56" />
-              </Field>
-              <Field
-                label="Quartier & Adresse de livraison"
-                error={errors.shippingAddress1?.message}
-                className="sm:col-span-2"
-              >
-                <Input {...register('shippingAddress1')} placeholder="Quartier, avenue, points de repère à N'Djamena" />
-              </Field>
-              <Field label="Ville de livraison" error={errors.shippingCity?.message}>
-                <Input {...register('shippingCity')} placeholder="N'Djamena" />
-              </Field>
-              <Field label="Pays de livraison" error={errors.shippingCountry?.message}>
-                <Input {...register('shippingCountry')} placeholder="Tchad" />
-              </Field>
-              <Field
-                label="Instructions pour le livreur (optionnel)"
-                error={errors.deliveryInstructions?.message}
-                className="sm:col-span-2"
-              >
-                <Textarea
-                  {...register('deliveryInstructions')}
-                  rows={2}
-                  placeholder="Précisions de remise, disponibilité horaire ou indications d'accès."
-                />
-              </Field>
-
-              <div className="sm:col-span-2 rounded-xl border border-emerald-600/25 bg-emerald-500/[0.04] p-4 transition-all">
-                <label htmlFor="notifyWhatsApp" className="flex items-start gap-3.5 cursor-pointer">
-                  <input
-                    id="notifyWhatsApp"
-                    type="checkbox"
-                    {...register('notifyWhatsApp')}
-                    className="mt-1 h-4 w-4 rounded border-emerald-600/40 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
-                  />
-                  <div className="flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex items-center gap-1.5 font-semibold text-foreground text-sm">
-                        <MessageCircle className="h-4 w-4 text-emerald-600" />
-                        Mises à jour et suivi en direct sur WhatsApp & SMS
-                      </span>
-                      <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] font-medium">
-                        Recommandé Tchad
-                      </Badge>
+            <RadioGroup
+              value={fulfillmentMode}
+              onValueChange={(v) => setFulfillmentMode(v as FulfillmentMode)}
+              className="mt-4 grid gap-3 sm:grid-cols-3"
+            >
+              {FULFILLMENT_OPTIONS.map((opt) => {
+                const selected = fulfillmentMode === opt.value
+                return (
+                  <label
+                    key={opt.value}
+                    className={cn(
+                      'flex cursor-pointer flex-col gap-1.5 rounded-xl border p-4 transition-colors',
+                      selected
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                        : 'border-border hover:border-foreground/30',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">{opt.label}</span>
+                      <RadioGroupItem value={opt.value} />
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      Recevez les confirmations clés sur votre mobile : préparation du colis, fret aérien/maritime, dédouanement et contact du livreur à N'Djamena.
-                    </p>
-                  </div>
-                </label>
-              </div>
-            </div>
+                    <span className="text-xs text-muted-foreground">{opt.desc}</span>
+                  </label>
+                )
+              })}
+            </RadioGroup>
           </section>
 
-          {/* Section 2: Mode de livraison et fret international */}
+          {/* Delivery Address */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                  2
-                </span>
-                <h2 className="font-display text-lg font-bold tracking-tight">Mode de livraison & Expédition</h2>
+                <MapPin className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold tracking-tight">
+                  Adresse de livraison
+                </h2>
               </div>
-              <Badge variant="outline" className="border-primary/30 text-primary">
-                Transfrontalier certifié
-              </Badge>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAddrOpen(true)}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Nouvelle adresse
+              </Button>
             </div>
 
-            <p className="mt-2 text-sm text-muted-foreground">
-              Choisissez entre livraison urbaine immédiate ou fret express depuis l'international.
-            </p>
-
-            <div className="mt-5 space-y-3">
-              {shippingMethods.map((method) => {
-                const isSelected = selectedShippingCode === method.code
-                const feeXaf = method.delivery_fee_minor / 100
-                const feeEur = feeXaf / xafRate
-                const customsXaf = method.customs_fee_minor / 100
-                const customsEur = customsXaf / xafRate
-
-                let Icon = Truck
-                let badgeText = 'Local Tchad'
-                let badgeClass = 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
-
-                if (method.shipping_type === 'cross_border_air') {
-                  Icon = Plane
-                  badgeText = 'Fret Aérien Express Diaspora 🇫🇷'
-                  badgeClass = 'bg-blue-500/10 text-blue-600 border-blue-500/20'
-                } else if (method.shipping_type === 'cross_border_sea') {
-                  Icon = Ship
-                  badgeText = 'Fret Maritime & Cargo 🇪🇺 🇨🇦'
-                  badgeClass = 'bg-amber-500/10 text-amber-600 border-amber-500/20'
-                }
-
-                return (
-                  <div
-                    key={method.code}
-                    onClick={() => setSelectedShippingCode(method.code)}
-                    className={`relative cursor-pointer rounded-xl border p-4 transition-all ${
-                      isSelected
-                        ? 'border-primary bg-primary/5 shadow-sm ring-1 ring-primary'
-                        : 'border-border bg-card hover:border-muted-foreground/30'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={`mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                            isSelected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
-                          }`}
-                        >
-                          <Icon className="h-5 w-5" strokeWidth={1.75} />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-foreground">{method.name}</span>
-                            <Badge variant="outline" className={`text-xs ${badgeClass}`}>
-                              {badgeText}
+            {addresses.length === 0 ? (
+              <div className="mt-4 rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+                Aucune adresse enregistree. Ajoutez-en une pour continuer.
+              </div>
+            ) : (
+              <RadioGroup
+                value={selectedAddressId}
+                onValueChange={setSelectedAddressId}
+                className="mt-4 space-y-3"
+              >
+                {addresses.map((addr) => {
+                  const selected = selectedAddressId === addr.id
+                  return (
+                    <label
+                      key={addr.id}
+                      className={cn(
+                        'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
+                        selected
+                          ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                          : 'border-border hover:border-foreground/30',
+                      )}
+                    >
+                      <RadioGroupItem value={addr.id} className="mt-1" />
+                      <div className="min-w-0 flex-1 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold">{addr.label}</span>
+                          {addr.is_default && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Par defaut
                             </Badge>
-                          </div>
-                          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Clock className="h-3.5 w-3.5" />
-                            Délai estimé : {method.estimated_min_days} à {method.estimated_max_days} jours ouvrés
-                          </p>
-                          {customsXaf > 0 && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Dédouanement à l'arrivée inclus :{' '}
-                              <span className="font-medium text-foreground">{format(customsEur)}</span>
-                            </p>
                           )}
                         </div>
+                        <p className="mt-0.5 text-muted-foreground">
+                          {addr.recipient_name} - {addr.phone}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {[addr.address_line, addr.district, addr.city, addr.country_code]
+                            .filter(Boolean)
+                            .join(', ')}
+                        </p>
                       </div>
+                    </label>
+                  )
+                })}
+              </RadioGroup>
+            )}
 
-                      <div className="text-right">
-                        <div className="font-display font-bold text-foreground">{format(feeEur)}</div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {new Intl.NumberFormat('fr-FR').format(feeXaf)} FCFA
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
+            <div className="mt-5 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="checkout-email">E-mail de confirmation</Label>
+                <Input
+                  id="checkout-email"
+                  type="email"
+                  value={emailValue}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="vous@exemple.com"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="checkout-phone">Telephone de contact</Label>
+                <Input
+                  id="checkout-phone"
+                  type="tel"
+                  value={phoneValue}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="+235 66 00 00 00"
+                />
+              </div>
             </div>
           </section>
 
-          {/* Section 3: Moyen de paiement */}
+          {/* Payment Method */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                  3
-                </span>
-                <h2 className="font-display text-lg font-bold tracking-tight">Mode de paiement</h2>
-              </div>
-              <Badge variant="outline" className="border-border">
-                {currency}
-              </Badge>
+            <div className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold tracking-tight">Mode de paiement</h2>
             </div>
 
-            <p className="mt-2 text-sm text-muted-foreground">
-              Réglez en ligne par carte internationale ou optez pour le paiement local au Tchad.
-            </p>
-
-            <div className="mt-5 space-y-3">
-              {paymentMethods.map((pm) => {
-                const isSelected = effectivePaymentMethod === pm.method
-                const isCod = pm.method === 'cash_on_delivery'
-                const isCodDisabled = isCod && isCodExceeded
-
-                let Icon = CreditCard
-                if (pm.method === 'tchad_mobile_money') Icon = Smartphone
-                if (pm.method === 'cash_on_delivery') Icon = Banknote
-                if (pm.method === 'bank_transfer') Icon = Building2
-
+            <RadioGroup
+              value={provider}
+              onValueChange={(v) => setProvider(v === 'cod' ? 'cod' : 'manual')}
+              className="mt-4 space-y-3"
+            >
+              {PAYMENT_OPTIONS.map((opt) => {
+                const Icon = opt.icon
+                const selected = provider === opt.value
                 return (
-                  <div
-                    key={pm.method}
-                    onClick={() => {
-                      if (!isCodDisabled) setSelectedPaymentMethod(pm.method)
-                    }}
-                    className={`relative rounded-xl border p-4 transition-all ${
-                      isCodDisabled
-                        ? 'cursor-not-allowed border-dashed border-border/80 bg-secondary/30 opacity-60'
-                        : isSelected
-                        ? 'cursor-pointer border-primary bg-primary/5 shadow-sm ring-1 ring-primary'
-                        : 'cursor-pointer border-border bg-card hover:border-muted-foreground/30'
-                    }`}
+                  <label
+                    key={opt.value}
+                    className={cn(
+                      'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
+                      selected
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                        : 'border-border hover:border-foreground/30',
+                    )}
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={`mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                            isSelected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
-                          }`}
-                        >
-                          <Icon className="h-5 w-5" strokeWidth={1.75} />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-foreground">{pm.label}</span>
-                            {isCod && (
-                              <Badge variant="secondary" className="text-xs">
-                                Max 150 000 FCFA
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground">{pm.instructions}</p>
-                          {isCodDisabled && (
-                            <div className="mt-2 flex items-center gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">
-                              <AlertCircle className="h-3.5 w-3.5" />
-                              Plafond de 150 000 FCFA dépassé pour cette commande.
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-1">
-                        <div
-                          className={`h-4 w-4 rounded-full border ${
-                            isSelected ? 'border-primary bg-primary' : 'border-muted-foreground/40'
-                          }`}
-                        />
-                      </div>
+                    <RadioGroupItem value={opt.value} className="mt-1" />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">{opt.label}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{opt.desc}</p>
                     </div>
-                  </div>
+                  </label>
                 )
               })}
-            </div>
+            </RadioGroup>
           </section>
         </div>
 
-        {/* Récapitulatif de commande */}
+        {/* Canonical server checkout preview */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <h2 className="font-display text-lg font-bold tracking-tight">Récapitulatif financier</h2>
+            <h2 className="font-display text-lg font-bold tracking-tight">
+              Recapitulatif verifie
+            </h2>
 
-            <ul className="mt-4 max-h-60 space-y-3 overflow-y-auto pr-1">
-              {items.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                    {item.title} <span className="font-medium text-foreground">x{item.quantity}</span>
-                  </span>
-                  <span className="shrink-0 font-medium">{format(item.price * item.quantity)}</span>
-                </li>
+            <div className="mt-4 space-y-4">
+              {(preview.suborders ?? []).map((sub, idx) => (
+                <div
+                  key={`${sub.seller_id}-${idx}`}
+                  className="rounded-xl border border-border bg-secondary/25 p-3.5 text-sm"
+                >
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <Package className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    Colis #{idx + 1} - {getFulfillmentLabel(fulfillmentMode)}
+                  </p>
+                  <ul className="space-y-2">
+                    {(sub.items ?? []).map((it) => (
+                      <li key={it.listing_id} className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">
+                            {it.title}{' '}
+                            <span className="text-muted-foreground">x{it.qty}</span>
+                          </p>
+                          {it.offer_applied && (
+                            <Badge
+                              variant="outline"
+                              className="mt-0.5 border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[10px] text-emerald-700 dark:text-emerald-400"
+                            >
+                              <Tag className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
+                              Offre negociee: {formatMinor(it.unit_price_minor, sub.currency)}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-medium tabular-nums">
+                          {formatMinor(it.line_total_minor, sub.currency)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
 
             <Separator className="my-4" />
 
-            <div className="space-y-2 text-sm">
+            <dl className="space-y-2 text-sm">
               <div className="flex justify-between text-muted-foreground">
-                <span>Sous-total articles</span>
-                <span>{format(subtotal)}</span>
+                <dt>Sous-total articles</dt>
+                <dd className="tabular-nums">
+                  {formatMinor(preview.subtotal_minor, preview.currency)}
+                </dd>
               </div>
-
               <div className="flex justify-between text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  Frais de transport ({selectedShipping?.name.split('(')[0].trim() || 'Livraison'})
-                </span>
-                <span>{format(shippingFeeEur)}</span>
+                <dt>Livraison</dt>
+                <dd className="tabular-nums">
+                  {formatMinor(preview.shipping_minor, preview.currency)}
+                </dd>
               </div>
-
-              {customsFeeEur > 0 && (
-                <div className="flex justify-between text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    Dédouanement et formalités
-                    <Info className="h-3.5 w-3.5" />
-                  </span>
-                  <span>{format(customsFeeEur)}</span>
-                </div>
-              )}
-            </div>
+            </dl>
 
             <Separator className="my-4" />
 
             <div className="flex items-baseline justify-between">
-              <div>
-                <span className="font-semibold text-foreground">Total à régler</span>
-                <p className="text-xs text-muted-foreground">
-                  Équivalent : {new Intl.NumberFormat('fr-FR').format(orderTotalXaf)} FCFA
-                </p>
-              </div>
-              <span className="font-display text-2xl font-bold text-primary">{format(orderTotalEur)}</span>
+              <span className="font-semibold">Total a regler</span>
+              <span className="font-display text-2xl font-bold text-primary tabular-nums">
+                {formatMinor(preview.total_minor, preview.currency)}
+              </span>
             </div>
 
-            {PAYMENT_ENABLED ? (
-              <Button
-                type="submit"
-                size="lg"
-                disabled={submitting || (effectivePaymentMethod === 'cash_on_delivery' && isCodExceeded)}
-                className="mt-6 w-full bg-accent font-semibold text-accent-foreground shadow hover:bg-accent/90"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                    Validation en cours...
-                  </>
-                ) : effectivePaymentMethod === 'card' ? (
-                  <>
-                    <Lock className="h-4 w-4" strokeWidth={1.75} />
-                    Payer par carte sécurisée
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
-                    Confirmer la commande
-                  </>
-                )}
-              </Button>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={submitting}
+              className="mt-6 w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Creation de la commande
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Confirmer la commande
+                </>
+              )}
+            </Button>
 
-            ) : (
-              <div className="mt-6 rounded-xl border border-border bg-secondary/50 p-4">
-                <div className="flex items-start gap-3">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
-                  <div>
-                    <p className="text-sm font-semibold">Validation assistée</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Contactez notre service client pour finaliser votre commande.
-                    </p>
-                  </div>
-                </div>
-                <Button asChild variant="outline" className="mt-3 w-full text-xs">
-                  <Link href="/contact">Nous contacter</Link>
-                </Button>
-              </div>
-            )}
-
-            <div className="mt-4 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
-              <div className="flex items-center gap-1.5 font-medium text-foreground">
-                <Lock className="h-3.5 w-3.5 text-primary" />
-                Garantie Dounia Market
-              </div>
-              <p className="mt-1">
-                Articles vérifiés avant dispatch, suivi de colis temps réel et dédouanement sécurisé.
-              </p>
+            <div className="mt-4 flex items-start gap-2 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                Vos codes PIN uniques de remise vous seront affiches des validation.
+              </span>
             </div>
           </div>
         </aside>
       </form>
-    </div>
-  )
-}
 
-function Field({
-  label,
-  error,
-  className,
-  children,
-}: {
-  label: string
-  error?: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className={className}>
-      <Label className="mb-1.5 block text-xs font-medium text-foreground">{label}</Label>
-      {children}
-      {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
+      {/* Quick Add Address Dialog */}
+      <Dialog open={addrOpen} onOpenChange={setAddrOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nouvelle adresse</DialogTitle>
+            <DialogDescription>
+              Cette adresse sera enregistree dans votre compte pour vos futures commandes.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateAddress} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="quick-label">Libelle</Label>
+                <Input
+                  id="quick-label"
+                  value={addrLabel}
+                  onChange={(e) => setAddrLabel(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="quick-recipient">Destinataire</Label>
+                <Input
+                  id="quick-recipient"
+                  value={addrRecipient}
+                  onChange={(e) => setAddrRecipient(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="quick-phone">Telephone</Label>
+                <Input
+                  id="quick-phone"
+                  type="tel"
+                  value={addrPhone}
+                  onChange={(e) => setAddrPhone(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Pays</Label>
+                <RadixSelect value={addrCountry} onValueChange={setAddrCountry}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </RadixSelect>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="quick-line">Adresse</Label>
+              <Input
+                id="quick-line"
+                value={addrLine}
+                onChange={(e) => setAddrLine(e.target.value)}
+                required
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="quick-district">Quartier</Label>
+                <Input
+                  id="quick-district"
+                  value={addrDistrict}
+                  onChange={(e) => setAddrDistrict(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="quick-city">Ville</Label>
+                <Input
+                  id="quick-city"
+                  value={addrCity}
+                  onChange={(e) => setAddrCity(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="quick-notes">Instructions (optionnel)</Label>
+              <Textarea
+                id="quick-notes"
+                rows={2}
+                value={addrNotes}
+                onChange={(e) => setAddrNotes(e.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAddrOpen(false)}>
+                Annuler
+              </Button>
+              <Button type="submit" disabled={addrSaving}>
+                {addrSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Ajout
+                  </>
+                ) : (
+                  'Ajouter'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

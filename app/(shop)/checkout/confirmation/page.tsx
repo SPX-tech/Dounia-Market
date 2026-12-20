@@ -1,192 +1,228 @@
 'use client'
 
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { CheckCircle2, XCircle, Loader2, Clock, Banknote, Smartphone, Building2, MessageCircle } from 'lucide-react'
-import { useCart } from '@/stores/cart'
+import {
+  CheckCircle2,
+  Clock,
+  Copy,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  ShieldCheck,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { v2Orders } from '@/lib/v2/client'
+import { formatMinor } from '@/lib/v2/money'
+import type { HandoffPINInfo, Order } from '@/lib/v2/types'
+import { useAuth } from '@/stores/auth'
+import { OrderStatusBadge } from '@/components/shop/order-status-badge'
 import { Button } from '@/components/ui/button'
-import { getOrderWhatsAppFollowupUrl } from '@/lib/whatsapp'
-
-type Status = 'loading' | 'success' | 'failed' | 'missing'
 
 function ConfirmationContent() {
   const params = useSearchParams()
-  const clearCart = useCart((s) => s.clear)
-  const [status, setStatus] = useState<Status>('loading')
-  const [message, setMessage] = useState<string>('')
-  const ran = useRef(false)
+  const authStatus = useAuth((s) => s.status)
 
-  const mode = params.get('mode') || ''
-  const paymentMethod = params.get('method') || ''
-  const paymentReference = params.get('reference') || params.get('trxref') || ''
-  const orderReference =
-    params.get('orderReference') || params.get('order') || params.get('orderRef') || paymentReference
+  const orderId = params.get('orderId') || params.get('id') || ''
+  const orderRefParam = params.get('ref') || params.get('orderReference') || ''
+
+  const [order, setOrder] = useState<Order | null>(null)
+  const [pins, setPins] = useState<HandoffPINInfo[]>([])
+  const [loading, setLoading] = useState(Boolean(orderId))
 
   useEffect(() => {
-    if (ran.current) return
-    ran.current = true
-
-    // Direct checkout completion (COD, Mobile Money, Bank Transfer)
-    if (mode === 'direct' && orderReference) {
-      clearCart()
-      setStatus('success')
+    if (!orderId) {
+      setLoading(false)
       return
     }
-
-    if (!paymentReference || !orderReference) {
-      setStatus('missing')
-      return
+    try {
+      const raw = sessionStorage.getItem(`dounia_handoff_pins:${orderId}`)
+      if (raw) {
+        const parsed = JSON.parse(raw) as HandoffPINInfo[]
+        if (Array.isArray(parsed)) setPins(parsed)
+      }
+    } catch {
+      // Ignore storage access errors.
     }
 
-    fetch('/api/verify-payment', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderReference, paymentReference }),
-    })
-      .then(async (res) => {
-        const data = await res.json().catch(() => null)
-        if (res.ok) {
-          setStatus('success')
-          clearCart()
-        } else {
-          setStatus('failed')
-          setMessage(data?.message || '')
-        }
+    if (authStatus !== 'authenticated') return
+
+    let active = true
+    setLoading(true)
+    v2Orders
+      .get(orderId)
+      .then((res) => {
+        if (active) setOrder(res)
       })
       .catch(() => {
-        setStatus('failed')
+        // Order reference may still be shown even if refresh fails.
       })
-  }, [mode, orderReference, paymentReference, clearCart])
+      .finally(() => {
+        if (active) setLoading(false)
+      })
 
-  if (status === 'loading') {
-    return (
-      <Shell>
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-primary">
-          <Loader2 className="h-7 w-7 animate-spin" strokeWidth={1.75} />
-        </div>
-        <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Vérification de la commande</h1>
-        <p className="mt-2 max-w-md text-sm text-muted-foreground">
-          Merci de patienter, nous finalisons la confirmation de votre commande.
-        </p>
-      </Shell>
-    )
-  }
-
-  if (status === 'success') {
-    let methodMessage = "Votre commande est enregistrée et nous préparons l'expédition."
-    let MethodIcon = CheckCircle2
-
-    if (paymentMethod === 'cash_on_delivery') {
-      methodMessage = "Paiement en espèces prévu à la livraison. Préparez le montant exact pour le livreur à N'Djamena."
-      MethodIcon = Banknote
-    } else if (paymentMethod === 'tchad_mobile_money') {
-      methodMessage = "Règlement Mobile Money initié. La préparation débutera dès confirmation de l'opérateur Airtel ou Moov."
-      MethodIcon = Smartphone
-    } else if (paymentMethod === 'bank_transfer') {
-      methodMessage = "Veuillez effectuer le virement sur notre compte bancaire en indiquant impérativement la référence en libellé."
-      MethodIcon = Building2
+    return () => {
+      active = false
     }
+  }, [orderId, authStatus])
 
+  async function copyPin(pin: string) {
+    try {
+      await navigator.clipboard.writeText(pin)
+      toast.success('Code PIN copie')
+    } catch {
+      toast.error('Copie manuelle requise.')
+    }
+  }
+
+  function clearStoredPins() {
+    if (orderId) {
+      try {
+        sessionStorage.removeItem(`dounia_handoff_pins:${orderId}`)
+      } catch {
+        // Ignore.
+      }
+    }
+    setPins([])
+    toast.success('Codes PIN effaces de cet ecran')
+  }
+
+  if (loading && !order && !orderRefParam) {
     return (
       <Shell>
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <MethodIcon className="h-7 w-7" strokeWidth={1.75} />
-        </div>
-        <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Commande confirmée !</h1>
-        <p className="mt-2 max-w-md text-sm text-muted-foreground">{methodMessage}</p>
-
-        {orderReference && (
-          <div className="mt-5 rounded-xl border border-border bg-secondary/30 p-4 text-center">
-            <span className="text-xs uppercase tracking-wider text-muted-foreground">Référence de commande</span>
-            <div className="mt-1 font-mono text-lg font-bold text-foreground">{orderReference}</div>
-          </div>
-        )}
-
-        {orderReference && (
-          <div className="mt-5 w-full rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.04] p-5 text-left">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-                <MessageCircle className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-semibold text-foreground text-sm">
-                  Notifications de suivi WhatsApp & SMS
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Canal d'alerte direct activé pour votre commande
-                </p>
-              </div>
-            </div>
-
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-              Vous recevrez les avis d'avancement par SMS et WhatsApp. Vous pouvez également ouvrir une conversation directe avec notre cellule logistique pour toute question.
-            </p>
-
-            <div className="mt-4">
-              <Button
-                asChild
-                size="sm"
-                className="w-full sm:w-auto bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm"
-              >
-                <a
-                  href={getOrderWhatsAppFollowupUrl(orderReference)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  Recevoir mon reçu et contacter sur WhatsApp
-                </a>
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button asChild className="bg-accent text-accent-foreground hover:bg-accent/90">
-            <Link href={`/suivi?reference=${encodeURIComponent(orderReference)}`}>Suivre la livraison en direct</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/catalogue">Continuer mes achats</Link>
-          </Button>
-        </div>
+        <Loader2 className="h-7 w-7 animate-spin text-primary" strokeWidth={1.75} aria-hidden="true" />
+        <p className="mt-4 text-sm text-muted-foreground">Chargement de votre confirmation...</p>
       </Shell>
     )
   }
 
-  if (status === 'missing') {
+  if (!orderId && !orderRefParam) {
     return (
       <Shell>
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
-          <Clock className="h-7 w-7" strokeWidth={1.75} />
+          <Clock className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Aucune commande à confirmer</h1>
+        <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">
+          Aucune commande a confirmer
+        </h1>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">
-          Cette page confirme le statut de votre commande. Aucune référence valide n'a été transmise.
+          Retrouvez l'ensemble de vos achats dans votre espace commandes.
         </p>
-        <Button asChild className="mt-6">
-          <Link href="/catalogue">Voir le catalogue</Link>
-        </Button>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button asChild>
+            <Link href="/compte/commandes">Mes commandes</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/catalogue">Catalogue</Link>
+          </Button>
+        </div>
       </Shell>
     )
   }
 
+  const displayRef = order?.reference || orderRefParam
+
   return (
     <Shell>
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-        <XCircle className="h-7 w-7" strokeWidth={1.75} />
+      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
+        <CheckCircle2 className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
       </div>
-      <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Paiement non confirmé</h1>
+      <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">
+        Commande confirmee !
+      </h1>
       <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        {message || "Nous n'avons pas pu confirmer la transaction. Si vous avez été débité, contactez le support."}
+        Votre commande est enregistree. Suivez son avancement depuis votre espace client.
       </p>
+
+      {displayRef && (
+        <div className="mt-5 w-full rounded-xl border border-border bg-secondary/30 p-4 text-center">
+          <span className="text-xs uppercase tracking-wider text-muted-foreground">
+            Reference de commande
+          </span>
+          <div className="mt-1 font-mono text-lg font-bold text-foreground">{displayRef}</div>
+          {order && (
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm">
+              <OrderStatusBadge status={order.status} size="sm" />
+              <span className="font-semibold tabular-nums">
+                {formatMinor(order.total_minor, order.currency)}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* One-time Handoff PINs */}
+      {pins.length > 0 && (
+        <div className="mt-6 w-full rounded-2xl border border-primary/30 bg-primary/5 p-5 text-left">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="font-display text-base font-bold text-foreground">
+                Vos codes PIN de remise (affichage unique)
+              </h2>
+            </div>
+          </div>
+
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Conservez precieusement ces codes secrets. Ne communiquez chaque code PIN au vendeur ou
+            au livreur qu'au moment de la remise effective et apres verification de votre article.
+          </p>
+
+          <ul className="mt-4 space-y-2.5">
+            {pins.map((item, idx) => (
+              <li
+                key={item.suborder_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3"
+              >
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Colis #{idx + 1} ({item.suborder_id.slice(0, 8)})
+                  </p>
+                  <p className="mt-0.5 font-mono text-2xl font-bold tracking-[0.3em] text-primary tabular-nums">
+                    {item.pin}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => copyPin(item.pin)}
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copier
+                </Button>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Stockes temporairement dans cet onglet uniquement.
+            </span>
+            <button
+              type="button"
+              onClick={clearStoredPins}
+              className="inline-flex items-center gap-1 font-medium text-destructive hover:underline"
+            >
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+              Masquer et effacer
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <Button asChild>
-          <Link href="/checkout">Réessayer</Link>
-        </Button>
+        {orderId && (
+          <Button asChild className="bg-accent text-accent-foreground hover:bg-accent/90">
+            <Link href={`/compte/commandes/${encodeURIComponent(orderId)}`}>
+              Voir le detail de la commande
+            </Link>
+          </Button>
+        )}
         <Button asChild variant="outline">
-          <Link href="/contact">Contacter l'assistance</Link>
+          <Link href="/catalogue">Continuer mes achats</Link>
         </Button>
       </div>
     </Shell>
@@ -196,7 +232,7 @@ function ConfirmationContent() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="container-page py-16 md:py-24">
-      <div className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border border-border bg-card px-6 py-14 text-center shadow-soft">
+      <div className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border border-border bg-card px-6 py-12 text-center shadow-soft">
         {children}
       </div>
     </div>
@@ -208,7 +244,7 @@ export default function ConfirmationPage() {
     <Suspense
       fallback={
         <Shell>
-          <Loader2 className="h-7 w-7 animate-spin text-primary" strokeWidth={1.75} />
+          <Loader2 className="h-7 w-7 animate-spin text-primary" strokeWidth={1.75} aria-hidden="true" />
         </Shell>
       }
     >

@@ -2,46 +2,61 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { Heart, Plus, ShoppingBag } from 'lucide-react'
+import { Heart, MapPin, Plus, ShoppingBag, Star } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import type { Product } from '@/lib/types'
+import { formatMinor, formatRatingFromBp } from '@/lib/v2/money'
+import type { ListingSummary } from '@/lib/v2/types'
 import { useCart } from '@/stores/cart'
 import { useFavorites } from '@/stores/favorites'
+import { getConditionLabel, getListingStatusLabel, getListingTypeLabel } from './v2-labels'
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ listing }: { listing: ListingSummary }) {
   const addItem = useCart((s) => s.addItem)
-  const format = useCart((s) => s.format)
   const toggleFav = useFavorites((s) => s.toggle)
-  const isFav = useFavorites((s) => s.items.some((i) => i.productId === product.id))
+  const isFav = useFavorites((s) => s.items.some((i) => i.listing_id === listing.id))
 
-  const href = `/produit/${product.slug || product.id}`
-  const image = product.thumbnail || product.images?.[0] || ''
-  const hasPrice = typeof product.price === 'number' && Number.isFinite(product.price)
-  // Products with variants need a choice on the detail page ("Voir" link) before adding.
-  const canBuy = product.inStock === true && hasPrice && !product.variants?.length
+  const href = `/produit/${encodeURIComponent(listing.slug || listing.id)}`
+  const image = listing.primary_media?.public_url || ''
+  const available = listing.status === 'active' && listing.stock_qty > 0
+  const hasRating = listing.seller.rating_count > 0
 
-  function add() {
-    if (!canBuy) return
-    addItem({
-      productId: product.id,
-      title: product.title,
-      price: product.price as number,
-      thumbnail: image,
-      category: product.category,
-    })
-    toast.success('Ajouté au panier', { description: product.title })
+  async function add() {
+    if (!available) return
+    try {
+      await addItem({
+        listingId: listing.id,
+        sellerId: listing.seller_id,
+        storeId: listing.store_id,
+        title: listing.title,
+        slug: listing.slug,
+        thumbnail: image || undefined,
+        currency: listing.currency,
+        listPriceMinor: listing.price_minor,
+        unitPriceMinor: listing.price_minor,
+        stockQty: listing.stock_qty,
+        listingStatus: listing.status,
+      })
+      toast.success('Ajoute au panier', { description: listing.title })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Ajout au panier impossible.')
+    }
   }
 
-  function fav() {
-    if (!hasPrice) return
-    toggleFav({
-      productId: product.id,
-      title: product.title,
-      price: product.price as number,
-      thumbnail: image,
-      category: product.category,
-    })
+  async function fav() {
+    try {
+      await toggleFav({
+        listing_id: listing.id,
+        title: listing.title,
+        slug: listing.slug,
+        price_minor: listing.price_minor,
+        currency: listing.currency,
+        status: listing.status,
+        city: listing.city,
+      })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Mise a jour des favoris impossible.')
+    }
   }
 
   return (
@@ -51,26 +66,31 @@ export function ProductCard({ product }: { product: Product }) {
           {image ? (
             <Image
               src={image}
-              alt={product.title}
+              alt={listing.title}
               width={480}
               height={480}
               className={cn(
                 'h-full w-full object-cover transition-transform duration-500 group-hover:scale-105',
-                product.inStock === false && 'opacity-60 grayscale',
+                !available && 'opacity-60 grayscale',
               )}
             />
           ) : (
             <div className="flex h-full items-center justify-center text-muted-foreground">
-              <ShoppingBag className="h-8 w-8" strokeWidth={1.25} />
+              <ShoppingBag className="h-8 w-8" strokeWidth={1.25} aria-hidden="true" />
             </div>
           )}
         </Link>
 
-        {product.inStock === false && (
-          <span className="absolute left-3 top-3 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-background">
-            Rupture
+        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+          {!available && (
+            <span className="rounded-full bg-foreground/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-background">
+              {getListingStatusLabel(listing.status)}
+            </span>
+          )}
+          <span className="rounded-full border border-border/70 bg-card/90 px-2 py-0.5 text-[10px] font-semibold text-foreground backdrop-blur">
+            {getConditionLabel(listing.condition)}
           </span>
-        )}
+        </div>
 
         <button
           type="button"
@@ -79,41 +99,57 @@ export function ProductCard({ product }: { product: Product }) {
           onClick={fav}
           className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
         >
-          <Heart className={cn('h-4 w-4', isFav && 'fill-accent text-accent')} strokeWidth={1.75} />
+          <Heart className={cn('h-4 w-4', isFav && 'fill-accent text-accent')} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        {product.category && (
-          <p className="mb-1 line-clamp-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {product.category}
-          </p>
-        )}
+        <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
+          <span className="line-clamp-1 uppercase tracking-wide">
+            {listing.category?.name || getListingTypeLabel(listing.listing_type)}
+          </span>
+          {listing.is_negotiable && (
+            <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+              Negociable
+            </span>
+          )}
+        </div>
+
         <Link href={href} className="font-medium leading-snug transition-colors hover:text-primary">
-          <h3 className="line-clamp-2 min-h-[2.5rem] text-sm">{product.title}</h3>
+          <h3 className="line-clamp-2 min-h-[2.5rem] text-sm">{listing.title}</h3>
         </Link>
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
-          {hasPrice ? (
-            <span className="font-display text-lg font-bold">{format(product.price as number)}</span>
-          ) : (
-            <span className="text-xs font-medium text-muted-foreground">Prix sur demande</span>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {listing.city && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              {listing.city}
+            </span>
           )}
+          {hasRating && (
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Star className="h-3 w-3 fill-amber-400 text-amber-500" strokeWidth={1.75} aria-hidden="true" />
+              {formatRatingFromBp(listing.seller.rating_avg_bp)}
+            </span>
+          )}
+        </div>
 
-          {canBuy ? (
+        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
+          <span className="font-display text-lg font-bold tabular-nums">
+            {formatMinor(listing.price_minor, listing.currency)}
+          </span>
+
+          {available ? (
             <button
               type="button"
-              aria-label={`Ajouter ${product.title} au panier`}
+              aria-label={`Ajouter ${listing.title} au panier`}
               onClick={add}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground transition-transform hover:scale-105 active:scale-95"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-transform hover:scale-105 active:scale-95"
             >
-              <Plus className="h-4 w-4" strokeWidth={2.25} />
+              <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
             </button>
           ) : (
-            <Link
-              href={href}
-              className="text-xs font-semibold text-primary hover:underline"
-            >
+            <Link href={href} className="text-xs font-semibold text-primary hover:underline">
               Voir
             </Link>
           )}
