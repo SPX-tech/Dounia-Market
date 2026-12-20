@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { KeyRound, Mail, MessageSquare, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, Globe2, Mail, Scale } from 'lucide-react'
 
 const COLS = [
   {
@@ -35,19 +35,19 @@ const COLS = [
 
 const REASSURANCE = [
   {
-    icon: ShieldCheck,
-    title: 'Paiement sous séquestre',
-    desc: "Fonds conservés jusqu'à validation de la remise",
+    icon: Globe2,
+    title: 'Multi-devises',
+    desc: 'XAF, EUR, USD et CAD pris en charge sans surprise',
   },
   {
-    icon: KeyRound,
-    title: 'Remise par code PIN',
-    desc: 'Code unique à 6 chiffres pour libérer le vendeur',
+    icon: BadgeCheck,
+    title: 'Vendeurs vérifiés',
+    desc: 'Particuliers Tier 0 et boutiques contrôlées Tier 1 & 2',
   },
   {
-    icon: MessageSquare,
-    title: 'Négociation en direct',
-    desc: 'Chat intégré, offres et contre-offres instantanées',
+    icon: Scale,
+    title: 'Arbitrage des litiges',
+    desc: 'Médiation dédiée en cas de désaccord sur une remise',
   },
 ]
 

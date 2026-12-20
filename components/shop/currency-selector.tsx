@@ -17,7 +17,11 @@ export function CurrencySelector({ className }: { className?: string }) {
 
   return (
     <RadixSelect value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
-      <SelectTrigger className={className} size="sm" aria-label="Changer de devise">
+      <SelectTrigger
+        className={`border-transparent bg-transparent shadow-none hover:border-border hover:bg-secondary/60 ${className ?? ''}`}
+        size="sm"
+        aria-label="Changer de devise"
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -120,12 +120,12 @@ function LoginInner() {
     <div className="container-page flex min-h-[70vh] items-center justify-center py-12">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <ShieldCheck className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+            <ShieldCheck className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
           </span>
-          <h1 className="mt-4 font-display text-2xl font-bold tracking-tight">Connexion</h1>
+          <h1 className="mt-4 font-display text-2xl font-bold tracking-[-0.02em]">Connexion</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Accedez a votre compte Dounia Market.
+            Accédez à votre compte Dounia Market.
           </p>
         </div>
 
@@ -161,13 +161,13 @@ function LoginInner() {
                     }}
                   >
                     <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                    Telephone
+                    Téléphone
                   </Button>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="login-identifier">
-                    {pwChannel === 'email' ? 'Adresse e-mail' : 'Numero de telephone'}
+                    {pwChannel === 'email' ? 'Adresse e-mail' : 'Numéro de téléphone'}
                   </Label>
                   <Input
                     id="login-identifier"
@@ -196,7 +196,7 @@ function LoginInner() {
 
                 {pwError && <p className="text-sm font-medium text-destructive">{pwError}</p>}
 
-                <Button type="submit" className="w-full" disabled={pwLoading}>
+                <Button type="submit" className="w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90" disabled={pwLoading}>
                   {pwLoading ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -244,7 +244,7 @@ function LoginInner() {
 
                   <div className="space-y-1.5">
                     <Label htmlFor="otp-destination">
-                      {otpChannel === 'email' ? 'Adresse e-mail' : 'Numero de telephone'}
+                      {otpChannel === 'email' ? 'Adresse e-mail' : 'Numéro de téléphone'}
                     </Label>
                     <Input
                       id="otp-destination"
@@ -260,7 +260,7 @@ function LoginInner() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="otp-name">Nom affiche (si nouveau compte)</Label>
+                    <Label htmlFor="otp-name">Nom affiché (si nouveau compte)</Label>
                     <Input
                       id="otp-name"
                       value={displayName}
@@ -296,7 +296,7 @@ function LoginInner() {
                     Modifier la destination
                   </button>
                   <div className="space-y-1.5">
-                    <Label htmlFor="otp-code">Code a 6 chiffres</Label>
+                    <Label htmlFor="otp-code">Code à 6 chiffres</Label>
                     <Input
                       id="otp-code"
                       inputMode="numeric"
@@ -307,14 +307,14 @@ function LoginInner() {
                       autoComplete="one-time-code"
                       className="font-mono tracking-widest"
                     />
-                    <p className="text-xs text-muted-foreground">Envoye a {destination}.</p>
+                    <p className="text-xs text-muted-foreground">Envoyé à {destination}.</p>
                   </div>
                   {otpError && <p className="text-sm font-medium text-destructive">{otpError}</p>}
-                  <Button type="submit" className="w-full" disabled={otpLoading}>
+                  <Button type="submit" className="w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90" disabled={otpLoading}>
                     {otpLoading ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Verification
+                        Vérification
                       </>
                     ) : (
                       'Valider et se connecter'
@@ -334,9 +334,9 @@ function LoginInner() {
                 ? `/auth/register?next=${encodeURIComponent(safeInternalPath(nextRaw))}`
                 : '/auth/register'
             }
-            className="font-semibold text-primary hover:underline"
+            className="font-semibold text-accent hover:underline"
           >
-            Creer un compte
+            Créer un compte
           </Link>
         </p>
       </div>

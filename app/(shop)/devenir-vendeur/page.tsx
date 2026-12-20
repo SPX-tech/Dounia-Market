@@ -113,35 +113,35 @@ export default function DevenirVendeurPage() {
   }
 
   return (
-    <div className="container-page py-8 md:py-14">
+    <div className="container-page py-10 md:py-14">
       <div className="mx-auto max-w-3xl text-center">
-        <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
+        <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-accent">
           Vendre sur Dounia Market
-        </Badge>
-        <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
+        </p>
+        <h1 className="mt-3 font-display text-3xl font-extrabold tracking-[-0.025em] sm:text-4xl md:text-5xl">
           Publiez vos articles en un clic
         </h1>
         <p className="mt-3 text-base text-muted-foreground sm:text-lg">
-          Tout compte acheteur peut activer le statut vendeur particulier (Tier 0) immediatement,
-          puis evoluer vers une boutique verifiee (Tier 1 ou 2).
+          Tout compte acheteur peut activer le statut vendeur particulier (Tier 0) immédiatement,
+          puis évoluer vers une boutique vérifiée (Tier 1 ou 2).
         </p>
       </div>
 
       {/* Tier-0 instant activation */}
-      <div className="mx-auto mt-10 max-w-3xl rounded-3xl border border-primary/30 bg-card p-6 shadow-soft sm:p-8">
+      <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Zap className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+              <Zap className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div>
               <h2 className="font-display text-xl font-bold tracking-tight">
-                {alreadySeller ? 'Votre espace vendeur est actif' : 'Activation immediate (Tier 0)'}
+                {alreadySeller ? 'Votre espace vendeur est actif' : 'Activation immédiate (Tier 0)'}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {alreadySeller
-                  ? `Profil actuel: Tier ${seller?.profile.tier ?? 0} (${getVerificationLabel(seller?.profile.verification_status ?? 'none')}).`
-                  : 'Sans attente ni papier requis: creez votre boutique personnelle et publiez votre premiere annonce.'}
+                  ? `Profil actuel : Tier ${seller?.profile.tier ?? 0} (${getVerificationLabel(seller?.profile.verification_status ?? 'none')}).`
+                  : 'Sans attente ni papier requis : créez votre boutique personnelle et publiez votre première annonce.'}
               </p>
             </div>
           </div>
@@ -203,12 +203,12 @@ export default function DevenirVendeurPage() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="tier0-bio">Presentation courte (optionnel)</Label>
+              <Label htmlFor="tier0-bio">Présentation courte (optionnel)</Label>
               <Input
                 id="tier0-bio"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Vente d'electronique, vetements et articles du quotidien."
+                placeholder="Vente d'électronique, vêtements et articles du quotidien."
               />
             </div>
             <Button
@@ -238,9 +238,9 @@ export default function DevenirVendeurPage() {
       </div>
 
       {/* Tier 1/2 upgrade request */}
-      <div className="mx-auto mt-10 max-w-3xl rounded-3xl border border-border bg-card p-6 shadow-soft sm:p-8">
+      <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
             <Building2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </span>
           <div>
@@ -248,8 +248,8 @@ export default function DevenirVendeurPage() {
               Passer en vendeur professionnel (Tier 1 ou Tier 2)
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Optionnel: demandez la verification de votre entreprise pour obtenir le badge verifie
-              et des plafonds etendus.
+              Optionnel : demandez la vérification de votre entreprise pour obtenir le badge vérifié
+              et des plafonds étendus.
             </p>
           </div>
         </div>
@@ -272,7 +272,7 @@ export default function DevenirVendeurPage() {
           <form onSubmit={handleUpgradeRequest} className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Niveau demande</Label>
+                <Label>Niveau demandé</Label>
                 <RadixSelect
                   value={requestedTier}
                   onValueChange={(v) => setRequestedTier(v === '2' ? '2' : '1')}
@@ -281,7 +281,7 @@ export default function DevenirVendeurPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1">Tier 1 - Vendeur verifie</SelectItem>
+                    <SelectItem value="1">Tier 1 - Vendeur vérifié</SelectItem>
                     <SelectItem value="2">Tier 2 - Boutique entreprise</SelectItem>
                   </SelectContent>
                 </RadixSelect>
@@ -329,26 +329,26 @@ export default function DevenirVendeurPage() {
                   id="upgrade-tax"
                   value={taxId}
                   onChange={(e) => setTaxId(e.target.value)}
-                  placeholder="Numero fiscal"
+                  placeholder="Numéro fiscal"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="upgrade-bio">Activite et catalogue</Label>
+              <Label htmlFor="upgrade-bio">Activité et catalogue</Label>
               <Textarea
                 id="upgrade-bio"
                 rows={3}
                 value={upgradeBio}
                 onChange={(e) => setUpgradeBio(e.target.value)}
-                placeholder="Presentez vos produits, vos delais et votre zone de livraison."
+                placeholder="Présentez vos produits, vos délais et votre zone de livraison."
               />
             </div>
 
-            <div className="flex items-start gap-2.5 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="flex items-start gap-2.5 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
               <span>
-                Les donnees fiscales sont stockees de facon protegee et ne sont jamais affichees
+                Les données fiscales sont stockées de façon protégée et ne sont jamais affichées
                 publiquement.
               </span>
             </div>

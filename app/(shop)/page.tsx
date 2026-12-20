@@ -73,6 +73,19 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   services: Wrench,
 }
 
+const SHORT_PILL_LABELS: Record<string, string> = {
+  electronics: 'Électronique',
+  phones: 'Téléphones',
+  fashion: 'Mode',
+  home: 'Maison',
+  vehicles: 'Véhicules',
+  beauty: 'Beauté',
+  'baby-kids': 'Bébé',
+  sports: 'Sports',
+  'food-grocery': 'Alimentation',
+  services: 'Services',
+}
+
 const VISUAL_CATEGORIES = [
   {
     slug: 'phones',
@@ -80,6 +93,7 @@ const VISUAL_CATEGORIES = [
     subtitle: 'Neufs et vérifiés',
     image: '/assets/cat-phones.jpg',
     alt: 'Smartphone moderne sur fond sobre',
+    imgClass: 'object-[center_35%]',
   },
   {
     slug: 'fashion',
@@ -87,6 +101,7 @@ const VISUAL_CATEGORIES = [
     subtitle: 'Pièces et boutiques',
     image: '/assets/cat-fashion.jpg',
     alt: 'Boutique lumineuse présentant vêtements en lin et accessoires en cuir',
+    imgClass: 'object-center',
   },
   {
     slug: 'home',
@@ -94,6 +109,7 @@ const VISUAL_CATEGORIES = [
     subtitle: 'Mobilier et déco',
     image: '/assets/cat-home.jpg',
     alt: 'Salon lumineux avec fauteuil en rotin et table en bois',
+    imgClass: 'object-center',
   },
   {
     slug: 'vehicles',
@@ -101,6 +117,7 @@ const VISUAL_CATEGORIES = [
     subtitle: 'Auto, moto et 4x4',
     image: '/assets/cat-vehicles.jpg',
     alt: 'SUV blanc sur une piste ensoleillée',
+    imgClass: 'object-center',
   },
 ]
 
@@ -146,13 +163,15 @@ async function fetchLiveCategories(): Promise<Array<{ slug: string; name: string
 
 export default async function HomePage() {
   const categories = await fetchLiveCategories()
-  const quickPills = categories.slice(0, 6)
+  const quickPills = ['phones', 'fashion', 'home', 'vehicles', 'electronics']
+    .map((slug) => categories.find((c) => c.slug === slug))
+    .filter((c): c is { slug: string; name: string } => Boolean(c))
 
   return (
-    <div className="container-page flex flex-col gap-14 py-6 md:gap-20 md:py-10">
+    <div className="container-page flex flex-col gap-12 py-5 md:gap-16 md:py-7">
       {/* Asymmetric 60/40 search-first editorial hero */}
-      <section className="grid items-stretch gap-8 lg:grid-cols-[1.45fr_1fr] lg:gap-12">
-        <div className="flex flex-col justify-center gap-6">
+      <section className="grid items-stretch gap-6 lg:grid-cols-[1.45fr_1fr] lg:gap-10">
+        <div className="flex flex-col justify-center gap-4 sm:gap-5">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-accent">
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -164,22 +183,22 @@ export default async function HomePage() {
             </span>
           </div>
 
-          <div className="space-y-4">
-            <h1 className="font-display text-[2.2rem] font-extrabold leading-[1.04] tracking-[-0.035em] text-foreground sm:text-5xl lg:text-[3.35rem]">
+          <div className="space-y-3">
+            <h1 className="font-display text-[2rem] font-extrabold leading-[1.08] tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[3.15rem]">
               Achetez, négociez et vendez en toute confiance
             </h1>
-            <p className="max-w-[54ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
+            <p className="max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-[16px]">
               Téléphones, mode, maison, véhicules et services : échangez en direct avec des vendeurs particuliers et des boutiques locales, avec remise sécurisée par code à 6 chiffres.
             </p>
           </div>
 
           <HeroSearch />
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <Button
               asChild
               size="lg"
-              className="bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
+              className="w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90 sm:w-auto"
             >
               <Link href="/devenir-vendeur">
                 <PlusCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -190,7 +209,7 @@ export default async function HomePage() {
               asChild
               size="lg"
               variant="outline"
-              className="border-border bg-card font-medium text-foreground hover:bg-secondary"
+              className="w-full border-border bg-card font-medium text-foreground hover:bg-secondary sm:w-auto"
             >
               <Link href="/catalogue">
                 Explorer le catalogue
@@ -199,17 +218,17 @@ export default async function HomePage() {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="mr-1 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
               Populaire :
             </span>
             {quickPills.map((cat) => (
               <Link
                 key={cat.slug}
                 href={`/catalogue?cat=${encodeURIComponent(cat.slug)}`}
-                className="rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/50 hover:text-accent"
+                className="shrink-0 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/50 hover:text-accent"
               >
-                {cat.name}
+                {SHORT_PILL_LABELS[cat.slug] ?? cat.name}
               </Link>
             ))}
           </div>
@@ -217,7 +236,7 @@ export default async function HomePage() {
 
         {/* Right 40%: real sunlit photography + 1px hairline protection strip */}
         <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
-          <div className="relative min-h-[260px] flex-1 overflow-hidden bg-secondary sm:min-h-[340px] lg:min-h-[380px]">
+          <div className="relative min-h-[220px] flex-1 overflow-hidden bg-secondary sm:min-h-[300px] lg:min-h-[330px]">
             <Image
               src="/assets/hero-market.jpg"
               alt="Boutique lumineuse réunissant vêtements, décoration et objets du quotidien"
@@ -284,26 +303,31 @@ export default async function HomePage() {
             <Link
               key={cat.slug}
               href={`/catalogue?cat=${encodeURIComponent(cat.slug)}`}
-              className="group relative overflow-hidden rounded-xl border border-border bg-secondary"
+              className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-accent/50"
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden">
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-secondary">
                 <Image
                   src={cat.image}
                   alt={cat.alt}
                   fill
                   sizes="(max-width: 1024px) 50vw, 25vw"
-                  className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 via-black/25 to-transparent"
+                  className={`object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${cat.imgClass}`}
                 />
               </div>
-              <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4">
-                <p className="font-display text-sm font-bold leading-snug text-white sm:text-base">
-                  {cat.title}
-                </p>
-                <p className="mt-0.5 text-[11px] text-white/80 sm:text-xs">{cat.subtitle}</p>
+              <div className="flex items-center justify-between gap-2 border-t border-border px-3.5 py-2.5 sm:px-4 sm:py-3">
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-bold leading-snug text-foreground">
+                    {cat.title}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">
+                    {cat.subtitle}
+                  </p>
+                </div>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </div>
             </Link>
           ))}

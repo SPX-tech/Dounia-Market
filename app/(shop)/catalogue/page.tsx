@@ -37,19 +37,32 @@ import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 24
 
+const CATEGORY_LABELS_FR: Record<string, string> = {
+  electronics: 'Électronique',
+  phones: 'Téléphones & Tablettes',
+  fashion: 'Mode & Vêtements',
+  home: 'Maison & Jardin',
+  vehicles: 'Véhicules',
+  beauty: 'Beauté & Santé',
+  'baby-kids': 'Bébé & Enfants',
+  sports: 'Sports & Loisirs',
+  'food-grocery': 'Alimentation & Épicerie',
+  services: 'Services',
+}
+
 const SORT_OPTIONS: Array<{ value: ListingSort; label: string }> = [
   { value: 'relevance', label: 'Pertinence' },
-  { value: 'newest', label: 'Plus recents' },
+  { value: 'newest', label: 'Plus récents' },
   { value: 'price_asc', label: 'Prix croissant' },
-  { value: 'price_desc', label: 'Prix decroissant' },
+  { value: 'price_desc', label: 'Prix décroissant' },
 ]
 
 const CONDITION_OPTIONS: Array<{ value: 'all' | ListingCondition; label: string }> = [
-  { value: 'all', label: 'Tous etats' },
+  { value: 'all', label: 'Tous états' },
   { value: 'new', label: 'Neuf' },
   { value: 'like_new', label: 'Comme neuf' },
   { value: 'used', label: 'Occasion' },
-  { value: 'for_parts', label: 'Pour pieces' },
+  { value: 'for_parts', label: 'Pour pièces' },
 ]
 
 const LISTING_TYPE_OPTIONS: Array<{ value: 'all' | ListingType; label: string }> = [
@@ -296,7 +309,7 @@ function CatalogueContent() {
           Notre catalogue
         </h1>
         <p className="mt-3 text-muted-foreground">
-          Recherche plein texte, filtres par ville, etat, prix et type de vendeur.
+          Recherche plein texte, filtres par ville, état, prix et type de vendeur.
         </p>
       </header>
 
@@ -356,8 +369,8 @@ function CatalogueContent() {
               value={conditionParam}
               onValueChange={(v) => setParams({ etat: v })}
             >
-              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par etat">
-                <SelectValue placeholder="Etat" />
+              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par état">
+                <SelectValue placeholder="État" />
               </SelectTrigger>
               <SelectContent>
                 {CONDITION_OPTIONS.map((o) => (
@@ -431,7 +444,7 @@ function CatalogueContent() {
             {categories.map((cat) => (
               <CategoryChip
                 key={cat.id}
-                label={cat.name}
+                label={CATEGORY_LABELS_FR[cat.slug] ?? cat.name}
                 active={categoryParam === cat.slug || categoryParam === cat.id}
                 onClick={() => setParams({ cat: cat.slug })}
               />
@@ -448,7 +461,7 @@ function CatalogueContent() {
           {hasFilters && (
             <Button variant="ghost" size="sm" onClick={resetAll} className="gap-1.5 text-xs">
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              Reinitialiser
+              Réinitialiser
             </Button>
           )}
         </div>
@@ -465,10 +478,10 @@ function CatalogueContent() {
           <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
             <h2 className="font-display text-xl font-bold tracking-tight">Chargement impossible</h2>
             <p className="mt-2 max-w-md text-sm text-muted-foreground">
-              Une erreur est survenue lors de la recherche. Verifiez votre connexion et reessayez.
+              Une erreur est survenue lors de la recherche. Vérifiez votre connexion et réessayez.
             </p>
             <Button className="mt-6" onClick={() => location.reload()}>
-              Reessayer
+              Réessayer
             </Button>
           </div>
         ) : listings.length === 0 ? (
@@ -478,28 +491,35 @@ function CatalogueContent() {
                 <SearchX className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
               </div>
               <h2 className="mt-5 font-display text-xl font-bold tracking-tight">
-                Aucune annonce trouvee
+                Aucune annonce trouvée
               </h2>
               <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                Essayez un autre mot-cle ou elargissez vos filtres.
+                Essayez un autre mot-clé ou élargissez vos filtres.
               </p>
               <Button variant="outline" className="mt-6" onClick={resetAll}>
-                Reinitialiser les filtres
+                Réinitialiser les filtres
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
-                <PackageOpen className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
+            <div className="flex flex-col gap-6 border-y border-border py-12 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex max-w-xl items-start gap-4">
+                <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+                  <PackageOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
+                    Ouverture des annonces
+                  </p>
+                  <h2 className="mt-1 font-display text-xl font-bold tracking-tight text-foreground">
+                    Catalogue en préparation
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    Soyez le premier à publier un article sur Dounia Market et touchez directement les acheteurs.
+                  </p>
+                </div>
               </div>
-              <h2 className="mt-5 font-display text-xl font-bold tracking-tight">
-                Catalogue en preparation
-              </h2>
-              <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                Soyez le premier a publier un article sur Dounia Market.
-              </p>
-              <Button asChild className="mt-6">
-                <Link href="/devenir-vendeur">Vendre sur Dounia</Link>
+              <Button asChild size="lg" className="shrink-0 bg-accent font-semibold text-accent-foreground hover:bg-accent/90">
+                <Link href="/devenir-vendeur">Publier une annonce</Link>
               </Button>
             </div>
           )
@@ -520,7 +540,7 @@ function CatalogueContent() {
                   onClick={() => setParams({ page: String(page - 1) }, false)}
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  Precedent
+                  Précédent
                 </Button>
                 <span className="text-sm text-muted-foreground tabular-nums">
                   Page {page} sur {totalPages}
