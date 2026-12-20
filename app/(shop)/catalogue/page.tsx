@@ -96,24 +96,30 @@ function CatalogueContent() {
   const [categoriesLoaded, setCategoriesLoaded] = useState(false)
   const [listings, setListings] = useState<ListingSummary[]>([])
   const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null)
   const [error, setError] = useState(false)
 
-  useEffect(() => {
+  // Keep input fields in sync when URL query parameters change externally.
+  const [prevQueryParam, setPrevQueryParam] = useState(queryParam)
+  if (prevQueryParam !== queryParam) {
+    setPrevQueryParam(queryParam)
     setSearchInput(queryParam)
-  }, [queryParam])
-
-  useEffect(() => {
+  }
+  const [prevCityParam, setPrevCityParam] = useState(cityParam)
+  if (prevCityParam !== cityParam) {
+    setPrevCityParam(cityParam)
     setCityInput(cityParam)
-  }, [cityParam])
-
-  useEffect(() => {
+  }
+  const [prevMinParam, setPrevMinParam] = useState(minPriceParam)
+  if (prevMinParam !== minPriceParam) {
+    setPrevMinParam(minPriceParam)
     setMinInput(minPriceParam)
-  }, [minPriceParam])
-
-  useEffect(() => {
+  }
+  const [prevMaxParam, setPrevMaxParam] = useState(maxPriceParam)
+  if (prevMaxParam !== maxPriceParam) {
+    setPrevMaxParam(maxPriceParam)
     setMaxInput(maxPriceParam)
-  }, [maxPriceParam])
+  }
 
   const setParams = useCallback(
     (updates: Record<string, string | null>, resetPage = true) => {
@@ -166,15 +172,32 @@ function CatalogueContent() {
       : categories.find((c) => c.id === categoryParam || c.slug === categoryParam)?.id ??
         (/^[0-9a-f-]{36}$/i.test(categoryParam) ? categoryParam : undefined)
 
+  const requestKey = [
+    queryParam,
+    categoryParam,
+    resolvedCategoryId ?? '',
+    categoriesLoaded ? '1' : '0',
+    cityParam,
+    conditionParam,
+    typeParam,
+    currencyParam,
+    minPriceParam,
+    maxPriceParam,
+    sort,
+    String(page),
+  ].join('|')
+
+  const waitingForCategories =
+    categoryParam !== 'all' && !resolvedCategoryId && !categoriesLoaded
+  const loading = waitingForCategories || loadedRequestKey !== requestKey
+
   useEffect(() => {
     // Wait for categories lookup before resolving a slug-based category filter.
-    if (categoryParam !== 'all' && !resolvedCategoryId && !categoriesLoaded) {
+    if (waitingForCategories) {
       return
     }
 
     let active = true
-    setLoading(true)
-    setError(false)
 
     const priceCurrency: CurrencyCode = currencyParam === 'all' ? 'XAF' : currencyParam
     let minMinor: number | undefined
@@ -207,6 +230,7 @@ function CatalogueContent() {
       })
       .then((res) => {
         if (!active) return
+        setError(false)
         setListings(res.items ?? [])
         setTotal(res.total ?? 0)
       })
@@ -214,17 +238,17 @@ function CatalogueContent() {
         if (active) setError(true)
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setLoadedRequestKey(requestKey)
       })
 
     return () => {
       active = false
     }
   }, [
+    requestKey,
+    waitingForCategories,
     queryParam,
-    categoryParam,
     resolvedCategoryId,
-    categoriesLoaded,
     cityParam,
     conditionParam,
     typeParam,

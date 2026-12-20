@@ -21,20 +21,20 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
   const { slug } = use(params)
   const [category, setCategory] = useState<Category | null>(null)
   const [listings, setListings] = useState<ListingSummary[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loadedSlug, setLoadedSlug] = useState<string | null>(null)
   const [error, setError] = useState(false)
+
+  const loading = loadedSlug !== slug
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError(false)
-    setCategory(null)
 
     v2Catalog
       .listCategories()
       .then(async (res) => {
         if (!active) return
         const found = (res.items ?? []).find((c) => c.slug === slug || c.id === slug) ?? null
+        setError(false)
         setCategory(found)
         if (!found) {
           setListings([])
@@ -53,7 +53,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
         if (active) setError(true)
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setLoadedSlug(slug)
       })
 
     return () => {
@@ -61,7 +61,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
     }
   }, [slug])
 
-  const title = category?.name || titleFromSlug(slug)
+  const title = loadedSlug === slug && category?.name ? category.name : titleFromSlug(slug)
 
   return (
     <div className="container-page py-10 md:py-14">

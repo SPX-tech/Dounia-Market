@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -60,23 +60,24 @@ export default function ProfilPage() {
     }
   }, [user, reset])
 
-  const loadSessions = useCallback(async () => {
-    setSessionsLoading(true)
-    try {
-      const res = await v2Auth.listSessions()
-      setSessions(res.sessions ?? [])
-    } catch {
-      setSessions([])
-    } finally {
-      setSessionsLoading(false)
-    }
-  }, [])
-
   useEffect(() => {
-    if (status === 'authenticated') {
-      void loadSessions()
+    if (status !== 'authenticated') return
+    let active = true
+    v2Auth
+      .listSessions()
+      .then((res) => {
+        if (active) setSessions(res.sessions ?? [])
+      })
+      .catch(() => {
+        if (active) setSessions([])
+      })
+      .finally(() => {
+        if (active) setSessionsLoading(false)
+      })
+    return () => {
+      active = false
     }
-  }, [status, loadSessions])
+  }, [status])
 
   async function onSubmit(values: FormValues) {
     setSaving(true)

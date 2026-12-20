@@ -102,10 +102,38 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
   }, [id])
 
   useEffect(() => {
-    if (authStatus === 'authenticated') {
-      void loadOrder()
+    if (authStatus !== 'authenticated') return
+    let active = true
+    v2Orders
+      .get(id)
+      .then(async (data) => {
+        if (!active) return
+        setOrder(data)
+        setFetchState('ready')
+
+        const subs = data.suborders ?? []
+        const entries = await Promise.allSettled(
+          subs.map(async (sub) => {
+            const hold = await v2Escrow.get(sub.id)
+            return [sub.id, hold] as const
+          }),
+        )
+        if (!active) return
+        const nextEscrows: Record<string, EscrowHold> = {}
+        for (const entry of entries) {
+          if (entry.status === 'fulfilled') {
+            nextEscrows[entry.value[0]] = entry.value[1]
+          }
+        }
+        setEscrows(nextEscrows)
+      })
+      .catch(() => {
+        if (active) setFetchState('error')
+      })
+    return () => {
+      active = false
     }
-  }, [authStatus, loadOrder])
+  }, [authStatus, id])
 
   async function handleCancelOrder() {
     if (!order) return

@@ -97,7 +97,6 @@ function MessagesContent() {
 
   const user = useAuth((s) => s.user)
   const authStatus = useAuth((s) => s.status)
-  const lastEvent = useNotifications((s) => s.lastEvent)
   const sseConnected = useNotifications((s) => s.connected)
   const markConversationRead = useNotifications((s) => s.markConversationRead)
   const addCartItem = useCart((s) => s.addItem)
@@ -108,12 +107,18 @@ function MessagesContent() {
   const [activeId, setActiveId] = useState<string | null>(initialConvId)
   const [mobileShowThread, setMobileShowThread] = useState(Boolean(initialConvId))
 
-  const [messages, setMessages] = useState<Message[]>([])
+  const [rawMessages, setMessages] = useState<Message[]>([])
+  const [loadedConvId, setLoadedConvId] = useState<string | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [nextBefore, setNextBefore] = useState<string | undefined>(undefined)
-  const [msgLoading, setMsgLoading] = useState(false)
-  const [listing, setListing] = useState<ListingDetail | null>(null)
+  const [rawListing, setListing] = useState<ListingDetail | null>(null)
   const [offersById, setOffersById] = useState<Record<string, Offer>>({})
+
+  const messages = useMemo(
+    () => (activeId && loadedConvId === activeId ? rawMessages : []),
+    [activeId, loadedConvId, rawMessages],
+  )
+  const msgLoading = Boolean(activeId) && loadedConvId !== activeId
 
   const [composerText, setComposerText] = useState('')
   const [sendingMsg, setSendingMsg] = useState(false)
@@ -137,11 +142,22 @@ function MessagesContent() {
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const lastHandledEventRef = useRef<string | null>(null)
+  const activeIdRef = useRef<string | null>(activeId)
+
+  useEffect(() => {
+    activeIdRef.current = activeId
+  }, [activeId])
 
   const activeConv = useMemo(
     () => conversations.find((c) => c.id === activeId) ?? null,
     [conversations, activeId],
   )
+  const activeListingId = activeConv?.listing_id ?? null
+  const listing =
+    activeListingId &&
+    (rawListing?.id === activeListingId || rawListing?.slug === activeListingId)
+      ? rawListing
+      : null
 
   const loadConversations = useCallback(async () => {
     try {
@@ -161,22 +177,37 @@ function MessagesContent() {
   }, [initialConvId])
 
   useEffect(() => {
-    if (authStatus === 'authenticated') {
-      void loadConversations()
-    }
-  }, [authStatus, loadConversations])
-
-  // Load messages + listing detail when active conversation changes.
-  useEffect(() => {
-    if (!activeId || authStatus !== 'authenticated') {
-      setMessages([])
-      setListing(null)
-      return
-    }
+    if (authStatus !== 'authenticated') return
     let active = true
-    setMsgLoading(true)
-    setHasMore(false)
-    setNextBefore(undefined)
+    v2Chat
+      .listConversations({ limit: 50, offset: 0 })
+      .then((res) => {
+        if (!active) return
+        const list = res.conversations ?? []
+        setConversations(list)
+        setActiveId((current) => {
+          if (current && list.some((c) => c.id === current)) return current
+          if (initialConvId && list.some((c) => c.id === initialConvId)) return initialConvId
+          return list[0]?.id ?? null
+        })
+      })
+      .catch((err) => {
+        if (active) {
+          toast.error(err instanceof Error ? err.message : 'Chargement des conversations impossible.')
+        }
+      })
+      .finally(() => {
+        if (active) setConvLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [authStatus, initialConvId])
+
+  // Load messages when active conversation changes.
+  useEffect(() => {
+    if (!activeId || authStatus !== 'authenticated') return
+    let active = true
 
     v2Chat
       .listMessages(activeId, { limit: 50 })
@@ -185,35 +216,38 @@ function MessagesContent() {
         setMessages(dedupeMessages(page.messages ?? []))
         setHasMore(page.has_more)
         setNextBefore(page.next_before)
+        setLoadedConvId(activeId)
         setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'auto' }), 40)
       })
       .catch((err) => {
         if (active) {
+          setMessages([])
+          setHasMore(false)
+          setNextBefore(undefined)
+          setLoadedConvId(activeId)
           toast.error(err instanceof Error ? err.message : 'Chargement des messages impossible.')
         }
       })
-      .finally(() => {
-        if (active) setMsgLoading(false)
-      })
 
-    v2Chat.markRead(activeId).catch(() => {})
-    markConversationRead(activeId)
-    setConversations((prev) =>
-      prev.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c)),
-    )
+    v2Chat
+      .markRead(activeId)
+      .then(() => {
+        if (!active) return
+        markConversationRead(activeId)
+        setConversations((prev) =>
+          prev.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c)),
+        )
+      })
+      .catch(() => {})
 
     return () => {
       active = false
     }
   }, [activeId, authStatus, markConversationRead])
 
-  const activeListingId = activeConv?.listing_id ?? null
-
+  // Load active conversation listing details.
   useEffect(() => {
-    if (!activeListingId || authStatus !== 'authenticated') {
-      setListing(null)
-      return
-    }
+    if (!activeListingId || authStatus !== 'authenticated') return
     let active = true
     v2Catalog
       .getListing(activeListingId)
@@ -228,36 +262,38 @@ function MessagesContent() {
     }
   }, [activeListingId, authStatus])
 
-  // Sync live SSE events from useNotifications store.
+  // Subscribe to live SSE events from the external useNotifications store.
   useEffect(() => {
-    if (!lastEvent) return
-    const key = `${lastEvent.type}:${lastEvent.message?.id ?? lastEvent.offer?.id ?? ''}:${lastEvent.timestamp}`
-    if (lastHandledEventRef.current === key) return
-    lastHandledEventRef.current = key
+    const unsubscribe = useNotifications.subscribe((state, prevState) => {
+      const evt = state.lastEvent
+      if (!evt || evt === prevState.lastEvent) return
 
-    if (lastEvent.offer) {
-      setOffersById((prev) => ({ ...prev, [lastEvent.offer!.id]: lastEvent.offer! }))
-    }
+      const key = `${evt.type}:${evt.message?.id ?? evt.offer?.id ?? ''}:${evt.timestamp}`
+      if (lastHandledEventRef.current === key) return
+      lastHandledEventRef.current = key
 
-    const convId =
-      lastEvent.conversation_id ||
-      lastEvent.message?.conversation_id ||
-      lastEvent.offer?.conversation_id
+      if (evt.offer) {
+        const incomingOffer = evt.offer
+        setOffersById((prev) => ({ ...prev, [incomingOffer.id]: incomingOffer }))
+      }
 
-    if (convId && convId === activeId && lastEvent.message) {
-      setMessages((prev) => dedupeMessages([...prev, lastEvent.message!]))
-      v2Chat.markRead(convId).catch(() => {})
-      markConversationRead(convId)
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40)
-    }
+      const convId =
+        evt.conversation_id || evt.message?.conversation_id || evt.offer?.conversation_id
 
-    if (
-      lastEvent.type === 'message.created' ||
-      lastEvent.type.startsWith('offer.')
-    ) {
-      void loadConversations()
-    }
-  }, [lastEvent, activeId, loadConversations, markConversationRead])
+      if (convId && convId === activeIdRef.current && evt.message) {
+        const incomingMsg = evt.message
+        setMessages((prev) => dedupeMessages([...prev, incomingMsg]))
+        v2Chat.markRead(convId).catch(() => {})
+        markConversationRead(convId)
+        setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40)
+      }
+
+      if (evt.type === 'message.created' || evt.type.startsWith('offer.')) {
+        void loadConversations()
+      }
+    })
+    return unsubscribe
+  }, [loadConversations, markConversationRead])
 
   async function loadOlderMessages() {
     if (!activeId || !nextBefore) return

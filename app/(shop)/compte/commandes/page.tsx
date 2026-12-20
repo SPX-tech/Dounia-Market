@@ -20,7 +20,6 @@ export default function CommandesPage() {
   useEffect(() => {
     if (authStatus !== 'authenticated') return
     let active = true
-    setFetchState('loading')
     v2Orders
       .list({ limit: 50, offset: 0 })
       .then((res) => {

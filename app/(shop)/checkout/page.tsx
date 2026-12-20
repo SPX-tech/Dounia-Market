@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -105,9 +105,12 @@ export default function CheckoutPage() {
 
   const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('local_delivery')
   const [provider, setProvider] = useState<'manual' | 'cod'>('manual')
-  const [customerEmail, setCustomerEmail] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
+  const [customerEmail, setCustomerEmail] = useState<string | null>(null)
+  const [customerPhone, setCustomerPhone] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  const emailValue = customerEmail ?? user?.email ?? ''
+  const phoneValue = customerPhone ?? user?.phone ?? ''
 
   // Stable idempotency key for this checkout submission attempt.
   const idempotencyKeyRef = useRef<string>(createIdempotencyKey())
@@ -125,42 +128,34 @@ export default function CheckoutPage() {
   const [addrSaving, setAddrSaving] = useState(false)
 
   useEffect(() => {
-    if (user) {
-      setCustomerEmail((prev) => prev || user.email || '')
-      setCustomerPhone((prev) => prev || user.phone || '')
-    }
-  }, [user])
-
-  const loadCheckoutData = useCallback(async () => {
-    setLoading(true)
-    setPreviewError(null)
-    try {
-      const [addrRes, prevRes] = await Promise.all([
-        v2Addresses.list(),
-        v2Checkout.preview(),
-      ])
-      const list = addrRes.addresses ?? []
-      setAddresses(list)
-      setSelectedAddressId((current) => {
-        if (current && list.some((a) => a.id === current)) return current
-        const def = list.find((a) => a.is_default) ?? list[0]
-        return def?.id ?? ''
+    if (authStatus !== 'authenticated') return
+    let active = true
+    Promise.all([v2Addresses.list(), v2Checkout.preview()])
+      .then(([addrRes, prevRes]) => {
+        if (!active) return
+        const list = addrRes.addresses ?? []
+        setAddresses(list)
+        setSelectedAddressId((current) => {
+          if (current && list.some((a) => a.id === current)) return current
+          const def = list.find((a) => a.is_default) ?? list[0]
+          return def?.id ?? ''
+        })
+        setPreview(prevRes)
+        setPreviewError(null)
       })
-      setPreview(prevRes)
-    } catch (err) {
-      setPreviewError(
-        err instanceof Error ? err.message : 'Impossible de preparer votre commande.',
-      )
-    } finally {
-      setLoading(false)
+      .catch((err) => {
+        if (!active) return
+        setPreviewError(
+          err instanceof Error ? err.message : 'Impossible de preparer votre commande.',
+        )
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
     }
-  }, [])
-
-  useEffect(() => {
-    if (authStatus === 'authenticated') {
-      void loadCheckoutData()
-    }
-  }, [authStatus, loadCheckoutData])
+  }, [authStatus])
 
   async function handleCreateAddress(e: React.FormEvent) {
     e.preventDefault()
@@ -215,8 +210,8 @@ export default function CheckoutPage() {
           delivery_address_id: selectedAddressId || undefined,
           fulfillment_mode: fulfillmentMode,
           provider,
-          customer_email: customerEmail.trim() || undefined,
-          customer_phone: customerPhone.trim() || undefined,
+          customer_email: emailValue.trim() || undefined,
+          customer_phone: phoneValue.trim() || undefined,
         },
         idempotencyKeyRef.current,
       )
@@ -410,7 +405,7 @@ export default function CheckoutPage() {
                 <Input
                   id="checkout-email"
                   type="email"
-                  value={customerEmail}
+                  value={emailValue}
                   onChange={(e) => setCustomerEmail(e.target.value)}
                   placeholder="vous@exemple.com"
                 />
@@ -420,7 +415,7 @@ export default function CheckoutPage() {
                 <Input
                   id="checkout-phone"
                   type="tel"
-                  value={customerPhone}
+                  value={phoneValue}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="+235 66 00 00 00"
                 />

@@ -68,10 +68,25 @@ export default function AdressesPage() {
   }, [])
 
   useEffect(() => {
-    if (authStatus === 'authenticated') {
-      void load()
+    if (authStatus !== 'authenticated') return
+    let active = true
+    v2Addresses
+      .list()
+      .then((res) => {
+        if (active) setAddresses(res.addresses ?? [])
+      })
+      .catch((err) => {
+        if (active) {
+          toast.error(err instanceof Error ? err.message : 'Impossible de charger les adresses.')
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
     }
-  }, [authStatus, load])
+  }, [authStatus])
 
   function startAdd() {
     setEditing({ ...EMPTY, is_default: addresses.length === 0 })

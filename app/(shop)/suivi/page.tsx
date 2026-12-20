@@ -55,10 +55,40 @@ function SuiviContent() {
   }, [])
 
   useEffect(() => {
-    if (authStatus === 'authenticated' && initialRef.trim()) {
-      void lookup(initialRef)
+    const query = initialRef.trim()
+    if (authStatus !== 'authenticated' || !query) return
+    let active = true
+
+    const run = /^[0-9a-f-]{36}$/i.test(query)
+      ? v2Orders.get(query).then((found) => found ?? null)
+      : v2Orders.list({ limit: 50, offset: 0 }).then(
+          (res) =>
+            (res.orders ?? []).find(
+              (o) =>
+                o.reference.toLowerCase() === query.toLowerCase() ||
+                o.id.toLowerCase() === query.toLowerCase(),
+            ) ?? null,
+        )
+
+    run
+      .then((match) => {
+        if (!active) return
+        if (!match) {
+          setOrder(null)
+          setState('notfound')
+          return
+        }
+        setOrder(match)
+        setState('found')
+      })
+      .catch(() => {
+        if (active) setState('error')
+      })
+
+    return () => {
+      active = false
     }
-  }, [authStatus, initialRef, lookup])
+  }, [authStatus, initialRef])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
