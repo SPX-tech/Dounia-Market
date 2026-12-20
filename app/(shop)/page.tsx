@@ -170,8 +170,8 @@ export default async function HomePage() {
   return (
     <div className="container-page flex flex-col gap-12 py-5 md:gap-16 md:py-7">
       {/* Asymmetric 60/40 search-first editorial hero */}
-      <section className="grid items-stretch gap-6 lg:grid-cols-[1.45fr_1fr] lg:gap-10">
-        <div className="flex flex-col justify-center gap-4 sm:gap-5">
+      <section className="grid min-w-0 items-stretch gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="flex min-w-0 flex-col justify-center gap-4 sm:gap-5">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-accent">
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -218,7 +218,7 @@ export default async function HomePage() {
             </Button>
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          <div className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
               Populaire :
             </span>
@@ -235,7 +235,7 @@ export default async function HomePage() {
         </div>
 
         {/* Right 40%: real sunlit photography + 1px hairline protection strip */}
-        <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card">
           <div className="relative min-h-[220px] flex-1 overflow-hidden bg-secondary sm:min-h-[300px] lg:min-h-[330px]">
             <Image
               src="/assets/hero-market.jpg"
@@ -316,7 +316,7 @@ export default async function HomePage() {
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-border px-3.5 py-2.5 sm:px-4 sm:py-3">
                 <div className="min-w-0">
-                  <p className="truncate font-display text-sm font-bold leading-snug text-foreground">
+                  <p className="font-display text-[13px] font-bold leading-tight text-foreground sm:truncate sm:text-sm">
                     {cat.title}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">
