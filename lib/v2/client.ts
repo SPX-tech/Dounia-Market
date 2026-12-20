@@ -60,6 +60,7 @@ import type {
   OtpSendRequestBody,
   OtpVerifyRequestBody,
   PatchAddressInputBody,
+  PaymentMethodsOutputBody,
   Payout,
   ProblemDetailItem,
   ProblemDetails,
@@ -425,6 +426,10 @@ export const v2Addresses = {
     v2Fetch<DeliveryAddress>(`addresses/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
   remove: (id: string) =>
     v2Fetch<void>(`addresses/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+}
+
+export const v2PaymentMethods = {
+  list: () => v2Fetch<PaymentMethodsOutputBody>('payment-methods'),
 }
 
 export const v2Checkout = {

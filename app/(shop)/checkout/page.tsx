@@ -7,6 +7,7 @@ import {
   Banknote,
   Building2,
   CheckCircle2,
+  CreditCard,
   Loader2,
   Lock,
   MapPin,
@@ -14,6 +15,7 @@ import {
   Plus,
   ShieldCheck,
   ShoppingBag,
+  Smartphone,
   Tag,
   Truck,
 } from 'lucide-react'
@@ -22,12 +24,14 @@ import {
   createIdempotencyKey,
   v2Addresses,
   v2Checkout,
+  v2PaymentMethods,
 } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
 import type {
   CheckoutPreview,
   DeliveryAddress,
   FulfillmentMode,
+  PaymentMethodInfo,
 } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import { useCart } from '@/stores/cart'
@@ -75,20 +79,45 @@ const FULFILLMENT_OPTIONS: Array<{ value: FulfillmentMode; label: string; desc: 
   },
 ]
 
-const PAYMENT_OPTIONS = [
+const FALLBACK_PAYMENT_METHODS: PaymentMethodInfo[] = [
   {
-    value: 'manual',
-    label: 'Mobile Money / Virement manuel',
-    desc: 'Commande enregistree; un administrateur valide votre reference de paiement.',
+    code: 'manual',
+    label: 'Virement / Mobile Money (manuel)',
+    type: 'manual',
+    supports_payout: true,
+  },
+  {
+    code: 'cod',
+    label: 'Paiement à la livraison (COD)',
+    type: 'cash_on_delivery',
+    supports_payout: false,
+  },
+]
+
+function paymentMethodMeta(method: PaymentMethodInfo) {
+  if (method.code === 'cod' || method.type === 'cash_on_delivery') {
+    return {
+      icon: Banknote,
+      desc: "Réglez directement à la remise après vérification de l'article.",
+    }
+  }
+  if (method.code === 'mobile_money') {
+    return {
+      icon: Smartphone,
+      desc: 'Validation rapide via votre compte Mobile Money.',
+    }
+  }
+  if (method.code === 'paystack' || method.type === 'card' || method.type === 'gateway') {
+    return {
+      icon: CreditCard,
+      desc: 'Paiement sécurisé en ligne par carte ou Mobile Money.',
+    }
+  }
+  return {
     icon: Building2,
-  },
-  {
-    value: 'cod',
-    label: 'Paiement a la livraison (COD)',
-    desc: "Reglez directement a la remise apres verification de l'article.",
-    icon: Banknote,
-  },
-] as const
+    desc: 'Commande enregistrée : un administrateur valide votre référence de paiement.',
+  }
+}
 
 export default function CheckoutPage() {
   const router = useRouter()
@@ -99,12 +128,13 @@ export default function CheckoutPage() {
 
   const [addresses, setAddresses] = useState<DeliveryAddress[]>([])
   const [selectedAddressId, setSelectedAddressId] = useState<string>('')
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodInfo[]>(FALLBACK_PAYMENT_METHODS)
   const [preview, setPreview] = useState<CheckoutPreview | null>(null)
   const [loading, setLoading] = useState(true)
   const [previewError, setPreviewError] = useState<string | null>(null)
 
   const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('local_delivery')
-  const [provider, setProvider] = useState<'manual' | 'cod'>('manual')
+  const [provider, setProvider] = useState<string>('manual')
   const [customerEmail, setCustomerEmail] = useState<string | null>(null)
   const [customerPhone, setCustomerPhone] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -130,8 +160,12 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (authStatus !== 'authenticated') return
     let active = true
-    Promise.all([v2Addresses.list(), v2Checkout.preview()])
-      .then(([addrRes, prevRes]) => {
+    Promise.all([
+      v2Addresses.list(),
+      v2Checkout.preview(),
+      v2PaymentMethods.list().catch(() => null),
+    ])
+      .then(([addrRes, prevRes, pmRes]) => {
         if (!active) return
         const list = addrRes.addresses ?? []
         setAddresses(list)
@@ -140,6 +174,13 @@ export default function CheckoutPage() {
           const def = list.find((a) => a.is_default) ?? list[0]
           return def?.id ?? ''
         })
+        const methods = (pmRes?.methods ?? []).filter((m) => m && m.code)
+        if (methods.length > 0) {
+          setPaymentMethods(methods)
+          setProvider((current) =>
+            methods.some((m) => m.code === current) ? current : methods[0].code,
+          )
+        }
         setPreview(prevRes)
         setPreviewError(null)
       })
@@ -432,29 +473,29 @@ export default function CheckoutPage() {
 
             <RadioGroup
               value={provider}
-              onValueChange={(v) => setProvider(v === 'cod' ? 'cod' : 'manual')}
+              onValueChange={setProvider}
               className="mt-4 space-y-3"
             >
-              {PAYMENT_OPTIONS.map((opt) => {
-                const Icon = opt.icon
-                const selected = provider === opt.value
+              {paymentMethods.map((method) => {
+                const { icon: Icon, desc } = paymentMethodMeta(method)
+                const selected = provider === method.code
                 return (
                   <label
-                    key={opt.value}
+                    key={method.code}
                     className={cn(
                       'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
                       selected
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                        ? 'border-accent bg-accent/5 ring-1 ring-accent'
                         : 'border-border hover:border-foreground/30',
                     )}
                   >
-                    <RadioGroupItem value={opt.value} className="mt-1" />
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                    <RadioGroupItem value={method.code} className="mt-1" />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
                       <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">{opt.label}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{opt.desc}</p>
+                      <p className="text-sm font-semibold text-foreground">{method.label}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
                     </div>
                   </label>
                 )
@@ -491,10 +532,10 @@ export default function CheckoutPage() {
                           {it.offer_applied && (
                             <Badge
                               variant="outline"
-                              className="mt-0.5 border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[10px] text-emerald-700 dark:text-emerald-400"
+                              className="mt-0.5 border-accent/25 bg-accent/10 px-1.5 py-0 text-[10px] text-accent"
                             >
                               <Tag className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
-                              Offre negociee: {formatMinor(it.unit_price_minor, sub.currency)}
+                              Offre négociée: {formatMinor(it.unit_price_minor, sub.currency)}
                             </Badge>
                           )}
                         </div>
