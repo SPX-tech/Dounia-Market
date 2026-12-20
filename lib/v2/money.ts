@@ -37,6 +37,11 @@ export function isZeroDecimalCurrency(currency: CurrencyCode): boolean {
   return getCurrencyScale(currency) === 0
 }
 
+const ZERO = BigInt(0)
+const ONE = BigInt(1)
+const NEG_ONE = BigInt(-1)
+const HUNDRED = BigInt(100)
+
 function assertSafeIntegerAmount(amountMinor: number): bigint {
   if (!Number.isFinite(amountMinor) || !Number.isInteger(amountMinor)) {
     throw new RangeError(`Minor amount must be an integer, received: ${amountMinor}`)
@@ -64,7 +69,7 @@ export function formatMinor(amountMinor: number, currency: CurrencyCode = DEFAUL
   }
 
   const total = assertSafeIntegerAmount(amountMinor)
-  const negative = total < 0n
+  const negative = total < ZERO
   const abs = negative ? -total : total
   const sign = negative ? '-' : ''
 
@@ -73,8 +78,8 @@ export function formatMinor(amountMinor: number, currency: CurrencyCode = DEFAUL
     return `${sign}${intPart}${meta.suffix ?? ''}`
   }
 
-  const major = abs / 100n
-  const frac = (abs % 100n).toString().padStart(2, '0')
+  const major = abs / HUNDRED
+  const frac = (abs % HUNDRED).toString().padStart(2, '0')
   const decimalSep = meta.locale.startsWith('en') ? '.' : ','
   const formattedNumber = `${formatGroupedInteger(major, meta.locale)}${decimalSep}${frac}`
 
@@ -103,7 +108,7 @@ export function formatMinorOrDash(
 export function minorToMajorInput(amountMinor: number, currency: CurrencyCode = DEFAULT_CURRENCY): string {
   const scale = getCurrencyScale(currency)
   const total = assertSafeIntegerAmount(amountMinor)
-  const negative = total < 0n
+  const negative = total < ZERO
   const abs = negative ? -total : total
   const sign = negative ? '-' : ''
 
@@ -111,8 +116,8 @@ export function minorToMajorInput(amountMinor: number, currency: CurrencyCode = 
     return `${sign}${abs.toString()}`
   }
 
-  const major = abs / 100n
-  const frac = (abs % 100n).toString().padStart(2, '0')
+  const major = abs / HUNDRED
+  const frac = (abs % HUNDRED).toString().padStart(2, '0')
   return `${sign}${major.toString()}.${frac}`
 }
 
@@ -173,7 +178,7 @@ export function parseMajorToMinor(
     if (fracStr && !/^0+$/.test(fracStr)) {
       throw new RangeError(`La devise ${currency} n'accepte pas de decimales`)
     }
-    const result = BigInt(wholeStr) * (negative ? -1n : 1n)
+    const result = BigInt(wholeStr) * (negative ? NEG_ONE : ONE)
     return toSafeNumber(result)
   }
 
@@ -182,7 +187,7 @@ export function parseMajorToMinor(
   }
 
   const paddedFrac = fracStr.padEnd(scale, '0')
-  const result = (BigInt(wholeStr) * 100n + BigInt(paddedFrac)) * (negative ? -1n : 1n)
+  const result = (BigInt(wholeStr) * HUNDRED + BigInt(paddedFrac)) * (negative ? NEG_ONE : ONE)
   return toSafeNumber(result)
 }
 
@@ -204,7 +209,7 @@ export function multiplyMinor(unitMinor: number, qty: number): number {
 }
 
 export function sumMinor(amounts: readonly number[]): number {
-  let total = 0n
+  let total = ZERO
   for (const amount of amounts) {
     total += assertSafeIntegerAmount(amount)
   }

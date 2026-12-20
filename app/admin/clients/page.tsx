@@ -107,7 +107,11 @@ export default function AdminClients() {
   const openModerate = (user: UserSummary) => {
     setModerating(user)
     setNextStatus(
-      user.status === 'suspended' || user.status === 'banned' ? user.status : 'active',
+      user.status === 'suspended'
+        ? 'suspended'
+        : user.status === 'banned'
+          ? 'banned'
+          : 'active',
     )
     setReason('')
   }
