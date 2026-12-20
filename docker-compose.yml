@@ -1,0 +1,25 @@
+services:
+  web:
+    image: node:24-alpine
+    restart: unless-stopped
+    user: "1001:1001"
+    working_dir: /app
+    command: ["node", "server.js"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "${APP_BIND_ADDR:-127.0.0.1:3102}:3000"
+    volumes:
+      - ./current:/app:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1001,gid=1001
+    security_opt:
+      - no-new-privileges:true
