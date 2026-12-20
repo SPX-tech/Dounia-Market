@@ -347,6 +347,7 @@ export const v2Auth = {
     authBffFetch<SanitizedAuthResult>('otp/verify', { method: 'POST', body }),
   logout: () => authBffFetch<LogoutOutputBody>('logout', { method: 'POST' }),
   logoutAll: () => authBffFetch<LogoutAllOutputBody>('logout-all', { method: 'POST' }),
+  session: () => authBffFetch<{ authenticated: boolean; user: User | null }>('session'),
   me: () => v2Fetch<User>('me'),
   updateMe: (body: UpdateMeRequestBody) => v2Fetch<User>('me', { method: 'PATCH', body }),
   listSessions: () => v2Fetch<SessionsListOutputBody>('auth/sessions'),

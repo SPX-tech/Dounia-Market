@@ -34,7 +34,7 @@ export function HeroSearch() {
         inputMode="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="iPhone 13, canapé, moto, chaussures..."
+        placeholder="Téléphone, mode, canapé..."
         aria-label="Rechercher un article ou une catégorie"
         className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-[15px]"
       />

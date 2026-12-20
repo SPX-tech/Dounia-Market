@@ -104,8 +104,15 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (!force && (get().status === 'authenticated' || get().status === 'loading')) return
     set({ status: 'loading', error: null })
     try {
-      const user = await v2Auth.me()
-      set({ user, status: 'authenticated', error: null })
+      const session = await v2Auth.session()
+      if (!session.authenticated || !session.user) {
+        set({ user: null, seller: null, status: 'guest', error: null })
+        await useCart.getState().syncWithServer(false)
+        await useFavorites.getState().syncWithServer(false)
+        useNotifications.getState().disconnect()
+        return
+      }
+      set({ user: session.user, status: 'authenticated', error: null })
       await hydrateAuthenticatedSideEffects(get().refreshSeller)
     } catch (err) {
       if (err instanceof V2ApiError && err.status === 401) {
