@@ -1,10 +1,10 @@
 'use client'
 
 import { useCart } from '@/stores/cart'
-import { CURRENCIES } from '@/lib/currency'
-import type { CurrencyCode } from '@/lib/types'
+import { CURRENCY_META, SUPPORTED_CURRENCIES } from '@/lib/v2/money'
+import type { CurrencyCode } from '@/lib/v2/types'
 import {
-  Select,
+  Select as RadixSelect,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -16,21 +16,17 @@ export function CurrencySelector({ className }: { className?: string }) {
   const setCurrency = useCart((s) => s.setCurrency)
 
   return (
-    <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
-      <SelectTrigger
-        className={className}
-        size="sm"
-        aria-label="Changer de devise"
-      >
+    <RadixSelect value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
+      <SelectTrigger className={className} size="sm" aria-label="Changer de devise">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {CURRENCIES.map((c) => (
-          <SelectItem key={c.code} value={c.code}>
-            {c.label}
+        {SUPPORTED_CURRENCIES.map((code) => (
+          <SelectItem key={code} value={code}>
+            {CURRENCY_META[code].label}
           </SelectItem>
         ))}
       </SelectContent>
-    </Select>
+    </RadixSelect>
   )
 }

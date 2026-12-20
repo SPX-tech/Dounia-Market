@@ -1,27 +1,46 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Laptop,
+  Loader2,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react'
 import { toast } from 'sonner'
+import { v2Auth } from '@/lib/v2/client'
+import type { Session } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
+import { formatDateFr } from '@/components/shop/v2-labels'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 
 type FormValues = {
-  firstName: string
-  lastName: string
-  phone: string
+  display_name: string
+  avatar_url: string
 }
 
 export default function ProfilPage() {
+  const router = useRouter()
   const user = useAuth((s) => s.user)
   const status = useAuth((s) => s.status)
   const updateProfile = useAuth((s) => s.updateProfile)
+  const logoutAll = useAuth((s) => s.logoutAll)
+
   const [saving, setSaving] = useState(false)
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [sessionsLoading, setSessionsLoading] = useState(true)
+  const [revokingId, setRevokingId] = useState<string | null>(null)
+  const [loggingOutAll, setLoggingOutAll] = useState(false)
 
   const {
     register,
@@ -29,28 +48,73 @@ export default function ProfilPage() {
     reset,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
-    defaultValues: { firstName: '', lastName: '', phone: '' },
+    defaultValues: { display_name: '', avatar_url: '' },
   })
 
   useEffect(() => {
     if (user) {
-      reset({ firstName: user.firstName, lastName: user.lastName, phone: user.phone })
+      reset({
+        display_name: user.display_name || '',
+        avatar_url: user.avatar_url || '',
+      })
     }
   }, [user, reset])
+
+  const loadSessions = useCallback(async () => {
+    setSessionsLoading(true)
+    try {
+      const res = await v2Auth.listSessions()
+      setSessions(res.sessions ?? [])
+    } catch {
+      setSessions([])
+    } finally {
+      setSessionsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      void loadSessions()
+    }
+  }, [status, loadSessions])
 
   async function onSubmit(values: FormValues) {
     setSaving(true)
     const res = await updateProfile({
-      firstName: values.firstName.trim(),
-      lastName: values.lastName.trim(),
-      phone: values.phone.trim(),
+      display_name: values.display_name.trim(),
+      avatar_url: values.avatar_url.trim() || undefined,
     })
     setSaving(false)
     if (res.success) {
-      toast.success('Profil mis à jour')
+      toast.success('Profil mis a jour')
       reset(values)
     } else {
-      toast.error(res.error || 'La mise à jour a échoué')
+      toast.error(res.error || 'La mise a jour a echoue')
+    }
+  }
+
+  async function handleRevokeSession(sessionId: string) {
+    setRevokingId(sessionId)
+    try {
+      await v2Auth.revokeSession(sessionId)
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId))
+      toast.success('Session revoquee')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Revocation impossible')
+    } finally {
+      setRevokingId(null)
+    }
+  }
+
+  async function handleLogoutAll() {
+    setLoggingOutAll(true)
+    const res = await logoutAll()
+    setLoggingOutAll(false)
+    if (res.success) {
+      toast.success(`Toutes les sessions ont ete fermees (${res.revokedCount ?? 0}).`)
+      router.push('/auth/login')
+    } else {
+      toast.error(res.error || 'Deconnexion globale impossible.')
     }
   }
 
@@ -58,70 +122,206 @@ export default function ProfilPage() {
 
   return (
     <div className="container-page py-10 md:py-14">
-      <div className="mx-auto max-w-2xl">
-        <Link
-          href="/compte"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-          Mon compte
-        </Link>
-        <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">Mon profil</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Mettez à jour vos informations personnelles.</p>
+      <div className="mx-auto max-w-2xl space-y-8">
+        <div>
+          <Link
+            href="/compte"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Mon compte
+          </Link>
+          <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">
+            Profil et securite
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Modifiez vos informations et gerez vos appareils connectes.
+          </p>
+        </div>
 
         {loading ? (
-          <div className="mt-8 space-y-4">
+          <div className="space-y-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-16 rounded-xl" />
             ))}
           </div>
         ) : (
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            className="mt-8 space-y-5 rounded-2xl border border-border bg-card p-6 shadow-soft"
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Adresse e-mail</Label>
-              <Input id="email" value={user.email} readOnly disabled className="bg-muted/50" />
-              <p className="text-xs text-muted-foreground">L'adresse e-mail ne peut pas être modifiée.</p>
-            </div>
+          <>
+            <form
+              onSubmit={handleSubmit(onSubmit)}
+              className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-soft"
+            >
+              <h2 className="font-display text-lg font-semibold">Informations personnelles</h2>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="firstName">Prénom</Label>
+                <Label htmlFor="display_name">Nom affiche</Label>
                 <Input
-                  id="firstName"
-                  {...register('firstName', { required: 'Le prénom est requis' })}
-                  aria-invalid={!!errors.firstName}
+                  id="display_name"
+                  {...register('display_name', { required: 'Le nom est requis' })}
+                  aria-invalid={!!errors.display_name}
                 />
-                {errors.firstName && (
-                  <p className="text-sm font-medium text-destructive">{errors.firstName.message}</p>
+                {errors.display_name && (
+                  <p className="text-sm font-medium text-destructive">
+                    {errors.display_name.message}
+                  </p>
                 )}
               </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="lastName">Nom</Label>
-                <Input id="lastName" {...register('lastName')} />
+                <Label htmlFor="avatar_url">URL de photo de profil (optionnel)</Label>
+                <Input
+                  id="avatar_url"
+                  type="url"
+                  {...register('avatar_url')}
+                  placeholder="https://..."
+                />
               </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="phone">Téléphone</Label>
-              <Input id="phone" type="tel" {...register('phone')} placeholder="Optionnel" />
-            </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="email">E-mail</Label>
+                    {user.email_verified_at && (
+                      <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
+                        Verifie
+                      </Badge>
+                    )}
+                  </div>
+                  <Input
+                    id="email"
+                    value={user.email || 'Non renseigne'}
+                    readOnly
+                    disabled
+                    className="bg-muted/50"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="phone">Telephone</Label>
+                    {user.phone_verified_at && (
+                      <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
+                        Verifie
+                      </Badge>
+                    )}
+                  </div>
+                  <Input
+                    id="phone"
+                    value={user.phone || 'Non renseigne'}
+                    readOnly
+                    disabled
+                    className="bg-muted/50"
+                  />
+                </div>
+              </div>
 
-            <div className="flex justify-end">
-              <Button type="submit" disabled={saving || !isDirty}>
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                    Enregistrement
-                  </>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={saving || !isDirty}>
+                  {saving ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Enregistrement
+                    </>
+                  ) : (
+                    'Enregistrer'
+                  )}
+                </Button>
+              </div>
+            </form>
+
+            {/* Active Sessions */}
+            <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-lg font-semibold">Sessions actives</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Revoquez tout appareil que vous ne reconnaissez pas.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleLogoutAll}
+                  disabled={loggingOutAll}
+                >
+                  {loggingOutAll ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  Deconnecter tout
+                </Button>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {sessionsLoading ? (
+                  <div className="space-y-2">
+                    <Skeleton className="h-16 rounded-xl" />
+                    <Skeleton className="h-16 rounded-xl" />
+                  </div>
+                ) : sessions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Aucune session active trouvee.</p>
                 ) : (
-                  'Enregistrer'
+                  sessions.map((session) => (
+                    <div
+                      key={session.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 p-4"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-muted-foreground">
+                          <Laptop className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-semibold">
+                              {session.device_label || 'Appareil web'}
+                            </p>
+                            {session.is_current && (
+                              <Badge variant="secondary" className="text-[10px]">
+                                Session actuelle
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {[
+                              session.ip_address,
+                              `Derniere activite: ${formatDateFr(session.last_used_at, true)}`,
+                            ]
+                              .filter(Boolean)
+                              .join(' - ')}
+                          </p>
+                        </div>
+                      </div>
+                      {!session.is_current && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={revokingId === session.id}
+                          onClick={() => handleRevokeSession(session.id)}
+                        >
+                          {revokingId === session.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          )}
+                          Revoquer
+                        </Button>
+                      )}
+                    </div>
+                  ))
                 )}
-              </Button>
-            </div>
-          </form>
+              </div>
+            </section>
+          </>
         )}
       </div>
     </div>

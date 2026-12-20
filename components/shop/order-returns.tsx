@@ -1,9 +1,16 @@
 import { RotateCcw } from 'lucide-react'
-import type { OrderReturn } from '@/lib/types'
-import { formatOrderDate } from '@/lib/orders'
+import { formatDateFr } from './v2-labels'
 import { cn } from '@/lib/utils'
 
-function toneFor(status: OrderReturn['status']): string {
+export interface OrderReturnItem {
+  id?: string
+  reason?: string
+  status: string
+  label: string
+  createdAt?: string
+}
+
+function toneFor(status: string): string {
   switch (status) {
     case 'refunded':
     case 'approved':
@@ -15,18 +22,17 @@ function toneFor(status: OrderReturn['status']): string {
   }
 }
 
-/** Status of return requests attached to an order. Renders nothing when there are none. */
-export function OrderReturns({ returns }: { returns: OrderReturn[] }) {
+export function OrderReturns({ returns }: { returns: OrderReturnItem[] }) {
   if (returns.length === 0) return null
   return (
     <div className="rounded-2xl border border-border bg-card p-6">
       <h2 className="flex items-center gap-2 font-display text-base font-semibold">
-        <RotateCcw className="h-4 w-4 text-primary" strokeWidth={1.75} />
-        Retours
+        <RotateCcw className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+        Retours et litiges
       </h2>
       <ul className="mt-4 space-y-3">
         {returns.map((r, idx) => {
-          const date = formatOrderDate(r.createdAt)
+          const date = formatDateFr(r.createdAt)
           return (
             <li
               key={r.id ?? idx}
@@ -34,7 +40,7 @@ export function OrderReturns({ returns }: { returns: OrderReturn[] }) {
             >
               <div className="min-w-0">
                 <p className="font-medium">{r.reason || 'Demande de retour'}</p>
-                {date && <p className="mt-0.5 text-xs text-muted-foreground">Demandé le {date}</p>}
+                {date && <p className="mt-0.5 text-xs text-muted-foreground">Demande le {date}</p>}
               </div>
               <span
                 className={cn(

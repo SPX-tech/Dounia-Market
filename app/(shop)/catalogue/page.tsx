@@ -1,19 +1,33 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowUpDown, Search, PackageOpen, SearchX } from 'lucide-react'
-import { getProducts } from '@/lib/products'
-import type { Product } from '@/lib/types'
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  PackageOpen,
+  RotateCcw,
+  Search,
+  SearchX,
+} from 'lucide-react'
+import { v2Catalog } from '@/lib/v2/client'
+import { parseMajorToMinor, SUPPORTED_CURRENCIES } from '@/lib/v2/money'
+import type {
+  Category,
+  CurrencyCode,
+  ListingCondition,
+  ListingSort,
+  ListingSummary,
+  ListingType,
+} from '@/lib/v2/types'
 import { ProductCard } from '@/components/shop/product-card'
 import { ProductCardSkeleton } from '@/components/shop/product-card-skeleton'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
 import {
-  Select,
+  Select as RadixSelect,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -21,16 +35,30 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
-const SORT_OPTIONS = [
-  { value: 'pertinence', label: 'Pertinence' },
-  { value: 'prix-asc', label: 'Prix croissant' },
-  { value: 'prix-desc', label: 'Prix décroissant' },
-  { value: 'nom', label: 'Nom A-Z' },
-] as const
+const PAGE_SIZE = 24
 
-type SortValue = (typeof SORT_OPTIONS)[number]['value']
+const SORT_OPTIONS: Array<{ value: ListingSort; label: string }> = [
+  { value: 'relevance', label: 'Pertinence' },
+  { value: 'newest', label: 'Plus recents' },
+  { value: 'price_asc', label: 'Prix croissant' },
+  { value: 'price_desc', label: 'Prix decroissant' },
+]
 
-function isSortValue(v: string | null): v is SortValue {
+const CONDITION_OPTIONS: Array<{ value: 'all' | ListingCondition; label: string }> = [
+  { value: 'all', label: 'Tous etats' },
+  { value: 'new', label: 'Neuf' },
+  { value: 'like_new', label: 'Comme neuf' },
+  { value: 'used', label: 'Occasion' },
+  { value: 'for_parts', label: 'Pour pieces' },
+]
+
+const LISTING_TYPE_OPTIONS: Array<{ value: 'all' | ListingType; label: string }> = [
+  { value: 'all', label: 'Tous vendeurs' },
+  { value: 'c2c', label: 'Particuliers (C2C)' },
+  { value: 'b2c', label: 'Boutiques (B2C)' },
+]
+
+function isValidSort(v: string | null): v is ListingSort {
   return SORT_OPTIONS.some((o) => o.value === v)
 }
 
@@ -47,35 +75,140 @@ function CatalogueContent() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const [products, setProducts] = useState<Product[]>([])
+  const queryParam = searchParams.get('q') ?? ''
+  const categoryParam = searchParams.get('cat') ?? searchParams.get('categorie') ?? 'all'
+  const cityParam = searchParams.get('ville') ?? ''
+  const conditionParam = (searchParams.get('etat') ?? 'all') as 'all' | ListingCondition
+  const typeParam = (searchParams.get('type') ?? 'all') as 'all' | ListingType
+  const currencyParam = (searchParams.get('devise') ?? 'all') as 'all' | CurrencyCode
+  const minPriceParam = searchParams.get('min') ?? ''
+  const maxPriceParam = searchParams.get('max') ?? ''
+  const sortRaw = searchParams.get('tri')
+  const sort: ListingSort = isValidSort(sortRaw) ? sortRaw : queryParam ? 'relevance' : 'newest'
+  const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
+
+  const [searchInput, setSearchInput] = useState(queryParam)
+  const [cityInput, setCityInput] = useState(cityParam)
+  const [minInput, setMinInput] = useState(minPriceParam)
+  const [maxInput, setMaxInput] = useState(maxPriceParam)
+
+  const [categories, setCategories] = useState<Category[]>([])
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false)
+  const [listings, setListings] = useState<ListingSummary[]>([])
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
-  // Filter/sort state lives in the URL so results are shareable and survive back navigation.
-  const query = searchParams.get('q') ?? ''
-  const activeCategory = searchParams.get('cat') ?? 'all'
-  const sortParam = searchParams.get('tri')
-  const sort: SortValue = isSortValue(sortParam) ? sortParam : 'pertinence'
-  const inStockOnly = searchParams.get('stock') === '1'
+  useEffect(() => {
+    setSearchInput(queryParam)
+  }, [queryParam])
+
+  useEffect(() => {
+    setCityInput(cityParam)
+  }, [cityParam])
+
+  useEffect(() => {
+    setMinInput(minPriceParam)
+  }, [minPriceParam])
+
+  useEffect(() => {
+    setMaxInput(maxPriceParam)
+  }, [maxPriceParam])
 
   const setParams = useCallback(
-    (updates: Record<string, string | null>) => {
+    (updates: Record<string, string | null>, resetPage = true) => {
       const params = new URLSearchParams(searchParams.toString())
+      params.delete('categorie')
       for (const [key, value] of Object.entries(updates)) {
-        if (value === null || value === '') params.delete(key)
+        if (value === null || value === '' || value === 'all') params.delete(key)
         else params.set(key, value)
       }
+      if (resetPage) params.delete('page')
       const qs = params.toString()
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
     },
     [router, pathname, searchParams],
   )
 
+  // Debounce text search into URL.
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      if (searchInput.trim() !== queryParam) {
+        setParams({ q: searchInput.trim() || null })
+      }
+    }, 300)
+    return () => clearTimeout(handle)
+  }, [searchInput, queryParam, setParams])
+
+  // Load categories once.
   useEffect(() => {
     let active = true
-    getProducts({ limit: 100 })
+    v2Catalog
+      .listCategories()
       .then((res) => {
-        if (active) setProducts(res.products)
+        if (active) setCategories(res.items ?? [])
+      })
+      .catch(() => {
+        // Categories are optional; search still runs.
+      })
+      .finally(() => {
+        if (active) setCategoriesLoaded(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Resolve category slug or id to UUID for backend query.
+  const resolvedCategoryId =
+    categoryParam === 'all'
+      ? undefined
+      : categories.find((c) => c.id === categoryParam || c.slug === categoryParam)?.id ??
+        (/^[0-9a-f-]{36}$/i.test(categoryParam) ? categoryParam : undefined)
+
+  useEffect(() => {
+    // Wait for categories lookup before resolving a slug-based category filter.
+    if (categoryParam !== 'all' && !resolvedCategoryId && !categoriesLoaded) {
+      return
+    }
+
+    let active = true
+    setLoading(true)
+    setError(false)
+
+    const priceCurrency: CurrencyCode = currencyParam === 'all' ? 'XAF' : currencyParam
+    let minMinor: number | undefined
+    let maxMinor: number | undefined
+    try {
+      if (minPriceParam.trim()) minMinor = parseMajorToMinor(minPriceParam, priceCurrency)
+    } catch {
+      minMinor = undefined
+    }
+    try {
+      if (maxPriceParam.trim()) maxMinor = parseMajorToMinor(maxPriceParam, priceCurrency)
+    } catch {
+      maxMinor = undefined
+    }
+
+    v2Catalog
+      .searchListings({
+        q: queryParam || undefined,
+        category_id: resolvedCategoryId,
+        city: cityParam || undefined,
+        condition: conditionParam === 'all' ? undefined : conditionParam,
+        listing_type: typeParam === 'all' ? undefined : typeParam,
+        currency: currencyParam === 'all' ? undefined : currencyParam,
+        min_price_minor: minMinor,
+        max_price_minor: maxMinor,
+        status: 'active',
+        sort,
+        limit: PAGE_SIZE,
+        offset: (page - 1) * PAGE_SIZE,
+      })
+      .then((res) => {
+        if (!active) return
+        setListings(res.items ?? [])
+        setTotal(res.total ?? 0)
       })
       .catch(() => {
         if (active) setError(true)
@@ -83,124 +216,218 @@ function CatalogueContent() {
       .finally(() => {
         if (active) setLoading(false)
       })
+
     return () => {
       active = false
     }
-  }, [])
+  }, [
+    queryParam,
+    categoryParam,
+    resolvedCategoryId,
+    categoriesLoaded,
+    cityParam,
+    conditionParam,
+    typeParam,
+    currencyParam,
+    minPriceParam,
+    maxPriceParam,
+    sort,
+    page,
+  ])
 
-  const categories = useMemo(() => {
-    const set = new Set<string>()
-    products.forEach((p) => {
-      if (p.category) set.add(p.category)
-    })
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'))
-  }, [products])
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const hasFilters = Boolean(
+    queryParam ||
+      categoryParam !== 'all' ||
+      cityParam ||
+      conditionParam !== 'all' ||
+      typeParam !== 'all' ||
+      currencyParam !== 'all' ||
+      minPriceParam ||
+      maxPriceParam,
+  )
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const list = products.filter((p) => {
-      const matchCat = activeCategory === 'all' || p.category === activeCategory
-      const matchQuery = !q || p.title.toLowerCase().includes(q)
-      const matchStock = !inStockOnly || p.inStock !== false
-      return matchCat && matchQuery && matchStock
+  function applyFacetForm(e: React.FormEvent) {
+    e.preventDefault()
+    setParams({
+      q: searchInput.trim() || null,
+      ville: cityInput.trim() || null,
+      min: minInput.trim() || null,
+      max: maxInput.trim() || null,
     })
-    switch (sort) {
-      case 'prix-asc':
-        return [...list].sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity))
-      case 'prix-desc':
-        return [...list].sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity))
-      case 'nom':
-        return [...list].sort((a, b) => a.title.localeCompare(b.title, 'fr'))
-      default:
-        return list
-    }
-  }, [products, query, activeCategory, sort, inStockOnly])
+  }
+
+  function resetAll() {
+    setSearchInput('')
+    setCityInput('')
+    setMinInput('')
+    setMaxInput('')
+    router.replace(pathname, { scroll: false })
+  }
 
   return (
     <div className="container-page py-10 md:py-14">
       <header className="max-w-2xl">
-        <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">Notre catalogue</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
+          Notre catalogue
+        </h1>
         <p className="mt-3 text-muted-foreground">
-          Choisissez les essentiels du quotidien et faites-les livrer a vos proches a N'Djamena.
+          Recherche plein texte, filtres par ville, etat, prix et type de vendeur.
         </p>
       </header>
 
       <div className="mt-8 space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full max-w-md">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              strokeWidth={1.75}
-            />
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setParams({ q: e.target.value })}
-              placeholder="Rechercher un produit"
-              aria-label="Rechercher un produit"
-              className="h-11 pl-10"
-            />
+        <form onSubmit={applyFacetForm} className="space-y-3">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <Input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Rechercher un produit, une marque, un quartier..."
+                aria-label="Rechercher un produit"
+                className="h-11 pl-10"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <RadixSelect
+                value={sort}
+                onValueChange={(v) => setParams({ tri: v })}
+              >
+                <SelectTrigger className="h-11 w-[175px]" aria-label="Trier les annonces">
+                  <ArrowUpDown className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                  <SelectValue placeholder="Trier" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </RadixSelect>
+
+              <Button type="submit" className="h-11">
+                Filtrer
+              </Button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <Select value={sort} onValueChange={(v) => setParams({ tri: v === 'pertinence' ? null : v })}>
-              <SelectTrigger className="h-11 w-[180px]" aria-label="Trier les produits">
-                <ArrowUpDown className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                <SelectValue placeholder="Trier" />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+            <Input
+              value={cityInput}
+              onChange={(e) => setCityInput(e.target.value)}
+              placeholder="Ville (ex: N'Djamena)"
+              aria-label="Filtrer par ville"
+              className="h-10"
+            />
+
+            <RadixSelect
+              value={conditionParam}
+              onValueChange={(v) => setParams({ etat: v })}
+            >
+              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par etat">
+                <SelectValue placeholder="Etat" />
               </SelectTrigger>
               <SelectContent>
-                {SORT_OPTIONS.map((o) => (
+                {CONDITION_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {o.label}
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </RadixSelect>
 
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="stock-only"
-                checked={inStockOnly}
-                onCheckedChange={(checked) => setParams({ stock: checked === true ? '1' : null })}
-              />
-              <Label htmlFor="stock-only" className="cursor-pointer text-sm font-medium">
-                En stock
-              </Label>
-            </div>
-          </div>
-        </div>
-
-        {(loading || categories.length > 0) && (
-          <div className="flex flex-wrap gap-2">
-            {loading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-9 w-24 animate-pulse rounded-full bg-secondary/60" />
-              ))
-            ) : (
-              <>
-                <CategoryChip
-                  label="Tout"
-                  active={activeCategory === 'all'}
-                  onClick={() => setParams({ cat: null })}
-                />
-                {categories.map((cat) => (
-                  <CategoryChip
-                    key={cat}
-                    label={cat}
-                    active={activeCategory === cat}
-                    onClick={() => setParams({ cat })}
-                  />
+            <RadixSelect
+              value={typeParam}
+              onValueChange={(v) => setParams({ type: v })}
+            >
+              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par type de vendeur">
+                <SelectValue placeholder="Type" />
+              </SelectTrigger>
+              <SelectContent>
+                {LISTING_TYPE_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
                 ))}
-              </>
-            )}
+              </SelectContent>
+            </RadixSelect>
+
+            <RadixSelect
+              value={currencyParam}
+              onValueChange={(v) => setParams({ devise: v })}
+            >
+              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par devise">
+                <SelectValue placeholder="Devise" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Toutes devises</SelectItem>
+                {SUPPORTED_CURRENCIES.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </RadixSelect>
+
+            <Input
+              inputMode="decimal"
+              value={minInput}
+              onChange={(e) => setMinInput(e.target.value)}
+              placeholder="Prix min"
+              aria-label="Prix minimum"
+              className="h-10"
+            />
+
+            <Input
+              inputMode="decimal"
+              value={maxInput}
+              onChange={(e) => setMaxInput(e.target.value)}
+              placeholder="Prix max"
+              aria-label="Prix maximum"
+              className="h-10"
+            />
+          </div>
+        </form>
+
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <CategoryChip
+              label="Tout"
+              active={categoryParam === 'all'}
+              onClick={() => setParams({ cat: null })}
+            />
+            {categories.map((cat) => (
+              <CategoryChip
+                key={cat.id}
+                label={cat.name}
+                active={categoryParam === cat.slug || categoryParam === cat.id}
+                onClick={() => setParams({ cat: cat.slug })}
+              />
+            ))}
           </div>
         )}
 
-        {!loading && !error && products.length > 0 && (
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {filtered.length} produit{filtered.length > 1 ? 's' : ''}
-          </p>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!loading && !error && (
+            <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+              {total} annonce{total > 1 ? 's' : ''}
+            </p>
+          )}
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={resetAll} className="gap-1.5 text-xs">
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              Reinitialiser
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="mt-8">
@@ -211,17 +438,81 @@ function CatalogueContent() {
             ))}
           </div>
         ) : error ? (
-          <ErrorState onRetry={() => location.reload()} />
-        ) : products.length === 0 ? (
-          <EmptyShop />
-        ) : filtered.length === 0 ? (
-          <NoResults onReset={() => setParams({ q: null, cat: null, tri: null, stock: null })} />
-        ) : (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
-            {filtered.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
+            <h2 className="font-display text-xl font-bold tracking-tight">Chargement impossible</h2>
+            <p className="mt-2 max-w-md text-sm text-muted-foreground">
+              Une erreur est survenue lors de la recherche. Verifiez votre connexion et reessayez.
+            </p>
+            <Button className="mt-6" onClick={() => location.reload()}>
+              Reessayer
+            </Button>
           </div>
+        ) : listings.length === 0 ? (
+          hasFilters ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
+                <SearchX className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
+              </div>
+              <h2 className="mt-5 font-display text-xl font-bold tracking-tight">
+                Aucune annonce trouvee
+              </h2>
+              <p className="mt-2 max-w-md text-sm text-muted-foreground">
+                Essayez un autre mot-cle ou elargissez vos filtres.
+              </p>
+              <Button variant="outline" className="mt-6" onClick={resetAll}>
+                Reinitialiser les filtres
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
+                <PackageOpen className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
+              </div>
+              <h2 className="mt-5 font-display text-xl font-bold tracking-tight">
+                Catalogue en preparation
+              </h2>
+              <p className="mt-2 max-w-md text-sm text-muted-foreground">
+                Soyez le premier a publier un article sur Dounia Market.
+              </p>
+              <Button asChild className="mt-6">
+                <Link href="/devenir-vendeur">Vendre sur Dounia</Link>
+              </Button>
+            </div>
+          )
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+              {listings.map((item) => (
+                <ProductCard key={item.id} listing={item} />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="mt-10 flex items-center justify-center gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setParams({ page: String(page - 1) }, false)}
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  Precedent
+                </Button>
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  Page {page} sur {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setParams({ page: String(page + 1) }, false)}
+                >
+                  Suivant
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -265,53 +556,5 @@ function CategoryChip({
     >
       {label}
     </button>
-  )
-}
-
-function EmptyShop() {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
-        <PackageOpen className="h-7 w-7" strokeWidth={1.5} />
-      </div>
-      <h2 className="mt-5 font-display text-xl font-bold tracking-tight">Boutique en preparation</h2>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Nos produits arrivent tres bientot. Revenez dans quelques instants pour decouvrir notre selection.
-      </p>
-      <Button asChild className="mt-6">
-        <Link href="/">Retour a l'accueil</Link>
-      </Button>
-    </div>
-  )
-}
-
-function NoResults({ onReset }: { onReset: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
-        <SearchX className="h-7 w-7" strokeWidth={1.5} />
-      </div>
-      <h2 className="mt-5 font-display text-xl font-bold tracking-tight">Aucun produit trouve</h2>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Essayez un autre mot-cle ou modifiez les filtres.
-      </p>
-      <Button variant="outline" className="mt-6" onClick={onReset}>
-        Reinitialiser les filtres
-      </Button>
-    </div>
-  )
-}
-
-function ErrorState({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
-      <h2 className="font-display text-xl font-bold tracking-tight">Chargement impossible</h2>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Une erreur est survenue lors du chargement des produits. Verifiez votre connexion et reessayez.
-      </p>
-      <Button className="mt-6" onClick={onRetry}>
-        Reessayer
-      </Button>
-    </div>
   )
 }

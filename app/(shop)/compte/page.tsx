@@ -2,27 +2,35 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronRight, LogOut, MapPin, Package, User2, Store } from 'lucide-react'
+import {
+  ChevronRight,
+  Heart,
+  LogOut,
+  MapPin,
+  MessageSquare,
+  Package,
+  Shield,
+  Store,
+  User2,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-
-const LINKS = [
-  { href: '/compte/commandes', icon: Package, title: 'Mes commandes', desc: 'Suivez vos commandes en cours et passées' },
-  { href: '/compte/profil', icon: User2, title: 'Mon profil', desc: 'Modifiez vos informations personnelles' },
-  { href: '/compte/adresses', icon: MapPin, title: 'Mes adresses', desc: 'Gérez vos adresses de livraison' },
-]
 
 export default function ComptePage() {
   const router = useRouter()
   const user = useAuth((s) => s.user)
   const status = useAuth((s) => s.status)
+  const sellerFlag = useAuth((s) => s.isSeller())
+  const adminFlag = useAuth((s) => s.isAdmin())
+  const primaryRole = useAuth((s) => s.primaryRole())
   const logout = useAuth((s) => s.logout)
 
   async function handleLogout() {
     await logout()
-    toast.success('Vous êtes déconnecté')
+    toast.success('Vous etes deconnecte')
     router.push('/')
   }
 
@@ -32,7 +40,7 @@ export default function ComptePage() {
         <Skeleton className="h-9 w-64" />
         <Skeleton className="mt-3 h-5 w-80" />
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-28 rounded-2xl" />
           ))}
         </div>
@@ -40,42 +48,90 @@ export default function ComptePage() {
     )
   }
 
-  const greetingName = user?.firstName || user?.name || ''
-
-  const role = useAuth((s) => s.role)()
-  const isMerchant = ['merchant', 'admin', 'super_admin'].includes(role)
+  const greetingName = user?.display_name || ''
 
   const allLinks = [
-    ...LINKS,
-    isMerchant
+    {
+      href: '/compte/commandes',
+      icon: Package,
+      title: 'Mes commandes',
+      desc: 'Suivi, code PIN de remise, litiges et avis',
+    },
+    {
+      href: '/messages',
+      icon: MessageSquare,
+      title: 'Messages et offres',
+      desc: 'Discussions en direct et negociation de prix',
+    },
+    {
+      href: '/favoris',
+      icon: Heart,
+      title: 'Mes favoris',
+      desc: 'Annonces sauvegardees pour plus tard',
+    },
+    {
+      href: '/compte/profil',
+      icon: User2,
+      title: 'Profil et sessions',
+      desc: 'Informations personnelles et appareils connectes',
+    },
+    {
+      href: '/compte/adresses',
+      icon: MapPin,
+      title: 'Mes adresses',
+      desc: 'Gerez vos adresses de livraison',
+    },
+    sellerFlag
       ? {
           href: '/vendeur',
           icon: Store,
           title: 'Espace Vendeur',
-          desc: 'Tableau de bord, gestion du stock et versements',
+          desc: 'Annonces, commandes, portefeuille et versements',
         }
       : {
           href: '/devenir-vendeur',
           icon: Store,
-          title: 'Devenir Vendeur',
-          desc: 'Vendez vos produits à la diaspora et au Tchad',
+          title: 'Vendre sur Dounia',
+          desc: 'Activez votre espace vendeur en un clic',
         },
+    ...(adminFlag
+      ? [
+          {
+            href: '/admin',
+            icon: Shield,
+            title: 'Administration',
+            desc: 'Moderation, litiges, paiements et journaux',
+          },
+        ]
+      : []),
   ]
+
+  const roleLabel =
+    primaryRole === 'super_admin'
+      ? 'Super Admin'
+      : primaryRole === 'admin'
+        ? 'Administrateur'
+        : primaryRole === 'seller'
+          ? 'Vendeur'
+          : 'Acheteur'
 
   return (
     <div className="container-page py-10 md:py-14">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Bonjour{greetingName ? `, ${greetingName}` : ''}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              Bonjour{greetingName ? `, ${greetingName}` : ''}
+            </h1>
+            <Badge variant="secondary">{roleLabel}</Badge>
+          </div>
           <p className="mt-2 text-sm text-muted-foreground">
-            Gérez vos commandes, votre profil et vos adresses de livraison.
+            Gerez vos commandes, vos messages, votre profil et vos sessions actives.
           </p>
         </div>
         <Button variant="outline" onClick={handleLogout}>
-          <LogOut className="h-4 w-4" strokeWidth={1.75} />
-          Se déconnecter
+          <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          Se deconnecter
         </Button>
       </header>
 
@@ -87,7 +143,7 @@ export default function ComptePage() {
             className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-soft"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Icon className="h-5 w-5" strokeWidth={1.75} />
+              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{title}</p>
@@ -96,6 +152,7 @@ export default function ComptePage() {
             <ChevronRight
               className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
               strokeWidth={1.75}
+              aria-hidden="true"
             />
           </Link>
         ))}

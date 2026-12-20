@@ -1,364 +1,517 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ShieldCheck,
   Building2,
-  FileText,
-  Upload,
-  Trash2,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
+  Store as StoreIcon,
   Save,
+  PlusCircle,
+  Pencil,
+  Award,
+  Loader2,
+  Star,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { merchantApi } from '@/lib/merchant'
+import { v2Sellers, v2Stores } from '@/lib/v2/client'
+import { formatRatingFromBp } from '@/lib/v2/money'
+import type { SellerMeResponse, Store, StoreStatus, StoreType } from '@/lib/v2/types'
 import {
-  PageHeader,
-  StatusBadge,
-  LoadingRows,
+  ALL_STORE_TYPES,
+  COUNTRY_OPTIONS,
   EmptyState,
-  formatDate,
+  LoadingRows,
+  PageHeader,
+  STORE_TYPE_LABELS,
+  StatusBadge,
+  getErrorMessage,
+  getVerificationSummary,
 } from '@/components/merchant/merchant-kit'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toast } from 'sonner'
+import {
+  Select as UiSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 
 export default function MerchantSettingsPage() {
-  const token = useAuth((s) => s.token)
+  const authStatus = useAuth((s) => s.status)
+  const refreshSeller = useAuth((s) => s.refreshSeller)
+
   const [loading, setLoading] = useState(true)
-  const [submittingProfile, setSubmittingProfile] = useState(false)
-  const [uploadingDoc, setUploadingDoc] = useState(false)
+  const [sellerMe, setSellerMe] = useState<SellerMeResponse | null>(null)
+  const [stores, setStores] = useState<Store[]>([])
 
-  const [profile, setProfile] = useState<any>(null)
-  const [documents, setDocuments] = useState<any[]>([])
-
-  // Profile form state
+  // Seller profile editor
   const [businessName, setBusinessName] = useState('')
-  const [businessNumber, setBusinessNumber] = useState('')
-  const [businessAddress, setBusinessAddress] = useState('')
-  const [countryResidence, setCountryResidence] = useState('FR')
-  const [operatingCountry, setOperatingCountry] = useState('TD')
-  const [contactEmail, setContactEmail] = useState('')
-  const [contactPhone, setContactPhone] = useState('')
+  const [bio, setBio] = useState('')
+  const [city, setCity] = useState('')
+  const [countryCode, setCountryCode] = useState('TD')
+  const [savingProfile, setSavingProfile] = useState(false)
 
-  // Document upload state
-  const [selectedDocType, setSelectedDocType] = useState('identity_proof')
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  // Tier 1/2 upgrade request form
+  const [requestedTier, setRequestedTier] = useState<'1' | '2'>('1')
+  const [upBusinessName, setUpBusinessName] = useState('')
+  const [upTaxId, setUpTaxId] = useState('')
+  const [upBio, setUpBio] = useState('')
+  const [upCity, setUpCity] = useState('')
+  const [upCountry, setUpCountry] = useState('TD')
+  const [submittingUpgrade, setSubmittingUpgrade] = useState(false)
 
-  const fetchData = async () => {
-    if (!token) return
-    setLoading(true)
-    try {
-      const [profRes, docsRes] = await Promise.allSettled([
-        merchantApi.profile(token),
-        merchantApi.documents(token),
-      ])
-
-      if (profRes.status === 'fulfilled') {
-        const p = profRes.value?.data || null
-        setProfile(p)
-        if (p) {
-          setBusinessName(p.business_name || '')
-          setBusinessNumber(p.business_registration_number || '')
-          setBusinessAddress(p.business_address || '')
-          setCountryResidence(p.country_of_residence || 'FR')
-          setOperatingCountry(p.operating_country || 'TD')
-          setContactEmail(p.contact_email || '')
-          setContactPhone(p.contact_phone || '')
-        }
-      }
-
-      if (docsRes.status === 'fulfilled') {
-        const d = docsRes.value?.data || []
-        setDocuments(Array.isArray(d) ? d : [])
-      }
-    } catch {
-      toast.error('Erreur lors du chargement des paramètres vendeur.')
-    } finally {
-      setLoading(false)
-    }
-  }
+  // Store create / edit dialog
+  const [storeDialogOpen, setStoreDialogOpen] = useState(false)
+  const [editingStore, setEditingStore] = useState<Store | null>(null)
+  const [storeName, setStoreName] = useState('')
+  const [storeSlug, setStoreSlug] = useState('')
+  const [storeDesc, setStoreDesc] = useState('')
+  const [storeCity, setStoreCity] = useState('')
+  const [storeCountry, setStoreCountry] = useState('TD')
+  const [storeType, setStoreType] = useState<StoreType>('business')
+  const [storeStatus, setStoreStatus] = useState<StoreStatus>('active')
+  const [savingStore, setSavingStore] = useState(false)
 
   useEffect(() => {
-    fetchData()
-  }, [token])
+    if (authStatus !== 'authenticated') return
+    let active = true
 
-  const handleUpdateProfile = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!token) return
-
-    setSubmittingProfile(true)
-    try {
-      await merchantApi.updateProfile(token, {
-        business_name: businessName.trim(),
-        business_registration_number: businessNumber.trim() || null,
-        business_address: businessAddress.trim(),
-        country_of_residence: countryResidence,
-        operating_country: operatingCountry,
-        contact_email: contactEmail.trim(),
-        contact_phone: contactPhone.trim(),
+    Promise.allSettled([v2Sellers.me(), v2Stores.listMine()])
+      .then(([profRes, storesRes]) => {
+        if (!active) return
+        if (profRes.status === 'fulfilled') {
+          const data = profRes.value
+          setSellerMe(data)
+          const p = data.profile
+          setBusinessName(p.business_name || '')
+          setBio(p.bio || '')
+          setCity(p.city || '')
+          setCountryCode(p.country_code || 'TD')
+          setUpBusinessName(p.business_name || '')
+          setUpBio(p.bio || '')
+          setUpCity(p.city || '')
+          setUpCountry(p.country_code || 'TD')
+          setRequestedTier(p.tier >= 1 ? '2' : '1')
+          if (data.stores) setStores(data.stores)
+        }
+        if (storesRes.status === 'fulfilled') {
+          setStores(storesRes.value.stores ?? [])
+        }
       })
-      toast.success('Profil vendeur actualisé avec succès.')
-      fetchData()
-    } catch (err: any) {
-      toast.error(err.message || 'Impossible de mettre à jour le profil.')
-    } finally {
-      setSubmittingProfile(false)
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
     }
-  }
+  }, [authStatus])
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file || !token) return
-
-    setUploadingDoc(true)
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingProfile(true)
     try {
-      await merchantApi.documentUpload(token, file, selectedDocType)
-      toast.success('Document transmis pour vérification.')
-      if (fileInputRef.current) fileInputRef.current.value = ''
-      fetchData()
-    } catch (err: any) {
-      toast.error(err.message || "Échec du téléversement du document.")
+      const updated = await v2Sellers.updateMe({
+        business_name: businessName.trim() || undefined,
+        bio: bio.trim() || undefined,
+        city: city.trim() || undefined,
+        country_code: countryCode,
+      })
+      setSellerMe(updated)
+      await refreshSeller()
+      toast.success('Profil vendeur mis à jour.')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de mettre à jour le profil vendeur.'))
     } finally {
-      setUploadingDoc(false)
+      setSavingProfile(false)
     }
   }
 
-  const handleDeleteDocument = async (id: number) => {
-    if (!token || !confirm('Supprimer ce document ?')) return
+  const handleRequestUpgrade = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSubmittingUpgrade(true)
     try {
-      await merchantApi.documentDelete(token, id)
-      setDocuments((prev) => prev.filter((d) => d.id !== id))
-      toast.success('Document supprimé.')
-    } catch {
-      toast.error('Impossible de supprimer le document.')
+      const updated = await v2Sellers.upgradeRequest({
+        requested_tier: requestedTier === '2' ? 2 : 1,
+        business_name: upBusinessName.trim() || undefined,
+        bio: upBio.trim() || undefined,
+        city: upCity.trim() || undefined,
+        country_code: upCountry,
+        tax_id: upTaxId.trim() || undefined,
+      })
+      setSellerMe(updated)
+      await refreshSeller()
+      setUpTaxId('')
+      toast.success(`Demande de passage au Palier ${requestedTier} transmise.`)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de soumettre la demande de vérification.'))
+    } finally {
+      setSubmittingUpgrade(false)
     }
   }
 
-  const verificationStatus = profile?.verification_status || 'pending'
+  const openCreateStore = () => {
+    setEditingStore(null)
+    setStoreName('')
+    setStoreSlug('')
+    setStoreDesc('')
+    setStoreCity(city || "N'Djamena")
+    setStoreCountry(countryCode || 'TD')
+    setStoreType('business')
+    setStoreStatus('active')
+    setStoreDialogOpen(true)
+  }
+
+  const openEditStore = (store: Store) => {
+    setEditingStore(store)
+    setStoreName(store.name)
+    setStoreSlug(store.slug)
+    setStoreDesc(store.description || '')
+    setStoreCity(store.city || '')
+    setStoreCountry(store.country_code || 'TD')
+    setStoreType(store.store_type)
+    setStoreStatus(store.status)
+    setStoreDialogOpen(true)
+  }
+
+  const handleSaveStore = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!storeName.trim()) {
+      toast.error('Le nom de la boutique est requis.')
+      return
+    }
+    setSavingStore(true)
+    try {
+      if (editingStore) {
+        const updated = await v2Stores.update(editingStore.id, {
+          name: storeName.trim(),
+          description: storeDesc.trim() || undefined,
+          city: storeCity.trim() || undefined,
+          country_code: storeCountry,
+          status: storeStatus === 'paused' ? 'paused' : 'active',
+        })
+        setStores((prev) => prev.map((s) => (s.id === editingStore.id ? updated : s)))
+        toast.success('Boutique mise à jour.')
+      } else {
+        const created = await v2Stores.create({
+          name: storeName.trim(),
+          slug: storeSlug.trim() || undefined,
+          description: storeDesc.trim() || undefined,
+          city: storeCity.trim() || undefined,
+          country_code: storeCountry,
+          store_type: storeType === 'personal' ? 'personal' : 'business',
+        })
+        setStores((prev) => [created, ...prev])
+        toast.success('Nouvelle boutique créée.')
+      }
+      await refreshSeller()
+      setStoreDialogOpen(false)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible d\'enregistrer la boutique.'))
+    } finally {
+      setSavingStore(false)
+    }
+  }
+
+  const profile = sellerMe?.profile
 
   return (
-    <div className="space-y-8 max-w-4xl mx-auto">
+    <div className="mx-auto max-w-4xl space-y-8">
       <PageHeader
-        title="Paramètres de la Boutique & KYC"
-        subtitle="Renseignez vos informations légales et transmettez vos pièces d'identité pour certification."
+        title="Boutique, profil et vérification"
+        subtitle="Gérez votre profil vendeur, demandez un passage de palier et administrez vos boutiques."
       />
 
       {loading ? (
         <LoadingRows count={5} />
       ) : (
         <>
-          {/* Statut KYC de conformité */}
-          <div className="rounded-xl border border-border bg-card p-6 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Verification overview */}
+          <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6 shadow-soft sm:flex-row sm:items-center">
             <div className="flex items-start gap-4">
-              <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
-              </div>
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="font-display font-bold text-base text-foreground">
-                    Statut de vérification du compte
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-base font-bold text-foreground">
+                    {getVerificationSummary(profile?.verification_status, profile?.tier)}
                   </h2>
-                  <StatusBadge status={verificationStatus} />
+                  <StatusBadge status={profile?.verification_status || 'none'} />
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                  {verificationStatus === 'approved' || verificationStatus === 'verified'
-                    ? 'Votre compte vendeur est vérifié et certifié. Vous pouvez vendre et demander vos versements sans restriction.'
-                    : 'Votre dossier est en cours de validation par notre équipe conformité. Vos produits peuvent être préparés.'}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {profile?.tax_id_masked
+                    ? `Identifiant fiscal enregistré: ${profile.tax_id_masked}`
+                    : 'Aucun identifiant fiscal enregistré pour le moment.'}
                 </p>
               </div>
             </div>
+            {profile && (
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-secondary/30 px-3 py-2 text-xs">
+                <Star className="h-4 w-4 text-amber-500" />
+                <span className="font-semibold text-foreground tabular-nums">
+                  {formatRatingFromBp(profile.rating_avg_bp)} / 5
+                </span>
+                <span className="text-muted-foreground tabular-nums">
+                  ({profile.rating_count} avis)
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Formulaire des informations légales */}
-          <form onSubmit={handleUpdateProfile} className="rounded-xl border border-border bg-card p-6 shadow-soft space-y-6">
-            <h3 className="font-display font-bold text-base text-foreground flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-primary" />
-              Informations commerciales & Coordonnées
+          {/* Profile Editor */}
+          <form
+            onSubmit={handleSaveProfile}
+            className="space-y-5 rounded-xl border border-border bg-card p-6 shadow-soft"
+          >
+            <h3 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
+              <Building2 className="h-4 w-4 text-accent" />
+              Profil vendeur
             </h3>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="bname">Nom de l'entreprise ou marque commerciale *</Label>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="business-name">Nom commercial ou marque</Label>
                 <Input
-                  id="bname"
+                  id="business-name"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  required
+                  placeholder="Ex : Maison Sahel Electronique"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="bnum">Numéro SIREN / NIF / Enregistrement</Label>
+                <Label htmlFor="profile-city">Ville principale</Label>
                 <Input
-                  id="bnum"
-                  placeholder="Ex : 912 345 678 00012"
-                  value={businessNumber}
-                  onChange={(e) => setBusinessNumber(e.target.value)}
+                  id="profile-city"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Ex : N'Djamena"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Pays</Label>
+                <UiSelect value={countryCode} onValueChange={setCountryCode}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </UiSelect>
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="baddr">Adresse du siège social / Local de stockage *</Label>
-                <Input
-                  id="baddr"
-                  value={businessAddress}
-                  onChange={(e) => setBusinessAddress(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="cres">Pays d'établissement du vendeur</Label>
-                <select
-                  id="cres"
-                  value={countryResidence}
-                  onChange={(e) => setCountryResidence(e.target.value)}
-                  className="w-full h-10 rounded-md border border-border bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                >
-                  <option value="FR">France (Europe)</option>
-                  <option value="BE">Belgique (Europe)</option>
-                  <option value="CA">Canada (Amérique du Nord)</option>
-                  <option value="US">États-Unis (Amérique du Nord)</option>
-                  <option value="TD">Tchad (Local N'Djamena)</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="opc">Pays principal d'opération</Label>
-                <select
-                  id="opc"
-                  value={operatingCountry}
-                  onChange={(e) => setOperatingCountry(e.target.value)}
-                  className="w-full h-10 rounded-md border border-border bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                >
-                  <option value="TD">Tchad (N'Djamena & Régions)</option>
-                  <option value="FR">France</option>
-                  <option value="CA">Canada</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="cemail">Email de contact marchand *</Label>
-                <Input
-                  id="cemail"
-                  type="email"
-                  value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="cphone">Téléphone / WhatsApp commercial *</Label>
-                <Input
-                  id="cphone"
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  required
+                <Label htmlFor="profile-bio">Présentation</Label>
+                <Textarea
+                  id="profile-bio"
+                  rows={3}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Décrivez votre activité, vos délais de préparation et vos spécialités..."
                 />
               </div>
             </div>
 
-            <div className="flex justify-end pt-2">
-              <Button type="submit" disabled={submittingProfile} className="gap-2">
-                <Save className="h-4 w-4" />
-                {submittingProfile ? 'Enregistrement...' : 'Mettre à jour mes informations'}
+            <div className="flex justify-end">
+              <Button type="submit" disabled={savingProfile} className="gap-2">
+                {savingProfile ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                Enregistrer le profil
               </Button>
             </div>
           </form>
 
-          {/* Section Pièces Justificatives KYC */}
-          <div className="rounded-xl border border-border bg-card p-6 shadow-soft space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="font-display font-bold text-base text-foreground flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-primary" />
-                  Pièces justificatives & Documents légaux
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Téléversez votre pièce d'identité officielle et le justificatif de votre activité.
-                </p>
+          {/* Tier 1/2 Verification Upgrade Request */}
+          <form
+            onSubmit={handleRequestUpgrade}
+            className="space-y-5 rounded-xl border border-border bg-card p-6 shadow-soft"
+          >
+            <div>
+              <h3 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
+                <Award className="h-4 w-4 text-accent" />
+                Demande de passage de palier (KYC)
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Palier 1: vendeur vérifié. Palier 2: entreprise certifiée avec identifiant fiscal (NIF / RCCM / SIREN).
+              </p>
+            </div>
+
+            {profile?.verification_status === 'pending' && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                Une demande est déjà en cours de révision par l'équipe conformité.
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Palier demandé</Label>
+                <UiSelect
+                  value={requestedTier}
+                  onValueChange={(v) => setRequestedTier(v === '2' ? '2' : '1')}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">Palier 1 - Vendeur vérifié</SelectItem>
+                    <SelectItem value="2">Palier 2 - Entreprise certifiée</SelectItem>
+                  </SelectContent>
+                </UiSelect>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="upgrade-tax">Identifiant fiscal (NIF / SIREN / RCCM)</Label>
+                <Input
+                  id="upgrade-tax"
+                  value={upTaxId}
+                  onChange={(e) => setUpTaxId(e.target.value)}
+                  placeholder="Requis pour le Palier 2"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="upgrade-business">Raison sociale / Nom commercial</Label>
+                <Input
+                  id="upgrade-business"
+                  value={upBusinessName}
+                  onChange={(e) => setUpBusinessName(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Pays d'enregistrement</Label>
+                <UiSelect value={upCountry} onValueChange={setUpCountry}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </UiSelect>
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="upgrade-city">Ville</Label>
+                <Input
+                  id="upgrade-city"
+                  value={upCity}
+                  onChange={(e) => setUpCity(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="upgrade-bio">Informations complémentaires</Label>
+                <Textarea
+                  id="upgrade-bio"
+                  rows={2}
+                  value={upBio}
+                  onChange={(e) => setUpBio(e.target.value)}
+                  placeholder="Précisez votre volume mensuel estimé ou vos références commerciales."
+                />
               </div>
             </div>
 
-            {/* Upload form */}
-            <div className="p-4 rounded-lg bg-secondary/30 border border-border flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="w-full sm:w-64">
-                <select
-                  value={selectedDocType}
-                  onChange={(e) => setSelectedDocType(e.target.value)}
-                  className="w-full h-9 rounded-md border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
-                >
-                  <option value="identity_proof">Pièce d'identité (Passeport / CNI)</option>
-                  <option value="business_registration">Extrait Kbis / Registre de commerce</option>
-                  <option value="tax_certificate">Attestation fiscale / Numéro TVA</option>
-                  <option value="bank_statement">Relevé d'identité bancaire (RIB)</option>
-                </select>
-              </div>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={submittingUpgrade} variant="outline" className="gap-2">
+                {submittingUpgrade ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ShieldCheck className="h-4 w-4" />
+                )}
+                Soumettre la demande
+              </Button>
+            </div>
+          </form>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg"
-                onChange={handleFileUpload}
-                disabled={uploadingDoc}
-                className="hidden"
-                id="doc-upload"
-              />
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                disabled={uploadingDoc}
-                className="cursor-pointer gap-2 text-xs shrink-0"
-              >
-                <label htmlFor="doc-upload">
-                  <Upload className="h-3.5 w-3.5" />
-                  {uploadingDoc ? 'Téléversement...' : 'Sélectionner un fichier (PDF, JPG)'}
-                </label>
+          {/* Multi-store Manager */}
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
+              <div>
+                <h3 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
+                  <StoreIcon className="h-4 w-4 text-accent" />
+                  Mes boutiques ({stores.length})
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Créez et pilotez une ou plusieurs vitrines personnelles ou professionnelles.
+                </p>
+              </div>
+              <Button size="sm" onClick={openCreateStore} className="gap-1.5">
+                <PlusCircle className="h-4 w-4" />
+                Nouvelle boutique
               </Button>
             </div>
 
-            {/* List of uploaded documents */}
-            {documents.length === 0 ? (
-              <EmptyState
-                title="Aucun document téléversé"
-                message="Ajoutez votre pièce d'identité pour finaliser la vérification de votre compte."
-              />
+            {stores.length === 0 ? (
+              <div className="p-8">
+                <EmptyState
+                  title="Aucune boutique enregistrée"
+                  message="Créez votre première boutique pour regrouper vos annonces sous une vitrine dédiée."
+                  action={
+                    <Button size="sm" onClick={openCreateStore}>
+                      Créer une boutique
+                    </Button>
+                  }
+                />
+              </div>
             ) : (
               <div className="divide-y divide-border">
-                {documents.map((doc) => (
+                {stores.map((store) => (
                   <div
-                    key={doc.id}
-                    className="py-3 flex items-center justify-between gap-4 text-sm"
+                    key={store.id}
+                    className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
                   >
-                    <div className="flex items-center gap-3">
-                      <FileText className="h-5 w-5 text-muted-foreground" />
-                      <div>
-                        <p className="font-medium text-foreground text-xs">
-                          {doc.document_type || 'Document justificatif'}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Ajouté le {formatDate(doc.created_at)}
-                        </p>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-foreground">{store.name}</p>
+                        <StatusBadge status={store.status} />
+                        <span className="rounded-md border border-border bg-secondary/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                          {STORE_TYPE_LABELS[store.store_type] || store.store_type}
+                        </span>
                       </div>
+                      <p className="mt-1 font-mono text-xs text-muted-foreground">
+                        /{store.slug}
+                        {store.city ? ` | ${store.city}` : ''} ({store.country_code})
+                      </p>
+                      {store.description && (
+                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                          {store.description}
+                        </p>
+                      )}
                     </div>
-
-                    <div className="flex items-center gap-2">
-                      <StatusBadge status={doc.verification_status || 'pending'} />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDeleteDocument(doc.id)}
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditStore(store)}
+                      className="shrink-0 gap-1.5 text-xs"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Modifier
+                    </Button>
                   </div>
                 ))}
               </div>
@@ -366,6 +519,127 @@ export default function MerchantSettingsPage() {
           </div>
         </>
       )}
+
+      {/* Create / Edit Store Dialog */}
+      <Dialog open={storeDialogOpen} onOpenChange={setStoreDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display">
+              {editingStore ? 'Modifier la boutique' : 'Créer une boutique'}
+            </DialogTitle>
+            <DialogDescription>
+              {editingStore
+                ? 'Mettez à jour les informations et la visibilité de votre vitrine.'
+                : 'Ouvrez une nouvelle vitrine rattachée à votre compte vendeur.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveStore} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="store-name">Nom *</Label>
+              <Input
+                id="store-name"
+                value={storeName}
+                onChange={(e) => setStoreName(e.target.value)}
+                required
+              />
+            </div>
+
+            {!editingStore && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="store-slug">Slug (optionnel)</Label>
+                  <Input
+                    id="store-slug"
+                    value={storeSlug}
+                    onChange={(e) => setStoreSlug(e.target.value)}
+                    placeholder="maison-sahel"
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Type</Label>
+                  <UiSelect value={storeType} onValueChange={(v) => setStoreType(v as StoreType)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ALL_STORE_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {STORE_TYPE_LABELS[t]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </UiSelect>
+                </div>
+              </div>
+            )}
+
+            {editingStore && (
+              <div className="space-y-1.5">
+                <Label>Statut de la boutique</Label>
+                <UiSelect
+                  value={storeStatus}
+                  onValueChange={(v) => setStoreStatus(v as StoreStatus)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="paused">En pause</SelectItem>
+                  </SelectContent>
+                </UiSelect>
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="store-city">Ville</Label>
+                <Input
+                  id="store-city"
+                  value={storeCity}
+                  onChange={(e) => setStoreCity(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Pays</Label>
+                <UiSelect value={storeCountry} onValueChange={setStoreCountry}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </UiSelect>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="store-desc">Description</Label>
+              <Textarea
+                id="store-desc"
+                rows={3}
+                value={storeDesc}
+                onChange={(e) => setStoreDesc(e.target.value)}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setStoreDialogOpen(false)}>
+                Annuler
+              </Button>
+              <Button type="submit" disabled={savingStore}>
+                {savingStore ? 'Enregistrement...' : 'Enregistrer'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

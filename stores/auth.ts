@@ -1,149 +1,220 @@
 import { create } from 'zustand'
-import type { Address, AuthUser, UserRole } from '@/lib/types'
-import { getClientToken, setClientToken } from '@/lib/api'
-import {
-  fetchUser,
-  login as loginReq,
-  logoutRequest,
-  parseUser,
-  patchUser,
-  saveAddresses as saveAddrReq,
-  sendOtp as sendOtpReq,
-  verifyOtp as verifyOtpReq,
-} from '@/lib/auth'
+import { v2Auth, v2Sellers, V2ApiError } from '@/lib/v2/client'
+import type {
+  LoginRequestBody,
+  OTPSendResult,
+  OtpSendRequestBody,
+  OtpVerifyRequestBody,
+  RegisterRequestBody,
+  SellerMeResponse,
+  UpdateMeRequestBody,
+  User,
+} from '@/lib/v2/types'
+import { useCart } from './cart'
+import { useFavorites } from './favorites'
+import { useNotifications } from './notifications'
 
-type Status = 'idle' | 'loading' | 'authenticated' | 'guest'
+export type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'guest'
+
+export interface AuthActionResult {
+  success: boolean
+  user?: User
+  roles?: string[]
+  error?: string
+}
 
 interface AuthState {
-  user: AuthUser | null
-  token: string | null
-  status: Status
+  user: User | null
+  seller: SellerMeResponse | null
+  status: AuthStatus
   error: string | null
-  role: () => UserRole
-  checkSession: () => Promise<void>
-  sendOtp: (email: string, firstName?: string, lastName?: string) => Promise<{ success: boolean; error?: string }>
-  verifyOtp: (
-    email: string,
-    code: string,
-    firstName?: string,
-    lastName?: string,
-    phone?: string,
-  ) => Promise<{ success: boolean; role?: UserRole; error?: string }>
-  login: (email: string, password: string) => Promise<{ success: boolean; role?: UserRole; error?: string }>
+  hasRole: (role: string) => boolean
+  isSeller: () => boolean
+  isAdmin: () => boolean
+  primaryRole: () => 'super_admin' | 'admin' | 'seller' | 'buyer'
+  checkSession: (force?: boolean) => Promise<void>
+  refreshSeller: () => Promise<SellerMeResponse | null>
+  login: (input: LoginRequestBody) => Promise<AuthActionResult>
+  register: (input: RegisterRequestBody) => Promise<AuthActionResult>
+  sendOtp: (input: OtpSendRequestBody) => Promise<{ success: boolean; data?: OTPSendResult; error?: string }>
+  verifyOtp: (input: OtpVerifyRequestBody) => Promise<AuthActionResult>
   logout: () => Promise<void>
-  updateProfile: (u: Partial<Pick<AuthUser, 'firstName' | 'lastName' | 'phone'>>) => Promise<{ success: boolean; error?: string }>
-  saveAddresses: (addresses: Address[]) => Promise<{ success: boolean }>
+  logoutAll: () => Promise<{ success: boolean; revokedCount?: number; error?: string }>
+  updateProfile: (input: UpdateMeRequestBody) => Promise<{ success: boolean; user?: User; error?: string }>
+}
+
+function normalizeRoles(user: User | null): string[] {
+  return Array.isArray(user?.roles) ? user.roles : []
+}
+
+async function hydrateAuthenticatedSideEffects(refreshSeller: () => Promise<SellerMeResponse | null>) {
+  await Promise.allSettled([
+    refreshSeller(),
+    useCart.getState().syncWithServer(true),
+    useFavorites.getState().syncWithServer(true),
+  ])
+  useNotifications.getState().connect()
 }
 
 export const useAuth = create<AuthState>((set, get) => ({
   user: null,
-  token: null,
+  seller: null,
   status: 'idle',
   error: null,
 
-  role: () => get().user?.role ?? 'client',
+  hasRole: (role) => normalizeRoles(get().user).includes(role),
 
-  checkSession: async () => {
-    if (get().status === 'authenticated' || get().status === 'loading') return
-    const token = getClientToken()
-    if (!token) {
-      set({ status: 'guest' })
-      return
+  isSeller: () => {
+    const roles = normalizeRoles(get().user)
+    return roles.includes('seller') || get().seller !== null
+  },
+
+  isAdmin: () => {
+    const roles = normalizeRoles(get().user)
+    return roles.includes('admin') || roles.includes('super_admin')
+  },
+
+  primaryRole: () => {
+    const roles = normalizeRoles(get().user)
+    if (roles.includes('super_admin')) return 'super_admin'
+    if (roles.includes('admin')) return 'admin'
+    if (roles.includes('seller') || get().seller !== null) return 'seller'
+    return 'buyer'
+  },
+
+  refreshSeller: async () => {
+    if (!get().user) {
+      set({ seller: null })
+      return null
     }
-    set({ status: 'loading', token })
     try {
-      const { user } = await fetchUser(token)
-      if (user) set({ user: parseUser(user), status: 'authenticated' })
-      else {
-        setClientToken(null)
-        set({ user: null, token: null, status: 'guest' })
+      const seller = await v2Sellers.me()
+      set({ seller })
+      return seller
+    } catch (err) {
+      if (err instanceof V2ApiError && (err.status === 404 || err.status === 403)) {
+        set({ seller: null })
+        return null
       }
-    } catch {
-      setClientToken(null)
-      set({ user: null, token: null, status: 'guest' })
+      return get().seller
     }
   },
 
-  sendOtp: async (email, firstName, lastName) => {
-    set({ error: null })
+  checkSession: async (force = false) => {
+    if (!force && (get().status === 'authenticated' || get().status === 'loading')) return
+    set({ status: 'loading', error: null })
     try {
-      await sendOtpReq(email, firstName, lastName)
-      return { success: true }
-    } catch (e: any) {
-      set({ error: e.message })
-      return { success: false, error: e.message }
+      const user = await v2Auth.me()
+      set({ user, status: 'authenticated', error: null })
+      await hydrateAuthenticatedSideEffects(get().refreshSeller)
+    } catch (err) {
+      if (err instanceof V2ApiError && err.status === 401) {
+        set({ user: null, seller: null, status: 'guest', error: null })
+        await useCart.getState().syncWithServer(false)
+        await useFavorites.getState().syncWithServer(false)
+        useNotifications.getState().disconnect()
+        return
+      }
+      const message = err instanceof V2ApiError ? err.message : 'Erreur de session.'
+      set({ user: null, seller: null, status: 'guest', error: message })
+      useNotifications.getState().disconnect()
     }
   },
 
-  verifyOtp: async (email, code, firstName, lastName, phone) => {
+  login: async (input) => {
     set({ error: null })
     try {
-      const res = await verifyOtpReq(email, code, firstName, lastName, phone)
-      if (res.token && res.user) {
-        setClientToken(res.token)
-        const user = parseUser(res.user)
-        set({ user, token: res.token, status: 'authenticated' })
-        return { success: true, role: user.role }
-      }
-      return { success: false, error: 'Réponse inattendue du serveur' }
-    } catch (e: any) {
-      set({ error: e.message })
-      return { success: false, error: e.message }
+      const res = await v2Auth.login(input)
+      set({ user: res.user, status: 'authenticated', error: null })
+      await hydrateAuthenticatedSideEffects(get().refreshSeller)
+      return { success: true, user: res.user, roles: normalizeRoles(res.user) }
+    } catch (err) {
+      const message = err instanceof V2ApiError ? err.message : 'Connexion impossible.'
+      set({ error: message })
+      return { success: false, error: message }
     }
   },
 
-  login: async (email, password) => {
+  register: async (input) => {
     set({ error: null })
     try {
-      const res = await loginReq(email, password)
-      if (res.token && res.user) {
-        setClientToken(res.token)
-        const user = parseUser(res.user)
-        set({ user, token: res.token, status: 'authenticated' })
-        return { success: true, role: user.role }
-      }
-      return { success: false, error: 'Réponse inattendue du serveur' }
-    } catch (e: any) {
-      set({ error: e.message })
-      return { success: false, error: e.message }
+      const res = await v2Auth.register(input)
+      set({ user: res.user, seller: null, status: 'authenticated', error: null })
+      await hydrateAuthenticatedSideEffects(get().refreshSeller)
+      return { success: true, user: res.user, roles: normalizeRoles(res.user) }
+    } catch (err) {
+      const message = err instanceof V2ApiError ? err.message : 'Inscription impossible.'
+      set({ error: message })
+      return { success: false, error: message }
+    }
+  },
+
+  sendOtp: async (input) => {
+    set({ error: null })
+    try {
+      const data = await v2Auth.sendOtp(input)
+      return { success: true, data }
+    } catch (err) {
+      const message = err instanceof V2ApiError ? err.message : 'Envoi du code impossible.'
+      set({ error: message })
+      return { success: false, error: message }
+    }
+  },
+
+  verifyOtp: async (input) => {
+    set({ error: null })
+    try {
+      const res = await v2Auth.verifyOtp(input)
+      set({ user: res.user, status: 'authenticated', error: null })
+      await hydrateAuthenticatedSideEffects(get().refreshSeller)
+      return { success: true, user: res.user, roles: normalizeRoles(res.user) }
+    } catch (err) {
+      const message = err instanceof V2ApiError ? err.message : 'Verification du code impossible.'
+      set({ error: message })
+      return { success: false, error: message }
     }
   },
 
   logout: async () => {
-    const token = get().token
-    if (token) await logoutRequest(token)
-    setClientToken(null)
-    set({ user: null, token: null, status: 'guest' })
-  },
-
-  updateProfile: async (updates) => {
-    const { token, user } = get()
-    if (!token || !user) return { success: false, error: 'Non connecté' }
     try {
-      const res = await patchUser(token, {
-        first_name: updates.firstName ?? user.firstName,
-        last_name: updates.lastName ?? user.lastName,
-        phone: updates.phone ?? user.phone,
-      })
-      if (res.user) {
-        set({ user: parseUser(res.user) })
-        return { success: true }
-      }
-      return { success: false, error: 'Réponse inattendue' }
-    } catch (e: any) {
-      return { success: false, error: e.message }
+      await v2Auth.logout()
+    } catch {
+      // BFF always clears the HttpOnly cookie; clear local state regardless.
+    } finally {
+      useNotifications.getState().reset()
+      useCart.getState().resetToGuest()
+      useFavorites.getState().resetToGuest()
+      set({ user: null, seller: null, status: 'guest', error: null })
     }
   },
 
-  saveAddresses: async (addresses) => {
-    const { token } = get()
-    if (!token) return { success: false }
+  logoutAll: async () => {
+    set({ error: null })
     try {
-      const res = await saveAddrReq(token, addresses)
-      if (res.user) set({ user: parseUser(res.user) })
-      return { success: true }
-    } catch {
-      return { success: false }
+      const res = await v2Auth.logoutAll()
+      useNotifications.getState().reset()
+      useCart.getState().resetToGuest()
+      useFavorites.getState().resetToGuest()
+      set({ user: null, seller: null, status: 'guest', error: null })
+      return { success: true, revokedCount: res.revoked_count }
+    } catch (err) {
+      const message = err instanceof V2ApiError ? err.message : 'Deconnexion globale impossible.'
+      set({ error: message })
+      return { success: false, error: message }
+    }
+  },
+
+  updateProfile: async (input) => {
+    if (!get().user) return { success: false, error: 'Non connecte.' }
+    set({ error: null })
+    try {
+      const user = await v2Auth.updateMe(input)
+      set({ user, error: null })
+      return { success: true, user }
+    } catch (err) {
+      const message = err instanceof V2ApiError ? err.message : 'Mise a jour impossible.'
+      set({ error: message })
+      return { success: false, error: message }
     }
   },
 }))

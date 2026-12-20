@@ -1,49 +1,204 @@
 'use client'
 
-import { use, useEffect, useState } from 'react'
+import { use, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, MapPin, Package, Truck } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  MapPin,
+  Package,
+  ShieldCheck,
+  Star,
+  Truck,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { v2Escrow, v2Orders, v2Trust } from '@/lib/v2/client'
+import { formatMinor } from '@/lib/v2/money'
+import type { EscrowHold, Order, Suborder } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
-import type { CustomerOrder } from '@/lib/types'
-import { formatOrderDate, getMyOrder } from '@/lib/orders'
-import { useCart } from '@/stores/cart'
+import {
+  formatDateFr,
+  formatDeliveryAddressSummary,
+  getFulfillmentLabel,
+} from '@/components/shop/v2-labels'
 import { OrderStatusBadge } from '@/components/shop/order-status-badge'
 import { OrderTimeline } from '@/components/shop/order-timeline'
-import { OrderReturns } from '@/components/shop/order-returns'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
+
+const CAN_CONFIRM_STATUSES = new Set(['paid', 'preparing', 'ready_for_pickup', 'shipped'])
+const CAN_DISPUTE_STATUSES = new Set(['paid', 'preparing', 'ready_for_pickup', 'shipped', 'delivered'])
+const CAN_REVIEW_STATUSES = new Set(['delivered', 'completed'])
 
 export default function CommandeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  const token = useAuth((s) => s.token)
   const authStatus = useAuth((s) => s.status)
-  const format = useCart((s) => s.format)
 
-  const [order, setOrder] = useState<CustomerOrder | null>(null)
+  const [order, setOrder] = useState<Order | null>(null)
+  const [escrows, setEscrows] = useState<Record<string, EscrowHold>>({})
   const [fetchState, setFetchState] = useState<'loading' | 'ready' | 'error'>('loading')
 
-  const authResolved = authStatus !== 'idle' && authStatus !== 'loading'
-  // A resolved-but-unauthenticated session is an error we can derive during
-  // render, so the effect never has to set state synchronously.
-  const state: 'loading' | 'ready' | 'error' = !authResolved ? 'loading' : !token ? 'error' : fetchState
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+
+  const [confirmSub, setConfirmSub] = useState<Suborder | null>(null)
+  const [pinInput, setPinInput] = useState('')
+  const [explicitConfirm, setExplicitConfirm] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+
+  const [disputeSub, setDisputeSub] = useState<Suborder | null>(null)
+  const [disputeReason, setDisputeReason] = useState('')
+  const [disputing, setDisputing] = useState(false)
+
+  const [reviewSub, setReviewSub] = useState<Suborder | null>(null)
+  const [rating, setRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewing, setReviewing] = useState(false)
+  const [reviewedSubIds, setReviewedSubIds] = useState<Record<string, boolean>>({})
+
+  const loadOrder = useCallback(async () => {
+    setFetchState('loading')
+    try {
+      const data = await v2Orders.get(id)
+      setOrder(data)
+      setFetchState('ready')
+
+      const subs = data.suborders ?? []
+      const entries = await Promise.allSettled(
+        subs.map(async (sub) => {
+          const hold = await v2Escrow.get(sub.id)
+          return [sub.id, hold] as const
+        }),
+      )
+      const nextEscrows: Record<string, EscrowHold> = {}
+      for (const entry of entries) {
+        if (entry.status === 'fulfilled') {
+          nextEscrows[entry.value[0]] = entry.value[1]
+        }
+      }
+      setEscrows(nextEscrows)
+    } catch {
+      setFetchState('error')
+    }
+  }, [id])
 
   useEffect(() => {
-    if (!authResolved || !token) return
-    let active = true
-    getMyOrder(token, id)
-      .then((res) => {
-        if (!active) return
-        setOrder(res)
-        setFetchState('ready')
-      })
-      .catch(() => {
-        if (active) setFetchState('error')
-      })
-    return () => {
-      active = false
+    if (authStatus === 'authenticated') {
+      void loadOrder()
     }
-  }, [token, id, authResolved])
+  }, [authStatus, loadOrder])
+
+  async function handleCancelOrder() {
+    if (!order) return
+    setCancelling(true)
+    try {
+      await v2Orders.cancel(order.id)
+      toast.success('Commande annulee')
+      setCancelOpen(false)
+      await loadOrder()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Annulation impossible.')
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  async function handleConfirmDelivery(e: React.FormEvent) {
+    e.preventDefault()
+    if (!confirmSub) return
+    const cleanPin = pinInput.trim()
+    if (!cleanPin && !explicitConfirm) {
+      toast.error('Saisissez le code PIN a 6 chiffres ou cochez la confirmation explicite.')
+      return
+    }
+    setConfirming(true)
+    try {
+      await v2Orders.confirmDelivery(confirmSub.id, {
+        handoff_pin: cleanPin || undefined,
+        explicit_confirm: explicitConfirm || undefined,
+      })
+      toast.success('Livraison confirmee. Les fonds sequestres ont ete liberes.')
+      setConfirmSub(null)
+      setPinInput('')
+      setExplicitConfirm(false)
+      await loadOrder()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Confirmation impossible.')
+    } finally {
+      setConfirming(false)
+    }
+  }
+
+  async function handleOpenDispute(e: React.FormEvent) {
+    e.preventDefault()
+    if (!disputeSub || disputeReason.trim().length < 5) {
+      toast.error('Decrivez le motif du litige (5 caracteres minimum).')
+      return
+    }
+    setDisputing(true)
+    try {
+      await v2Escrow.openDispute(disputeSub.id, { reason: disputeReason.trim() })
+      toast.success('Litige ouvert. Les fonds restent bloques pendant la verification.')
+      setDisputeSub(null)
+      setDisputeReason('')
+      await loadOrder()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Ouverture du litige impossible.')
+    } finally {
+      setDisputing(false)
+    }
+  }
+
+  async function handleSubmitReview(e: React.FormEvent) {
+    e.preventDefault()
+    if (!reviewSub) return
+    setReviewing(true)
+    try {
+      await v2Trust.submitReview(reviewSub.id, {
+        rating,
+        comment: reviewComment.trim() || undefined,
+      })
+      setReviewedSubIds((prev) => ({ ...prev, [reviewSub.id]: true }))
+      toast.success('Avis enregistre (publication en double-aveugle).')
+      setReviewSub(null)
+      setReviewComment('')
+      setRating(5)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Envoi de l'avis impossible.")
+    } finally {
+      setReviewing(false)
+    }
+  }
+
+  const state =
+    authStatus === 'idle' || authStatus === 'loading'
+      ? 'loading'
+      : authStatus !== 'authenticated'
+        ? 'error'
+        : fetchState
+
+  const canCancelOrder =
+    order && (order.status === 'pending_payment' || order.status === 'paid')
+  const addressSummary = formatDeliveryAddressSummary(order?.delivery_address)
 
   return (
     <div className="container-page py-10 md:py-14">
@@ -52,7 +207,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
           href="/compte/commandes"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           Mes commandes
         </Link>
 
@@ -66,114 +221,439 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
           <div className="mt-8 rounded-2xl border border-border bg-card p-6 text-center">
             <p className="font-semibold">Commande introuvable</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Impossible d'afficher cette commande. Vérifiez la référence.
+              Impossible d'afficher cette commande.
             </p>
             <Button asChild variant="outline" className="mt-6">
               <Link href="/compte/commandes">Retour aux commandes</Link>
             </Button>
           </div>
         ) : (
-          <div className="mt-6 space-y-5">
+          <div className="mt-6 space-y-6">
+            {/* Header */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-                  Commande {order.reference || id}
+                  Commande {order.reference}
                 </h1>
-                {formatOrderDate(order.createdAt) && (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Passée le {formatOrderDate(order.createdAt)}
-                  </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Passee le {formatDateFr(order.created_at, true)} -{' '}
+                  {getFulfillmentLabel(order.fulfillment_mode)}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <OrderStatusBadge status={order.status} />
+                {canCancelOrder && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => setCancelOpen(true)}
+                  >
+                    <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                    Annuler la commande
+                  </Button>
                 )}
               </div>
-              <OrderStatusBadge status={order.status} />
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-6">
-              <h2 className="flex items-center gap-2 font-display text-base font-semibold">
-                <Truck className="h-4 w-4 text-primary" strokeWidth={1.75} />
-                Suivi de livraison
-              </h2>
-              <div className="mt-5">
-                <OrderTimeline order={order} />
-              </div>
+            {/* Order Totals */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+              <h2 className="font-display text-base font-semibold">Synthese financiere</h2>
+              <dl className="mt-4 space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Sous-total articles</dt>
+                  <dd className="tabular-nums">{formatMinor(order.subtotal_minor, order.currency)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Livraison</dt>
+                  <dd className="tabular-nums">{formatMinor(order.shipping_minor, order.currency)}</dd>
+                </div>
+                <Separator className="my-2" />
+                <div className="flex justify-between font-display text-base font-bold">
+                  <dt>Total</dt>
+                  <dd className="tabular-nums">{formatMinor(order.total_minor, order.currency)}</dd>
+                </div>
+              </dl>
+              {order.payment_intent && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                  <span>Mode de paiement:</span>
+                  <Badge variant="outline" className="uppercase">
+                    {order.payment_intent.provider}
+                  </Badge>
+                  <span>Statut: {order.payment_intent.status}</span>
+                </div>
+              )}
             </div>
 
-            {(order.recipient || order.address || order.city) && (
-              <div className="rounded-2xl border border-border bg-card p-6">
+            {/* Delivery address */}
+            {(addressSummary.recipient || addressSummary.lines.length > 0) && (
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
                 <h2 className="flex items-center gap-2 font-display text-base font-semibold">
-                  <MapPin className="h-4 w-4 text-primary" strokeWidth={1.75} />
-                  Livraison
+                  <MapPin className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                  Adresse de livraison
                 </h2>
                 <div className="mt-3 space-y-0.5 text-sm text-muted-foreground">
-                  {order.recipient && <p className="font-medium text-foreground">{order.recipient}</p>}
-                  {order.phone && <p>{order.phone}</p>}
-                  {(order.address || order.city) && (
-                    <p>{[order.address, order.city].filter(Boolean).join(', ')}</p>
+                  {addressSummary.recipient && (
+                    <p className="font-medium text-foreground">{addressSummary.recipient}</p>
                   )}
-                  {order.deliveryInstructions && <p className="italic">{order.deliveryInstructions}</p>}
+                  {addressSummary.phone && <p>{addressSummary.phone}</p>}
+                  {addressSummary.lines.map((line, i) => (
+                    <p key={i}>{line}</p>
+                  ))}
+                  {addressSummary.notes && <p className="italic">{addressSummary.notes}</p>}
                 </div>
               </div>
             )}
 
-            <div className="rounded-2xl border border-border bg-card p-6">
-              <h2 className="flex items-center gap-2 font-display text-base font-semibold">
-                <Package className="h-4 w-4 text-primary" strokeWidth={1.75} />
-                Articles
+            {/* Suborders */}
+            <div className="space-y-4">
+              <h2 className="font-display text-lg font-bold tracking-tight">
+                Sous-commandes ({order.suborders?.length ?? 0})
               </h2>
-              {order.items.length > 0 ? (
-                <ul className="mt-4 divide-y divide-border">
-                  {order.items.map((it, idx) => (
-                    <li key={idx} className="flex items-center justify-between gap-3 py-3 text-sm">
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          {it.title}
-                          {it.variantTitle && (
-                            <span className="text-muted-foreground"> — {it.variantTitle}</span>
-                          )}
+
+              {(order.suborders ?? []).map((sub, idx) => {
+                const escrow = escrows[sub.id]
+                const canConfirm = CAN_CONFIRM_STATUSES.has(sub.status)
+                const canDispute =
+                  CAN_DISPUTE_STATUSES.has(sub.status) &&
+                  escrow?.status !== 'disputed' &&
+                  escrow?.status !== 'released' &&
+                  escrow?.status !== 'refunded'
+                const canReview = CAN_REVIEW_STATUSES.has(sub.status) && !reviewedSubIds[sub.id]
+
+                return (
+                  <section
+                    key={sub.id}
+                    className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-soft"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-display text-base font-semibold">
+                          Colis #{idx + 1}
                         </p>
-                        <p className="text-muted-foreground">Quantité : {it.quantity}</p>
+                        <p className="text-xs text-muted-foreground">
+                          ID: <span className="font-mono">{sub.id.slice(0, 8)}</span>
+                          {sub.tracking_code ? ` - Suivi: ${sub.tracking_code}` : ''}
+                        </p>
                       </div>
-                      {it.price != null && (
-                        <span className="shrink-0 font-medium">{format(it.price * it.quantity)}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <OrderStatusBadge status={sub.status} kind="suborder" size="sm" />
+                        {escrow && (
+                          <OrderStatusBadge status={escrow.status} kind="escrow" size="sm" />
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-secondary/30 p-4">
+                      <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        <Truck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                        Progression
+                      </p>
+                      <OrderTimeline
+                        status={sub.status}
+                        createdAt={sub.created_at}
+                        deliveredAt={sub.delivered_at}
+                        completedAt={sub.completed_at}
+                      />
+                    </div>
+
+                    <div>
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        <Package className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                        Articles
+                      </p>
+                      <ul className="divide-y divide-border">
+                        {(sub.items ?? []).map((it) => (
+                          <li
+                            key={it.id}
+                            className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-medium">{it.title_snapshot}</p>
+                              <p className="text-xs text-muted-foreground tabular-nums">
+                                {it.qty} x {formatMinor(it.unit_price_minor, sub.currency)}
+                                {it.offer_id ? ' (offre negociee)' : ''}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-semibold tabular-nums">
+                              {formatMinor(it.line_total_minor, sub.currency)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                      {canConfirm && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setConfirmSub(sub)
+                            setPinInput('')
+                            setExplicitConfirm(false)
+                          }}
+                        >
+                          <KeyRound className="h-4 w-4" aria-hidden="true" />
+                          Confirmer la livraison (PIN 6 chiffres)
+                        </Button>
                       )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-3 text-sm text-muted-foreground">Détail des articles indisponible.</p>
-              )}
-
-              {(order.subtotal != null || order.shipping != null || order.total != null) && (
-                <>
-                  <Separator className="my-4" />
-                  <dl className="space-y-2 text-sm">
-                    {order.subtotal != null && (
-                      <div className="flex justify-between">
-                        <dt className="text-muted-foreground">Sous-total</dt>
-                        <dd>{format(order.subtotal)}</dd>
-                      </div>
-                    )}
-                    {order.shipping != null && (
-                      <div className="flex justify-between">
-                        <dt className="text-muted-foreground">Livraison</dt>
-                        <dd>{format(order.shipping)}</dd>
-                      </div>
-                    )}
-                    {order.total != null && (
-                      <div className="flex justify-between border-t border-border pt-2 font-display text-base font-bold">
-                        <dt>Total</dt>
-                        <dd>{format(order.total)}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </>
-              )}
+                      {canDispute && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => {
+                            setDisputeSub(sub)
+                            setDisputeReason('')
+                          }}
+                        >
+                          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                          Ouvrir un litige
+                        </Button>
+                      )}
+                      {canReview && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setReviewSub(sub)
+                            setRating(5)
+                            setReviewComment('')
+                          }}
+                        >
+                          <Star className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                          Laisser un avis verifie
+                        </Button>
+                      )}
+                      {reviewedSubIds[sub.id] && (
+                        <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                          <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
+                          Avis envoye
+                        </Badge>
+                      )}
+                    </div>
+                  </section>
+                )
+              })}
             </div>
-
-            <OrderReturns returns={order.returns} />
           </div>
         )}
       </div>
+
+      {/* Cancel Order Dialog */}
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Annuler cette commande ?</DialogTitle>
+            <DialogDescription>
+              Cette action annulera la commande {order?.reference} si elle n'est pas encore en
+              cours de preparation ou expediee.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)} disabled={cancelling}>
+              Retour
+            </Button>
+            <Button variant="destructive" onClick={handleCancelOrder} disabled={cancelling}>
+              {cancelling ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Annulation
+                </>
+              ) : (
+                'Confirmer annulation'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Delivery PIN Dialog */}
+      <Dialog open={confirmSub !== null} onOpenChange={(o) => !o && setConfirmSub(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmer la livraison</DialogTitle>
+            <DialogDescription>
+              Saisissez votre code PIN a 6 chiffres communique lors de la commande apres avoir
+              verifie votre article. Cette action libere les fonds au vendeur.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmDelivery} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="handoff-pin">Code PIN 6 chiffres</Label>
+              <Input
+                id="handoff-pin"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                className="font-mono text-lg tracking-[0.4em]"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
+              <Checkbox
+                checked={explicitConfirm}
+                onCheckedChange={(v) => setExplicitConfirm(v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                Je confirme avoir bien recu et verifie mon article sans probleme (alternative si
+                le code PIN n'est plus disponible).
+              </span>
+            </label>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmSub(null)}
+                disabled={confirming}
+              >
+                Annuler
+              </Button>
+              <Button type="submit" disabled={confirming}>
+                {confirming ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Validation
+                  </>
+                ) : (
+                  'Confirmer la reception'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Open Dispute Dialog */}
+      <Dialog open={disputeSub !== null} onOpenChange={(o) => !o && setDisputeSub(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ouvrir un litige</DialogTitle>
+            <DialogDescription>
+              Le sequestre sera gele immediatement pendant que notre equipe examine la situation.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleOpenDispute} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="dispute-reason">Motif detaille</Label>
+              <Textarea
+                id="dispute-reason"
+                rows={4}
+                required
+                value={disputeReason}
+                onChange={(e) => setDisputeReason(e.target.value)}
+                placeholder="Ex: article non conforme a la description, colis non recu..."
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDisputeSub(null)}
+                disabled={disputing}
+              >
+                Annuler
+              </Button>
+              <Button type="submit" variant="destructive" disabled={disputing}>
+                {disputing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Envoi
+                  </>
+                ) : (
+                  'Ouvrir le litige'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Double-blind Verified Review Dialog */}
+      <Dialog open={reviewSub !== null} onOpenChange={(o) => !o && setReviewSub(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Laisser un avis verifie</DialogTitle>
+            <DialogDescription>
+              Systeme en double-aveugle: votre avis est publie des que les deux parties ont note la
+              transaction ou a l'expiration du delai.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitReview} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Note</Label>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-label={`${value} etoile${value > 1 ? 's' : ''}`}
+                    aria-pressed={rating === value}
+                    onClick={() => setRating(value)}
+                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-border transition-colors hover:bg-secondary"
+                  >
+                    <Star
+                      className={cn(
+                        'h-5 w-5',
+                        value <= rating
+                          ? 'fill-amber-400 text-amber-500'
+                          : 'text-muted-foreground',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+                <span className="ml-2 text-sm font-semibold tabular-nums">{rating}/5</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="review-comment">Commentaire (optionnel)</Label>
+              <Textarea
+                id="review-comment"
+                rows={3}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Qualite de l'article, rapidite, communication..."
+              />
+            </div>
+
+            <div className="flex items-start gap-2 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>Seuls les achats confirmes peuvent laisser un avis verifie.</span>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setReviewSub(null)}
+                disabled={reviewing}
+              >
+                Annuler
+              </Button>
+              <Button type="submit" disabled={reviewing}>
+                {reviewing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Publication
+                  </>
+                ) : (
+                  'Envoyer mon avis'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
