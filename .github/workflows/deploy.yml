@@ -1,0 +1,183 @@
+name: Deploy Frontend
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dounia-frontend-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy Standalone Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEPLOY_APP_DIR: /opt/dounia-frontend
+      DEPLOY_RELEASES_DIR: /opt/releases-frontend
+      DEPLOY_PORT: '3102'
+      DEPLOY_HOST: ${{ secrets.VPS_HOST }}
+      DEPLOY_USER: ${{ secrets.VPS_USERNAME }}
+      NEXT_TELEMETRY_DISABLED: '1'
+      DOUNIA_API_URL: https://api.douniamarket.com
+      NEXT_PUBLIC_API_URL: https://api.douniamarket.com
+      NEXT_PUBLIC_SITE_URL: https://douniamarket.com
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate release ID
+        id: release
+        run: echo "id=$(date -u +'%Y%m%d%H%M%S')-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js standalone app
+        env:
+          NEXT_PUBLIC_API_URL: https://api.douniamarket.com
+        run: npm run build
+
+      - name: Package release tarball
+        run: |
+          rm -rf bundle release.tar.gz release.tar.gz.sha256
+          mkdir -p bundle
+          cp -r .next/standalone/. bundle/
+          test -f bundle/server.js
+          mkdir -p bundle/.next/cache
+          rm -rf bundle/.next/static bundle/public
+          cp -r .next/static bundle/.next/static
+          cp -r public bundle/public
+          chmod -R a+rX bundle
+          tar -C bundle -czf release.tar.gz .
+          sha256sum release.tar.gz > release.tar.gz.sha256
+          ls -lh release.tar.gz
+
+      - name: Configure SSH client
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "Missing required VPS_HOST, VPS_USERNAME, or VPS_SSH_KEY secret" >&2
+            exit 1
+          fi
+          SSH_DIR="$(mktemp -d)"
+          echo "SSH_DIR=$SSH_DIR" >> "$GITHUB_ENV"
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$SSH_DIR/id_ed25519"
+          chmod 600 "$SSH_DIR/id_ed25519"
+          touch "$SSH_DIR/known_hosts"
+          chmod 600 "$SSH_DIR/known_hosts"
+
+      - name: Upload release bundle via rsync
+        run: |
+          RELEASE_DIR="${DEPLOY_RELEASES_DIR}/${{ steps.release.outputs.id }}"
+          SSH_CMD="ssh -i $SSH_DIR/id_ed25519 -o UserKnownHostsFile=$SSH_DIR/known_hosts -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -o BatchMode=yes"
+          $SSH_CMD "${DEPLOY_USER}@${DEPLOY_HOST}" "mkdir -p '$RELEASE_DIR' '$DEPLOY_APP_DIR'"
+          rsync -az -e "$SSH_CMD" \
+            release.tar.gz \
+            release.tar.gz.sha256 \
+            docker-compose.yml \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${RELEASE_DIR}/"
+
+      - name: Activate release atomically and verify health
+        run: |
+          RELEASE_DIR="${DEPLOY_RELEASES_DIR}/${{ steps.release.outputs.id }}"
+          SSH_CMD="ssh -i $SSH_DIR/id_ed25519 -o UserKnownHostsFile=$SSH_DIR/known_hosts -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -o BatchMode=yes"
+          $SSH_CMD "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s -- "$DEPLOY_APP_DIR" "$DEPLOY_RELEASES_DIR" "$RELEASE_DIR" "$DEPLOY_PORT" <<'EOF'
+          set -euo pipefail
+          APP_DIR="$1"
+          RELEASES_DIR="$2"
+          RELEASE_DIR="$3"
+          DEFAULT_PORT="$4"
+
+          if [ ! -f "$APP_DIR/.env" ]; then
+            echo "Refusing deploy: $APP_DIR/.env is missing" >&2
+            exit 1
+          fi
+
+          BIND_ADDR="$(grep -E '^APP_BIND_ADDR=' "$APP_DIR/.env" | tail -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+          if [ -z "$BIND_ADDR" ]; then
+            BIND_ADDR="127.0.0.1:${DEFAULT_PORT}"
+          fi
+          BASE_URL="http://${BIND_ADDR}"
+
+          cd "$RELEASE_DIR"
+          chmod 0755 "$RELEASE_DIR"
+          sha256sum -c release.tar.gz.sha256
+          rm -rf "$RELEASE_DIR/app"
+          mkdir -p "$RELEASE_DIR/app"
+          tar -xzf "$RELEASE_DIR/release.tar.gz" -C "$RELEASE_DIR/app"
+          test -f "$RELEASE_DIR/app/server.js"
+          mkdir -p "$RELEASE_DIR/app/.next/cache"
+          chmod -R a+rX "$RELEASE_DIR/app"
+
+          PREV_TARGET=""
+          if [ -L "$APP_DIR/current" ]; then
+            PREV_TARGET="$(readlink -f "$APP_DIR/current" || true)"
+          fi
+
+          if [ -f "$APP_DIR/docker-compose.yml" ]; then
+            cp -f "$APP_DIR/docker-compose.yml" "$APP_DIR/docker-compose.yml.prev"
+          fi
+          cp -f "$RELEASE_DIR/docker-compose.yml" "$APP_DIR/docker-compose.yml"
+
+          ln -s "$RELEASE_DIR/app" "$APP_DIR/.current.tmp.$$"
+          mv -Tf "$APP_DIR/.current.tmp.$$" "$APP_DIR/current"
+
+          cd "$APP_DIR"
+          docker compose up -d --force-recreate web </dev/null
+
+          ready=0
+          for i in $(seq 1 20); do
+            home_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${BASE_URL}/" || true)"
+            api_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${BASE_URL}/api/v2/categories" || true)"
+            if [ "$home_code" = "200" ] && [ "$api_code" = "200" ]; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "Health check failed for ${BASE_URL} (home=${home_code:-err} api=${api_code:-err})" >&2
+            docker compose logs --tail 50 web || true
+            if [ -n "$PREV_TARGET" ] && [ -d "$PREV_TARGET" ]; then
+              echo "Rolling back symlink to $PREV_TARGET" >&2
+              ln -s "$PREV_TARGET" "$APP_DIR/.current.tmp.$$"
+              mv -Tf "$APP_DIR/.current.tmp.$$" "$APP_DIR/current"
+              if [ -f "$APP_DIR/docker-compose.yml.prev" ]; then
+                cp -f "$APP_DIR/docker-compose.yml.prev" "$APP_DIR/docker-compose.yml"
+              fi
+              docker compose up -d --force-recreate web </dev/null || true
+            fi
+            exit 1
+          fi
+
+          rm -f "$APP_DIR/docker-compose.yml.prev"
+          ACTIVE_RELEASE="$(dirname "$(readlink -f "$APP_DIR/current")")"
+          ls -dt "${RELEASES_DIR}"/*/ 2>/dev/null | tail -n +4 | while IFS= read -r dir; do
+            clean="${dir%/}"
+            if [ -n "$clean" ] && [ "$clean" != "$ACTIVE_RELEASE" ] && [ "$clean" != "$RELEASE_DIR" ]; then
+              rm -rf "$clean"
+            fi
+          done || true
+          echo "Deployment verified against ${BASE_URL}/ and ${BASE_URL}/api/v2/categories"
+          EOF
+
+      - name: Cleanup SSH material
+        if: always()
+        run: |
+          if [ -n "${SSH_DIR:-}" ] && [ -d "$SSH_DIR" ]; then
+            rm -rf "$SSH_DIR"
+          fi
