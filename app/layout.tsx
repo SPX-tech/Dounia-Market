@@ -1,11 +1,26 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import { DM_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
 
-const inter = Inter({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-inter',
+  weight: ['600', '700', '800'],
+  variable: '--font-plus-jakarta-sans',
+  display: 'swap',
+})
+
+const dmSans = DM_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-dm-sans',
+  display: 'swap',
+})
+
+const jetBrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-jetbrains-mono',
   display: 'swap',
 })
 
@@ -14,23 +29,27 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://douniamarket.com'
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Dounia Market Tchad - Produits pour vos proches à N'Djamena",
-    template: '%s | Dounia Market Tchad',
+    default: 'Dounia Market - Achetez, négociez et vendez en toute confiance',
+    template: '%s | Dounia Market',
   },
   description:
-    "Depuis l'étranger, offrez l'essentiel à votre famille à N'Djamena. Choisissez parmi des produits disponibles localement, nous les livrons à vos proches.",
+    "Marketplace d'achat et de vente entre particuliers et boutiques. Publiez une annonce en 60 secondes, négociez en direct et profitez du paiement protégé par code PIN.",
   icons: { icon: '/favicon.svg' },
   openGraph: {
     type: 'website',
-    locale: 'fr_TD',
-    siteName: 'Dounia Market Tchad',
-    images: ['/og-default.png'],
+    locale: 'fr_FR',
+    siteName: 'Dounia Market',
+    images: ['/assets/hero-market.jpg'],
   },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" suppressHydrationWarning className={inter.variable}>
+    <html
+      lang="fr"
+      suppressHydrationWarning
+      className={`${plusJakartaSans.variable} ${dmSans.variable} ${jetBrainsMono.variable}`}
+    >
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>
       </body>

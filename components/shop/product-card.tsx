@@ -127,15 +127,15 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
             </span>
           )}
           {hasRating && (
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Star className="h-3 w-3 fill-amber-400 text-amber-500" strokeWidth={1.75} aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+              <Star className="h-3 w-3 fill-accent text-accent" strokeWidth={1.75} aria-hidden="true" />
               {formatRatingFromBp(listing.seller.rating_avg_bp)}
             </span>
           )}
         </div>
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-4">
-          <span className="font-display text-lg font-bold tabular-nums">
+          <span className="font-mono text-base font-semibold tracking-tight tabular-nums text-foreground">
             {formatMinor(listing.price_minor, listing.currency)}
           </span>
 

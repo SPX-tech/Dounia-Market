@@ -1163,3 +1163,14 @@ export interface ReadyOutputBody {
   status: string
   database: string
 }
+
+export interface PaymentMethodInfo {
+  code: string
+  label: string
+  type: string
+  supports_payout: boolean
+}
+
+export interface PaymentMethodsOutputBody {
+  methods: PaymentMethodInfo[] | null
+}
