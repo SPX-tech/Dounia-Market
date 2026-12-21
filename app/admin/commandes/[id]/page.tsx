@@ -165,8 +165,8 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <div className="space-y-6">
             {order ? (
-              <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
-                <h2 className="mb-4 font-display font-semibold text-foreground">
+              <section className="rounded-2xl border border-border bg-card p-5">
+                <h2 className="mb-4 font-sans font-semibold text-foreground">
                   Sous-commandes ({order.suborders?.length ?? 0})
                 </h2>
                 <div className="space-y-4">
@@ -212,10 +212,10 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
               />
             )}
 
-            <section className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
-              <div className="flex items-center gap-2 border-b border-border p-5">
+            <section className="overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="flex items-center gap-2 border-b border-border px-5 py-4">
                 <ScrollText className="h-4 w-4 text-accent" />
-                <h2 className="font-display text-sm font-bold text-foreground">
+                <h2 className="font-sans text-sm font-semibold text-foreground">
                   Audit lié à {id}
                 </h2>
               </div>
@@ -246,11 +246,11 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
           <aside className="space-y-6">
             <form
               onSubmit={handleConfirmPayment}
-              className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-soft"
+              className="space-y-4 rounded-2xl border border-border bg-card p-5"
             >
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-accent" />
-                <h2 className="font-display text-sm font-bold text-foreground">
+                <h2 className="font-sans text-sm font-semibold text-foreground">
                   Confirmer le paiement manuel
                 </h2>
               </div>
@@ -280,11 +280,11 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
 
             <form
               onSubmit={handleResolveDispute}
-              className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-soft"
+              className="space-y-4 rounded-2xl border border-border bg-card p-5"
             >
               <div className="flex items-center gap-2">
                 <Scale className="h-4 w-4 text-rose-600" />
-                <h2 className="font-display text-sm font-bold text-foreground">
+                <h2 className="font-sans text-sm font-semibold text-foreground">
                   Arbitrer un litige séquestre
                 </h2>
               </div>

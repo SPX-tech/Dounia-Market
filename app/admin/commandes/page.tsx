@@ -2,22 +2,29 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { Search, CreditCard, Scale, Banknote, ArrowRight, Loader2, Info } from '@/components/icons'
+import { Search, CreditCard, RefreshCw, Loader2, ArrowRight } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { createIdempotencyKey, v2Admin } from '@/lib/v2/client'
-import type { AuditLogEntry, DashboardStats, DisputeDecision } from '@/lib/v2/types'
+import type { AdminOrderSummary } from '@/lib/v2/types'
 import {
   EmptyState,
   LoadingRows,
   PageHeader,
-  StatCard,
+  StatusBadge,
   formatDate,
+  formatMoney,
   getErrorMessage,
-  shortId,
 } from '@/components/admin/admin-kit'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -27,440 +34,315 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
+
+const ORDER_TABS = [
+  { id: 'all', label: 'Toutes' },
+  { id: 'pending_payment', label: 'Paiement attendu' },
+  { id: 'paid', label: 'Payées' },
+  { id: 'partially_fulfilled', label: 'Partielles' },
+  { id: 'completed', label: 'Terminées' },
+  { id: 'cancelled', label: 'Annulées' },
+] as const
 
 export default function AdminOrders() {
-  const router = useRouter()
   const authStatus = useAuth((s) => s.status)
 
-  const [stats, setStats] = useState<DashboardStats | null>(null)
-  const [logs, setLogs] = useState<AuditLogEntry[]>([])
+  const [orders, setOrders] = useState<AdminOrderSummary[]>([])
   const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [paymentFilter, setPaymentFilter] = useState('all')
 
-  const [lookupId, setLookupId] = useState('')
-
-  // Manual payment confirmation
-  const [orderId, setOrderId] = useState('')
+  // Confirm manual payment modal
+  const [confirmTarget, setConfirmTarget] = useState<AdminOrderSummary | null>(null)
   const [payRef, setPayRef] = useState('')
-  const payIdemKeyRef = useRef<string | null>(null)
-  const [confirmingPay, setConfirmingPay] = useState(false)
+  const idemKeyRef = useRef<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
 
-  // Dispute arbitration
-  const [suborderId, setSuborderId] = useState('')
-  const [decision, setDecision] = useState<DisputeDecision>('release_to_seller')
-  const [disputeNote, setDisputeNote] = useState('')
-  const disputeIdemKeyRef = useRef<string | null>(null)
-  const [resolving, setResolving] = useState(false)
-
-  // Manual payout confirmation
-  const [payoutId, setPayoutId] = useState('')
-  const [payoutRef, setPayoutRef] = useState('')
-  const payoutIdemKeyRef = useRef<string | null>(null)
-  const [confirmingPayout, setConfirmingPayout] = useState(false)
-
-  const reload = async () => {
+  const reload = async (q: string, st: string, pf: string) => {
     setLoading(true)
-    const [dashRes, logRes] = await Promise.allSettled([
-      v2Admin.dashboard(),
-      v2Admin.listAuditLogs({ limit: 25 }),
-    ])
-    if (dashRes.status === 'fulfilled') setStats(dashRes.value)
-    if (logRes.status === 'fulfilled') setLogs(logRes.value.audit_logs ?? [])
-    setLoading(false)
+    try {
+      const res = await v2Admin.listOrders({
+        q: q.trim() || undefined,
+        status: st !== 'all' ? st : undefined,
+        payment_status: pf !== 'all' ? pf : undefined,
+        limit: 100,
+      })
+      setOrders(res.orders ?? [])
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Impossible de charger les commandes.'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
     if (authStatus !== 'authenticated') return
     let active = true
 
-    Promise.allSettled([v2Admin.dashboard(), v2Admin.listAuditLogs({ limit: 25 })])
-      .then(([dashRes, logRes]) => {
-        if (!active) return
-        if (dashRes.status === 'fulfilled') setStats(dashRes.value)
-        if (logRes.status === 'fulfilled') setLogs(logRes.value.audit_logs ?? [])
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+    const timer = setTimeout(() => {
+      v2Admin
+        .listOrders({
+          q: search.trim() || undefined,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+          payment_status: paymentFilter !== 'all' ? paymentFilter : undefined,
+          limit: 100,
+        })
+        .then((res) => {
+          if (active) setOrders(res.orders ?? [])
+        })
+        .catch(() => {
+          if (active) setOrders([])
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }, 180)
 
     return () => {
       active = false
+      clearTimeout(timer)
     }
-  }, [authStatus])
+  }, [authStatus, search, statusFilter, paymentFilter])
 
-  const handleLookup = (e: React.FormEvent) => {
-    e.preventDefault()
-    const target = lookupId.trim()
-    if (!target) return
-    router.push(`/admin/commandes/${encodeURIComponent(target)}`)
+  const openConfirmModal = (order: AdminOrderSummary) => {
+    setConfirmTarget(order)
+    setPayRef(order.payment_ref || '')
+    idemKeyRef.current = null
   }
 
   const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!orderId.trim() || !payRef.trim()) {
-      toast.error("Renseignez l'identifiant de commande et la référence de paiement.")
-      return
-    }
-    if (!payIdemKeyRef.current) payIdemKeyRef.current = createIdempotencyKey()
-    const key = payIdemKeyRef.current
-    setConfirmingPay(true)
+    if (!confirmTarget || !payRef.trim()) return
+    if (!idemKeyRef.current) idemKeyRef.current = createIdempotencyKey()
+    const key = idemKeyRef.current
+    setConfirming(true)
     try {
-      const res = await v2Admin.confirmOrderPayment(
-        orderId.trim(),
+      await v2Admin.confirmOrderPayment(
+        confirmTarget.id,
         { provider_ref: payRef.trim(), idempotency_key: key },
         key,
       )
-      toast.success(`Paiement confirmé (${res.action}).`)
-      setOrderId('')
+      toast.success(`Paiement confirmé pour ${confirmTarget.reference}.`)
+      setConfirmTarget(null)
       setPayRef('')
-      payIdemKeyRef.current = null
-      await reload()
+      idemKeyRef.current = null
+      await reload(search, statusFilter, paymentFilter)
     } catch (err) {
       toast.error(getErrorMessage(err, 'Impossible de confirmer ce paiement.'))
     } finally {
-      setConfirmingPay(false)
-    }
-  }
-
-  const handleResolveDispute = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!suborderId.trim()) {
-      toast.error("Renseignez l'identifiant de la sous-commande en litige.")
-      return
-    }
-    if (!disputeIdemKeyRef.current) disputeIdemKeyRef.current = createIdempotencyKey()
-    const key = disputeIdemKeyRef.current
-    setResolving(true)
-    try {
-      const res = await v2Admin.resolveDispute(
-        suborderId.trim(),
-        {
-          decision,
-          note: disputeNote.trim() || undefined,
-          idempotency_key: key,
-        },
-        key,
-      )
-      toast.success(`Litige arbitré (${res.action}).`)
-      setSuborderId('')
-      setDisputeNote('')
-      disputeIdemKeyRef.current = null
-      await reload()
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Impossible d'arbitrer ce litige."))
-    } finally {
-      setResolving(false)
-    }
-  }
-
-  const handleConfirmPayout = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!payoutId.trim() || !payoutRef.trim()) {
-      toast.error("Renseignez l'identifiant du retrait et la référence bancaire/Mobile Money.")
-      return
-    }
-    if (!payoutIdemKeyRef.current) payoutIdemKeyRef.current = createIdempotencyKey()
-    const key = payoutIdemKeyRef.current
-    setConfirmingPayout(true)
-    try {
-      const res = await v2Admin.confirmPayout(
-        payoutId.trim(),
-        { provider_ref: payoutRef.trim(), idempotency_key: key },
-        key,
-      )
-      toast.success(`Retrait confirmé (${res.action}).`)
-      setPayoutId('')
-      setPayoutRef('')
-      payoutIdemKeyRef.current = null
-      await reload()
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Impossible de confirmer ce retrait.'))
-    } finally {
-      setConfirmingPayout(false)
+      setConfirming(false)
     }
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Commandes et opérations manuelles"
-        subtitle="Confirmez les paiements hors ligne, arbitrez les litiges séquestre et validez les retraits vendeurs."
+        title="Commandes et paiements"
+        subtitle="Consultez la file des commandes et validez les paiements manuels directement depuis la ligne."
         action={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/admin/finances">Ouvrir Finances & Audit</Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => reload(search, statusFilter, paymentFilter)}
+              disabled={loading}
+              className="gap-1.5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Actualiser
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/admin/finances">Litiges & Retraits</Link>
+            </Button>
+          </div>
         }
       />
 
-      <div className="flex items-start gap-3 rounded-xl border border-border bg-secondary/30 p-4 text-xs text-muted-foreground">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-        <p>
-          L'API v2 expose des endpoints d'action admin ciblés par identifiant (commande, sous-commande, retrait) et le journal d'audit complet. Saisissez un identifiant exact ci-dessous pour exécuter ou contrôler une opération idempotente.
-        </p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Paiements manuels en attente"
-          value={stats?.pending_manual_payments_count ?? '-'}
-          icon={<CreditCard className="h-5 w-5" />}
-        />
-        <StatCard
-          label="Litiges séquestre ouverts"
-          value={stats?.disputed_escrows_count ?? '-'}
-          icon={<Scale className="h-5 w-5" />}
-        />
-        <StatCard
-          label="Retraits manuels en attente"
-          value={stats?.pending_manual_payouts_count ?? '-'}
-          icon={<Banknote className="h-5 w-5" />}
-        />
-      </div>
-
-      {/* Quick ID lookup */}
-      <form
-        onSubmit={handleLookup}
-        className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-soft sm:flex-row sm:items-center"
-      >
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="relative max-w-md flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
-            value={lookupId}
-            onChange={(e) => setLookupId(e.target.value)}
-            placeholder="Ouvrir une fiche commande par UUID (order_id)..."
-            className="pl-9 font-mono text-xs"
+            placeholder="Référence, client, email ou référence reçu..."
+            value={search}
+            onChange={(e) => {
+              setLoading(true)
+              setSearch(e.target.value)
+            }}
+            className="rounded-xl bg-[#F6F7F5] pl-9 dark:bg-secondary/60"
           />
         </div>
-        <Button type="submit" size="sm" disabled={!lookupId.trim()} className="gap-1.5">
-          Consulter
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Button>
-      </form>
 
-      {/* Three action cards */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <form
-          onSubmit={handleConfirmPayment}
-          className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-soft"
+        <UiSelect
+          value={paymentFilter}
+          onValueChange={(v) => {
+            setLoading(true)
+            setPaymentFilter(v)
+          }}
         >
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
-              <CreditCard className="h-4 w-4" />
-            </span>
-            <h2 className="font-display text-sm font-bold text-foreground">
-              Confirmer un paiement manuel
-            </h2>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-order-id" className="text-xs">
-              ID Commande (order_id)
-            </Label>
-            <Input
-              id="pay-order-id"
-              value={orderId}
-              onChange={(e) => {
-                setOrderId(e.target.value)
-                payIdemKeyRef.current = null
-              }}
-              placeholder="UUID de la commande"
-              className="font-mono text-xs"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-ref" className="text-xs">
-              Référence prestataire (reçu Mobile Money / banque)
-            </Label>
-            <Input
-              id="pay-ref"
-              value={payRef}
-              onChange={(e) => {
-                setPayRef(e.target.value)
-                payIdemKeyRef.current = null
-              }}
-              placeholder="Ex : MM-TXN-2026-9812"
-              className="font-mono text-xs"
-              required
-            />
-          </div>
-          <Button type="submit" size="sm" disabled={confirmingPay} className="w-full">
-            {confirmingPay ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-            ) : null}
-            Confirmer le paiement
-          </Button>
-        </form>
-
-        <form
-          onSubmit={handleResolveDispute}
-          className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-soft"
-        >
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-300">
-              <Scale className="h-4 w-4" />
-            </span>
-            <h2 className="font-display text-sm font-bold text-foreground">
-              Arbitrer un litige séquestre
-            </h2>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="disp-sub-id" className="text-xs">
-              ID Sous-commande (suborder_id)
-            </Label>
-            <Input
-              id="disp-sub-id"
-              value={suborderId}
-              onChange={(e) => {
-                setSuborderId(e.target.value)
-                disputeIdemKeyRef.current = null
-              }}
-              placeholder="UUID de la sous-commande"
-              className="font-mono text-xs"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Décision</Label>
-            <UiSelect
-              value={decision}
-              onValueChange={(v) => {
-                setDecision(v as DisputeDecision)
-                disputeIdemKeyRef.current = null
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="release_to_seller">Libérer au vendeur</SelectItem>
-                <SelectItem value="refund_buyer">Rembourser l'acheteur</SelectItem>
-              </SelectContent>
-            </UiSelect>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="disp-note" className="text-xs">
-              Note de décision (optionnel)
-            </Label>
-            <Textarea
-              id="disp-note"
-              rows={2}
-              value={disputeNote}
-              onChange={(e) => setDisputeNote(e.target.value)}
-              placeholder="Motif vérifié de l'arbitrage..."
-              className="text-xs"
-            />
-          </div>
-          <Button type="submit" size="sm" disabled={resolving} className="w-full">
-            {resolving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-            Appliquer la décision
-          </Button>
-        </form>
-
-        <form
-          onSubmit={handleConfirmPayout}
-          className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-soft"
-        >
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
-              <Banknote className="h-4 w-4" />
-            </span>
-            <h2 className="font-display text-sm font-bold text-foreground">
-              Confirmer un retrait manuel
-            </h2>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="payout-id" className="text-xs">
-              ID Retrait (payout_id)
-            </Label>
-            <Input
-              id="payout-id"
-              value={payoutId}
-              onChange={(e) => {
-                setPayoutId(e.target.value)
-                payoutIdemKeyRef.current = null
-              }}
-              placeholder="UUID du retrait"
-              className="font-mono text-xs"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="payout-ref" className="text-xs">
-              Référence de versement prestataire
-            </Label>
-            <Input
-              id="payout-ref"
-              value={payoutRef}
-              onChange={(e) => {
-                setPayoutRef(e.target.value)
-                payoutIdemKeyRef.current = null
-              }}
-              placeholder="Ex : PAYOUT-AM-2026-104"
-              className="font-mono text-xs"
-              required
-            />
-          </div>
-          <Button type="submit" size="sm" disabled={confirmingPayout} className="w-full">
-            {confirmingPayout ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-            ) : null}
-            Confirmer le retrait
-          </Button>
-        </form>
+          <SelectTrigger className="w-48 bg-card">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous paiements</SelectItem>
+            <SelectItem value="pending">Paiement en attente</SelectItem>
+            <SelectItem value="settled">Réglés</SelectItem>
+            <SelectItem value="failed">Échecs</SelectItem>
+          </SelectContent>
+        </UiSelect>
       </div>
 
-      {/* Audit history */}
-      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
-        <div className="border-b border-border p-5">
-          <h2 className="font-display text-base font-bold text-foreground">
-            Historique récent des opérations admin
-          </h2>
-        </div>
-        {loading ? (
-          <div className="p-5">
-            <LoadingRows rows={5} />
-          </div>
-        ) : logs.length === 0 ? (
-          <div className="p-8">
-            <EmptyState
-              title="Aucune opération enregistrée"
-              hint="Les actions confirmées apparaîtront dans le journal d'audit."
-            />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-secondary/40 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Date</th>
-                  <th className="px-4 py-3 font-medium">Action</th>
-                  <th className="px-4 py-3 font-medium">Ressource</th>
-                  <th className="px-4 py-3 font-medium">Acteur</th>
+      <div className="flex flex-wrap gap-1.5">
+        {ORDER_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              if (tab.id !== statusFilter) {
+                setLoading(true)
+                setStatusFilter(tab.id)
+              }
+            }}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              statusFilter === tab.id
+                ? 'bg-[#0F2921] text-white'
+                : 'bg-[#F6F7F5] text-muted-foreground hover:bg-[#EAECE7] hover:text-foreground dark:bg-secondary/60'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <LoadingRows rows={6} />
+      ) : orders.length === 0 ? (
+        <EmptyState
+          title="Aucune commande"
+          hint="Les commandes créées par les acheteurs apparaîtront ici avec leur statut de paiement."
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
+              <tr>
+                <th className="px-4 py-3 font-medium">Référence</th>
+                <th className="px-4 py-3 font-medium">Client</th>
+                <th className="px-4 py-3 font-medium">Total</th>
+                <th className="px-4 py-3 font-medium">Paiement</th>
+                <th className="px-4 py-3 font-medium">Statut</th>
+                <th className="hidden px-4 py-3 font-medium md:table-cell">Date</th>
+                <th className="px-4 py-3 text-right font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/70">
+              {orders.map((ord) => (
+                <tr key={ord.id} className="hover:bg-[#F6F7F5]/60 dark:hover:bg-secondary/30">
+                  <td className="px-4 py-3">
+                    <Link
+                      href={`/admin/commandes/${encodeURIComponent(ord.id)}`}
+                      className="font-mono text-xs font-semibold text-foreground hover:text-accent hover:underline"
+                    >
+                      {ord.reference}
+                    </Link>
+                    <p className="text-[11px] text-muted-foreground">
+                      {ord.suborders_count} sous-commande{ord.suborders_count > 1 ? 's' : ''}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    <p className="font-medium text-foreground">{ord.buyer_name}</p>
+                    <p className="text-muted-foreground">{ord.buyer_email || ord.buyer_phone || '-'}</p>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
+                    {formatMoney(ord.total_minor, ord.currency)}
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    <div className="flex flex-col items-start gap-1">
+                      <span className="font-medium uppercase text-muted-foreground">
+                        {ord.payment_provider || 'manual'}
+                      </span>
+                      {ord.payment_status && <StatusBadge status={ord.payment_status} />}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={ord.status} />
+                  </td>
+                  <td className="hidden px-4 py-3 text-xs text-muted-foreground md:table-cell whitespace-nowrap">
+                    {formatDate(ord.created_at)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      {ord.status === 'pending_payment' && (
+                        <Button
+                          size="sm"
+                          className="h-8 gap-1.5 text-xs"
+                          onClick={() => openConfirmModal(ord)}
+                        >
+                          <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                          Valider
+                        </Button>
+                      )}
+                      <Button asChild size="sm" variant="ghost" className="h-8 gap-1 text-xs">
+                        <Link href={`/admin/commandes/${encodeURIComponent(ord.id)}`}>
+                          Détails
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {logs.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-secondary/20">
-                    <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                      {formatDate(entry.created_at)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">
-                      {entry.action}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                      {entry.resource_type}
-                      {entry.resource_id ? `: ${shortId(entry.resource_id, 12)}` : ''}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {entry.actor_role || 'system'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Confirm Manual Payment Modal */}
+      <Dialog open={Boolean(confirmTarget)} onOpenChange={(o) => !o && setConfirmTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-sans">Confirmer le paiement manuel</DialogTitle>
+            <DialogDescription>
+              Commande <span className="font-mono font-semibold text-foreground">{confirmTarget?.reference}</span>{' '}
+              | Montant:{' '}
+              <span className="font-mono font-semibold text-foreground">
+                {confirmTarget ? formatMoney(confirmTarget.total_minor, confirmTarget.currency) : ''}
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmPayment} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="modal-pay-ref">Référence de reçu / transaction *</Label>
+              <Input
+                id="modal-pay-ref"
+                value={payRef}
+                onChange={(e) => {
+                  setPayRef(e.target.value)
+                  idemKeyRef.current = null
+                }}
+                placeholder="Ex : MM-TXN-2026-9812"
+                className="font-mono text-xs"
+                required
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Une clé d'idempotence est générée automatiquement pour sécuriser la capture.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setConfirmTarget(null)}>
+                Annuler
+              </Button>
+              <Button type="submit" disabled={confirming} className="gap-1.5">
+                {confirming && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                Confirmer le paiement
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

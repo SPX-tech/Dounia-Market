@@ -30,7 +30,7 @@ export default function ComptePage() {
 
   async function handleLogout() {
     await logout()
-    toast.success('Vous etes deconnecte')
+    toast.success('Vous êtes déconnecté')
     router.push('/')
   }
 
@@ -61,25 +61,25 @@ export default function ComptePage() {
       href: '/messages',
       icon: MessageSquare,
       title: 'Messages et offres',
-      desc: 'Discussions en direct et negociation de prix',
+      desc: 'Discussions en direct et négociation de prix',
     },
     {
       href: '/favoris',
       icon: Heart,
       title: 'Mes favoris',
-      desc: 'Annonces sauvegardees pour plus tard',
+      desc: 'Annonces sauvegardées pour plus tard',
     },
     {
       href: '/compte/profil',
       icon: User2,
       title: 'Profil et sessions',
-      desc: 'Informations personnelles et appareils connectes',
+      desc: 'Informations personnelles et appareils connectés',
     },
     {
       href: '/compte/adresses',
       icon: MapPin,
       title: 'Mes adresses',
-      desc: 'Gerez vos adresses de livraison',
+      desc: 'Gérez vos adresses de livraison',
     },
     sellerFlag
       ? {
@@ -99,8 +99,8 @@ export default function ComptePage() {
           {
             href: '/admin',
             icon: Shield,
-            title: 'Administration',
-            desc: 'Moderation, litiges, paiements et journaux',
+            title: 'Back-office',
+            desc: 'Clients, vendeurs, KYC, litiges et paiements',
           },
         ]
       : []),
@@ -108,7 +108,7 @@ export default function ComptePage() {
 
   const roleLabel =
     primaryRole === 'super_admin'
-      ? 'Super Admin'
+      ? 'Direction'
       : primaryRole === 'admin'
         ? 'Administrateur'
         : primaryRole === 'seller'
@@ -117,21 +117,23 @@ export default function ComptePage() {
 
   return (
     <div className="container-page py-10 md:py-14">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-6">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-sans text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">
               Bonjour{greetingName ? `, ${greetingName}` : ''}
             </h1>
-            <Badge variant="secondary">{roleLabel}</Badge>
+            <Badge variant="secondary" className="rounded-full">
+              {roleLabel}
+            </Badge>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
-            Gerez vos commandes, vos messages, votre profil et vos sessions actives.
+            Gérez vos commandes, vos messages, votre profil et vos sessions actives.
           </p>
         </div>
-        <Button variant="outline" onClick={handleLogout}>
-          <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Se deconnecter
+        <Button variant="outline" onClick={handleLogout} className="gap-2 rounded-full">
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Se déconnecter
         </Button>
       </header>
 
@@ -140,18 +142,17 @@ export default function ComptePage() {
           <Link
             key={href}
             href={href}
-            className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-soft"
+            className="group flex items-center gap-4 rounded-2xl bg-[#F6F7F5] p-5 transition-colors hover:bg-[#EEF0EC] dark:bg-secondary/60 dark:hover:bg-secondary"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+              <Icon className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">{title}</p>
+              <p className="font-semibold text-foreground">{title}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{desc}</p>
             </div>
             <ChevronRight
-              className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-              strokeWidth={1.75}
+              className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
               aria-hidden="true"
             />
           </Link>

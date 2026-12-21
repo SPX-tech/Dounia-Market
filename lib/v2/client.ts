@@ -5,6 +5,7 @@ import type {
   AddCartItemInputBody,
   AddressesOutputBody,
   AdminReport,
+  AdminUserDetail,
   BalancesOutputBody,
   CartView,
   Category,
@@ -29,6 +30,11 @@ import type {
   DeliveryAddress,
   DisputeInputBody,
   EscrowHold,
+  ListAdminDisputesOutputBody,
+  ListAdminListingsOutputBody,
+  ListAdminOrdersOutputBody,
+  ListAdminPayoutsOutputBody,
+  ListAdminSellersOutputBody,
   ListAuditLogsOutputBody,
   ListBlocksOutputBody,
   ListCategoriesOutputBody,
@@ -95,6 +101,7 @@ import type {
   UpdateMeRequestBody,
   UpdateSellerMeRequestBody,
   UpdateStoreRequestBody,
+  UpdateUserRolesInputBody,
   UpdateUserStatusInputBody,
   UpgradeRequestBody,
   User,
@@ -608,4 +615,45 @@ export const v2Admin = {
     limit?: number
     offset?: number
   }) => v2Fetch<ListAuditLogsOutputBody>('admin/audit-logs', { query: params }),
+  getUserDetail: (id: string) =>
+    v2Fetch<AdminUserDetail>(`admin/users/${encodeURIComponent(id)}`),
+  updateUserRoles: (id: string, body: UpdateUserRolesInputBody) =>
+    v2Fetch<UserSummary>(`admin/users/${encodeURIComponent(id)}/roles`, { method: 'PATCH', body }),
+  listSellers: (params?: {
+    verification_status?: string
+    tier?: number
+    city?: string
+    q?: string
+    limit?: number
+    offset?: number
+  }) => v2Fetch<ListAdminSellersOutputBody>('admin/sellers', { query: params }),
+  listOrders: (params?: {
+    status?: string
+    payment_provider?: string
+    payment_status?: string
+    q?: string
+    limit?: number
+    offset?: number
+  }) => v2Fetch<ListAdminOrdersOutputBody>('admin/orders', { query: params }),
+  listDisputes: (params?: {
+    status?: string
+    q?: string
+    limit?: number
+    offset?: number
+  }) => v2Fetch<ListAdminDisputesOutputBody>('admin/disputes', { query: params }),
+  listPayouts: (params?: {
+    status?: string
+    provider?: string
+    q?: string
+    limit?: number
+    offset?: number
+  }) => v2Fetch<ListAdminPayoutsOutputBody>('admin/payouts', { query: params }),
+  listListings: (params?: {
+    status?: string
+    moderation_status?: string
+    listing_type?: string
+    q?: string
+    limit?: number
+    offset?: number
+  }) => v2Fetch<ListAdminListingsOutputBody>('admin/listings', { query: params }),
 }

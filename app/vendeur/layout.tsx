@@ -21,6 +21,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { v2Sellers } from '@/lib/v2/client'
+import { BrandMark } from '@/components/shop/brand-mark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -82,7 +83,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
 
   if (status === 'idle' || status === 'loading') {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-muted-foreground">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-sm text-muted-foreground">
         <Loader2 className="mr-2 h-5 w-5 animate-spin text-accent" />
         Chargement de l'espace vendeur...
       </div>
@@ -93,18 +94,21 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
 
   if (!canAccess) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background p-4">
-        <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-soft sm:p-8">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[#F6F7F5] p-4 dark:bg-background">
+        <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 sm:p-8">
+          <div className="mb-6">
+            <BrandMark />
+          </div>
           <div className="flex items-center gap-3">
             <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-              <Store className="h-5 w-5" />
+              <Store className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <h1 className="font-display text-xl font-bold text-foreground">
+              <h1 className="font-sans text-xl font-semibold tracking-tight text-foreground">
                 Activer mon espace vendeur
               </h1>
               <p className="text-xs text-muted-foreground">
-                Palier 0 instantané: publiez vos annonces C2C et recevez vos paiements sous séquestre.
+                Palier 0 instantané: publiez vos annonces et recevez vos paiements sous séquestre.
               </p>
             </div>
           </div>
@@ -116,7 +120,9 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
                 id="activate-store-name"
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
-                placeholder={user?.display_name ? `Boutique de ${user.display_name}` : 'Ex : Boutique Sahel Tech'}
+                placeholder={
+                  user?.display_name ? `Boutique de ${user.display_name}` : 'Ex : Sahel Tech'
+                }
               />
             </div>
 
@@ -126,20 +132,20 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
                 id="activate-city"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="Ex : N'Djamena, Moundou, Paris..."
+                placeholder="Ex : N'Djamena, Moundou, Sarh..."
               />
             </div>
 
             <Button type="submit" disabled={activating} className="w-full gap-2">
               {activating ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   Activation en cours...
                 </>
               ) : (
                 <>
                   Activer en 1 clic (Palier 0)
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </>
               )}
             </Button>
@@ -171,27 +177,26 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
           : 'Vendeur'
 
   const Sidebar = (
-    <div className="flex h-full flex-col border-r border-border bg-card text-foreground">
-      <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
-        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-          <Store className="h-5 w-5" strokeWidth={2} />
-        </span>
-        <div className="leading-tight">
-          <p className="font-display text-sm font-bold tracking-tight">Dounia Vendeur</p>
-          <p className="text-[11px] text-muted-foreground">Espace C2C & Boutiques</p>
-        </div>
+    <div className="flex h-full flex-col bg-[#0F2921] text-white">
+      <div className="flex h-[68px] items-center justify-between border-b border-white/10 px-5">
+        <Link href="/vendeur" className="min-w-0">
+          <BrandMark inverted />
+          <p className="mt-1 pl-[38px] text-[10px] font-medium uppercase tracking-[0.14em] text-white/55">
+            Espace vendeur
+          </p>
+        </Link>
         <button
           type="button"
-          className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
           onClick={() => setOpenPath(null)}
           aria-label="Fermer le menu"
           title="Fermer le menu"
         >
-          <X className="h-5 w-5" />
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const active = isActive(item)
@@ -201,48 +206,52 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
               href={item.href}
               onClick={() => setOpenPath(null)}
               className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-colors',
                 active
-                  ? 'bg-accent/10 font-semibold text-accent'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                  ? 'bg-[#1A4236] text-white'
+                  : 'text-white/68 hover:bg-white/8 hover:text-white',
               )}
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-              {item.label}
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              <span className="truncate">{item.label}</span>
             </Link>
           )
         })}
 
-        <div className="mt-4 border-t border-border pt-4">
+        <div className="mt-4 border-t border-white/10 pt-4">
           <Link
             href="/"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] text-white/60 transition-colors hover:bg-white/8 hover:text-white"
           >
-            <ExternalLink className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-            Voir la boutique client
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+              <ExternalLink className="h-[17px] w-[17px]" aria-hidden="true" />
+            </span>
+            <span>Voir la boutique</span>
           </Link>
         </div>
       </nav>
 
-      <div className="border-t border-border bg-secondary/30 p-4">
+      <div className="border-t border-white/10 p-4">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/20 bg-accent/10 text-sm font-bold text-accent">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1C493C] text-xs font-semibold text-white">
             {getInitials(user?.display_name, 'V')}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">
+            <p className="truncate text-sm font-medium text-white">
               {user?.display_name || 'Vendeur'}
             </p>
-            <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
+            <p className="truncate text-[11px] text-white/55">{roleLabel}</p>
           </div>
           <button
             type="button"
             onClick={() => logout()}
             aria-label="Déconnexion"
             title="Déconnexion"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-destructive"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white"
           >
-            <LogOut className="h-[18px] w-[18px]" />
+            <LogOut className="h-[17px] w-[17px]" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -255,29 +264,26 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
 
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="absolute inset-0 bg-foreground/40 backdrop-blur-xs"
-            onClick={() => setOpenPath(null)}
-          />
+          <div className="absolute inset-0 bg-foreground/45" onClick={() => setOpenPath(null)} />
           <div className="absolute inset-y-0 left-0 w-[260px]">{Sidebar}</div>
         </div>
       )}
 
       <div className="lg:pl-[260px]">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setOpenPath(pathname)}
               aria-label="Ouvrir le menu"
               title="Ouvrir le menu"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-foreground hover:bg-secondary"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <span className="font-display font-bold">Dounia Vendeur</span>
+            <BrandMark />
           </div>
-          <span className="rounded-md border border-accent/20 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
+          <span className="rounded-full bg-[#F6F7F5] px-2.5 py-1 text-[11px] font-medium text-foreground">
             {roleLabel}
           </span>
         </header>
