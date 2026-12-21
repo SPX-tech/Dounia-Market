@@ -191,11 +191,13 @@ export function SiteHeader() {
                 <MenuListIcon size={20} aria-hidden="true" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 border-r border-border bg-background">
-              <SheetTitle className="flex items-center">
-                <BrandMark />
-              </SheetTitle>
-              <nav className="mt-6 flex flex-col gap-1" aria-label="Menu mobile">
+            <SheetContent side="left" className="w-[296px] max-w-[85vw] gap-0 border-r border-border bg-background p-0">
+              <div className="flex items-center border-b border-border/70 px-5 py-4 pr-12">
+                <SheetTitle className="flex items-center">
+                  <BrandMark />
+                </SheetTitle>
+              </div>
+              <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-5 py-5" aria-label="Menu mobile">
                 <Link
                   href={sellHref}
                   onClick={() => setMenuOpen(false)}
@@ -262,8 +264,8 @@ export function SiteHeader() {
                   </Link>
                 )}
               </nav>
-              <div className="mt-6 border-t border-border pt-4">
-                <CurrencySelector className="w-full rounded-full bg-secondary" />
+              <div className="mt-auto border-t border-border/70 px-5 py-4">
+                <CurrencySelector className="w-full rounded-full bg-secondary px-4" />
               </div>
             </SheetContent>
           </Sheet>
