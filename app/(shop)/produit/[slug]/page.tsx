@@ -7,6 +7,7 @@ import type { ListingDetail, ListingPage } from '@/lib/v2/types'
 import { ProductGallery } from '@/components/shop/product-gallery'
 import { BuyBox } from '@/components/shop/buy-box'
 import { ProductCard } from '@/components/shop/product-card'
+import { CATEGORY_META_BY_SLUG } from '@/components/shop/categories-meta'
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -94,7 +95,7 @@ export default async function ProductPage({ params }: PageProps) {
               href={`/categories/${encodeURIComponent(listing.category.slug)}`}
               className="hover:text-foreground"
             >
-              {listing.category.name}
+              {CATEGORY_META_BY_SLUG[listing.category.slug]?.label ?? listing.category.name}
             </Link>
           </>
         )}

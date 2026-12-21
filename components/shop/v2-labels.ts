@@ -13,7 +13,7 @@ export const CONDITION_LABELS: Record<string, string> = {
   new: 'Neuf',
   like_new: 'Comme neuf',
   used: 'Occasion',
-  for_parts: 'Pour pieces',
+  for_parts: 'Pour pièces',
 }
 
 export const LISTING_TYPE_LABELS: Record<string, string> = {
@@ -25,22 +25,23 @@ export const LISTING_STATUS_LABELS: Record<string, string> = {
   draft: 'Brouillon',
   active: 'Disponible',
   paused: 'En pause',
-  reserved: 'Reserve',
+  reserved: 'Réservé',
   sold: 'Vendu',
-  removed: 'Retire',
+  removed: 'Retiré',
 }
 
 export const FULFILLMENT_LABELS: Record<string, string> = {
   pickup: 'Retrait sur place',
+  delivery: 'Livraison',
   local_delivery: 'Livraison locale',
-  shipping: 'Expedition',
+  shipping: 'Expédition',
 }
 
 export const VERIFICATION_LABELS: Record<string, string> = {
   none: 'Standard',
-  pending: 'Verification en cours',
-  verified: 'Vendeur verifie',
-  rejected: 'Refuse',
+  pending: 'Vérification en cours',
+  verified: 'Vendeur vérifié',
+  rejected: 'Refusé',
 }
 
 export const ORDER_STATUS_META: Record<
@@ -48,12 +49,12 @@ export const ORDER_STATUS_META: Record<
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
   pending_payment: { label: 'En attente de paiement', tone: 'warning' },
-  paid: { label: 'Payee', tone: 'info' },
-  partially_fulfilled: { label: 'Partiellement livree', tone: 'info' },
-  fulfilled: { label: 'Expediee / Livree', tone: 'info' },
-  completed: { label: 'Terminee', tone: 'success' },
-  cancelled: { label: 'Annulee', tone: 'danger' },
-  refunded: { label: 'Remboursee', tone: 'danger' },
+  paid: { label: 'Payée', tone: 'info' },
+  partially_fulfilled: { label: 'Partiellement livrée', tone: 'info' },
+  fulfilled: { label: 'Expédiée / Livrée', tone: 'info' },
+  completed: { label: 'Terminée', tone: 'success' },
+  cancelled: { label: 'Annulée', tone: 'danger' },
+  refunded: { label: 'Remboursée', tone: 'danger' },
 }
 
 export const SUBORDER_STATUS_META: Record<
@@ -61,24 +62,24 @@ export const SUBORDER_STATUS_META: Record<
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
   pending_payment: { label: 'En attente de paiement', tone: 'warning' },
-  paid: { label: 'Payee', tone: 'info' },
-  preparing: { label: 'En preparation', tone: 'info' },
-  ready_for_pickup: { label: 'Prete au retrait', tone: 'info' },
-  shipped: { label: 'Expediee', tone: 'info' },
-  delivered: { label: 'Livree', tone: 'success' },
-  completed: { label: 'Terminee', tone: 'success' },
-  cancelled: { label: 'Annulee', tone: 'danger' },
+  paid: { label: 'Payée', tone: 'info' },
+  preparing: { label: 'En préparation', tone: 'info' },
+  ready_for_pickup: { label: 'Prête au retrait', tone: 'info' },
+  shipped: { label: 'Expédiée', tone: 'info' },
+  delivered: { label: 'Livrée', tone: 'success' },
+  completed: { label: 'Terminée', tone: 'success' },
+  cancelled: { label: 'Annulée', tone: 'danger' },
   disputed: { label: 'En litige', tone: 'danger' },
-  refunded: { label: 'Remboursee', tone: 'danger' },
+  refunded: { label: 'Remboursée', tone: 'danger' },
 }
 
 export const ESCROW_STATUS_META: Record<
   string,
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
-  held: { label: 'Fonds bloques (sequestre)', tone: 'warning' },
-  released: { label: 'Fonds liberes', tone: 'success' },
-  refunded: { label: 'Rembourse', tone: 'danger' },
+  held: { label: 'Fonds bloqués (séquestre)', tone: 'warning' },
+  released: { label: 'Fonds libérés', tone: 'success' },
+  refunded: { label: 'Remboursé', tone: 'danger' },
   disputed: { label: 'Litige ouvert', tone: 'danger' },
 }
 
@@ -88,10 +89,10 @@ export const COUNTRY_OPTIONS = [
   { code: 'BE', label: 'Belgique' },
   { code: 'CH', label: 'Suisse' },
   { code: 'CA', label: 'Canada' },
-  { code: 'US', label: 'Etats-Unis' },
+  { code: 'US', label: 'États-Unis' },
   { code: 'CM', label: 'Cameroun' },
-  { code: 'SN', label: 'Senegal' },
-  { code: 'CI', label: "Cote d'Ivoire" },
+  { code: 'SN', label: 'Sénégal' },
+  { code: 'CI', label: "Côte d'Ivoire" },
   { code: 'GA', label: 'Gabon' },
 ] as const
 
