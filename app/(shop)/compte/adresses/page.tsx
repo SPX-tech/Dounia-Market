@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, Loader2, MapPin, Pencil, Plus, Star, Trash2 } from '@/components/icons'
 import { toast } from 'sonner'
 import { v2Addresses } from '@/lib/v2/client'
 import type { DeliveryAddress } from '@/lib/v2/types'

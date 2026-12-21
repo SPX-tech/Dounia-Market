@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, Mail, Phone, UserPlus } from 'lucide-react'
+import { ArrowLeft, Loader2, Mail, Phone, UserPlus } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { safeInternalPath } from '@/components/shop/v2-labels'

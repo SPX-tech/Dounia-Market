@@ -12,7 +12,7 @@ import {
   LogOut,
   ShieldCheck,
   Trash2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { v2Auth } from '@/lib/v2/client'
 import type { Session } from '@/lib/v2/types'

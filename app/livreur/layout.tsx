@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Package, History, User, LogOut, Sprout, Loader2 } from 'lucide-react'
+import { Package, History, User, LogOut, Sprout, Loader2 } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/stores/auth'

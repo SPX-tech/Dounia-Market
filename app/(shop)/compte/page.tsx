@@ -12,7 +12,7 @@ import {
   Shield,
   Store,
   User2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'

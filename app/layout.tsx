@@ -1,26 +1,19 @@
 import type { Metadata } from 'next'
-import { DM_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
+import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const ibmPlexSans = IBM_Plex_Sans({
   subsets: ['latin'],
-  weight: ['600', '700', '800'],
-  variable: '--font-plus-jakarta-sans',
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-ibm-plex-sans',
   display: 'swap',
 })
 
-const dmSans = DM_Sans({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
-  variable: '--font-dm-sans',
-  display: 'swap',
-})
-
-const jetBrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-jetbrains-mono',
+  variable: '--font-ibm-plex-mono',
   display: 'swap',
 })
 
@@ -29,17 +22,17 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://douniamarket.com'
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Dounia Market - Achetez, négociez et vendez en toute confiance',
+    default: 'Dounia Market - Achetez et vendez partout au Tchad',
     template: '%s | Dounia Market',
   },
   description:
-    "Marketplace d'achat et de vente entre particuliers et boutiques. Publiez une annonce en 60 secondes, négociez en direct et profitez du paiement protégé par code PIN.",
+    "Marketplace d'achat et de vente entre particuliers et boutiques au Tchad. Publiez en moins d'une minute, négociez en direct et sécurisez vos remises par code PIN.",
   icons: { icon: '/favicon.svg' },
   openGraph: {
     type: 'website',
     locale: 'fr_FR',
     siteName: 'Dounia Market',
-    images: ['/assets/hero-market.jpg'],
+    images: ['/og-default.png'],
   },
 }
 
@@ -48,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="fr"
       suppressHydrationWarning
-      className={`${plusJakartaSans.variable} ${dmSans.variable} ${jetBrainsMono.variable}`}
+      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
     >
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>

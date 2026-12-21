@@ -3,7 +3,13 @@
 import { useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, LayoutGrid, MessageSquare, PlusCircle, User } from 'lucide-react'
+import {
+  GridViewIcon,
+  HomeIcon,
+  PlusAddIcon,
+  SmsMessageIcon,
+  UserProfileIcon,
+} from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { useNotifications } from '@/stores/notifications'
@@ -32,31 +38,31 @@ export function MobileBottomNav() {
   const accountHref = mounted && authStatus === 'authenticated' ? '/compte' : '/auth/login'
 
   const items = [
-    { href: '/', label: 'Accueil', icon: Home, match: (p: string) => p === '/' },
+    { href: '/', label: 'Accueil', icon: HomeIcon, match: (p: string) => p === '/' },
     {
       href: '/catalogue',
       label: 'Catalogue',
-      icon: LayoutGrid,
+      icon: GridViewIcon,
       match: (p: string) => p.startsWith('/catalogue') || p.startsWith('/categories') || p.startsWith('/produit'),
     },
     {
       href: sellHref,
       label: 'Vendre',
-      icon: PlusCircle,
+      icon: PlusAddIcon,
       primary: true,
       match: (p: string) => p.startsWith('/devenir-vendeur') || p.startsWith('/vendeur'),
     },
     {
       href: '/messages',
       label: 'Messages',
-      icon: MessageSquare,
+      icon: SmsMessageIcon,
       badge: mounted ? unreadMessages : 0,
       match: (p: string) => p.startsWith('/messages'),
     },
     {
       href: accountHref,
       label: 'Compte',
-      icon: User,
+      icon: UserProfileIcon,
       match: (p: string) => p.startsWith('/compte') || p.startsWith('/auth') || p.startsWith('/favoris'),
     },
   ]
@@ -86,11 +92,15 @@ export function MobileBottomNav() {
                 )}
               >
                 <span className="relative inline-flex h-6 w-6 items-center justify-center">
-                  <Icon
-                    className={cn('h-5 w-5', item.primary && 'h-[22px] w-[22px]')}
-                    strokeWidth={active || item.primary ? 2.2 : 1.75}
-                    aria-hidden="true"
-                  />
+                  {item.primary ? (
+                    <PlusAddIcon size={22} bold accent="var(--accent)" aria-hidden="true" />
+                  ) : (
+                    <Icon
+                      size={20}
+                      accent={active ? 'var(--accent)' : undefined}
+                      aria-hidden="true"
+                    />
+                  )}
                   {Boolean(item.badge && item.badge > 0) && (
                     <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold text-accent-foreground tabular-nums">
                       {item.badge! > 99 ? '99+' : item.badge}

@@ -12,7 +12,7 @@ import {
   TrendingUp,
   ShieldAlert,
   Lock,
-} from 'lucide-react'
+} from '@/components/icons'
 import { useAuth } from '@/stores/auth'
 import { v2Catalog, v2SellerOrders, v2Wallet } from '@/lib/v2/client'
 import type { ListingSummary, SellerSuborderView, WalletBalance } from '@/lib/v2/types'

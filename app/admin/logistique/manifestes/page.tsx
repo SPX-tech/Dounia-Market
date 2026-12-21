@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Plane, Clock, ArrowRight } from 'lucide-react'
+import { Plane, Clock, ArrowRight } from '@/components/icons'
 import { PageHeader } from '@/components/admin/admin-kit'
 import { Button } from '@/components/ui/button'
 

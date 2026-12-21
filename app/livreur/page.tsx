@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Truck, Clock } from 'lucide-react'
+import { Truck, Clock } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/stores/auth'
 

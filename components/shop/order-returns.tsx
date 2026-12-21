@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw } from '@/components/icons'
 import { formatDateFr } from './v2-labels'
 import { cn } from '@/lib/utils'
 

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { History } from 'lucide-react'
+import { History } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 
 export default function LivreurHistory() {

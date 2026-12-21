@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { AlertCircle, ArrowRight, Loader2, Lock, Package, Search } from 'lucide-react'
+import { AlertCircle, ArrowRight, Loader2, Lock, Package, Search } from '@/components/icons'
 import { v2Orders } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
 import type { Order } from '@/lib/v2/types'

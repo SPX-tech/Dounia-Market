@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ShieldAlert } from 'lucide-react'
+import { ShieldAlert } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {

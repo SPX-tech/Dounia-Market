@@ -1,6 +1,6 @@
 'use client'
 
-import { LogOut, Mail, Phone, ShieldCheck } from 'lucide-react'
+import { LogOut, Mail, Phone, ShieldCheck } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/stores/auth'
 import { getInitials } from '@/components/admin/admin-kit'

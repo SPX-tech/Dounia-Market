@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search, CreditCard, Scale, Banknote, ArrowRight, Loader2, Info } from 'lucide-react'
+import { Search, CreditCard, Scale, Banknote, ArrowRight, Loader2, Info } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { createIdempotencyKey, v2Admin } from '@/lib/v2/client'

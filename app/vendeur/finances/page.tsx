@@ -9,7 +9,7 @@ import {
   ArrowUpRight,
   Send,
   Loader2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { createIdempotencyKey, v2Wallet } from '@/lib/v2/client'

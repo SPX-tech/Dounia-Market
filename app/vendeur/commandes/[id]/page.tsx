@@ -13,7 +13,7 @@ import {
   User,
   Phone,
   Lock,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { v2Escrow, v2SellerOrders } from '@/lib/v2/client'

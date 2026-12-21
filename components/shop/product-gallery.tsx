@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
-import { ShoppingBag } from 'lucide-react'
+import { ShoppingBag } from '@/components/icons'
 import { cn } from '@/lib/utils'
 
 export function ProductGallery({ images, title }: { images: string[]; title: string }) {

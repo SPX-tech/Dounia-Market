@@ -10,7 +10,7 @@ import {
   ShoppingCart,
   Tag,
   Trash2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { formatMinor } from '@/lib/v2/money'
 import { useCart, selectSubtotalMinor, type CartLineItem } from '@/stores/cart'

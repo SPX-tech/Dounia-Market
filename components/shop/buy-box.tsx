@@ -18,7 +18,7 @@ import {
   Star,
   Store,
   Truck,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { v2Chat, v2Sellers, v2Trust } from '@/lib/v2/client'
 import { formatMinor, formatRatingFromBp, parseMajorToMinor } from '@/lib/v2/money'

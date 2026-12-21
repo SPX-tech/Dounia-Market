@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   Star,
   Truck,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { v2Escrow, v2Orders, v2Trust } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'

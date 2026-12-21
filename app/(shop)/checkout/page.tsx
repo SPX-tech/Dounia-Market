@@ -18,7 +18,7 @@ import {
   Smartphone,
   Tag,
   Truck,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import {
   createIdempotencyKey,

@@ -6,7 +6,7 @@ import {
   PackageCheck,
   ShieldAlert,
   Truck,
-} from 'lucide-react'
+} from '@/components/icons'
 import type { SuborderStatus } from '@/lib/v2/types'
 import { formatDateFr } from './v2-labels'
 import { cn } from '@/lib/utils'

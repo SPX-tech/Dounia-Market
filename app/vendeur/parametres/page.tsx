@@ -11,7 +11,7 @@ import {
   Award,
   Loader2,
   Star,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { v2Sellers, v2Stores } from '@/lib/v2/client'
