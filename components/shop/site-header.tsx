@@ -5,13 +5,13 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   GridViewIcon,
+  HeartOrganIcon,
   MenuListIcon,
   PlusAddIcon,
   ShieldPolicyIcon,
   ShoppingBagIcon,
   SmsMessageIcon,
   UserProfileIcon,
-  WishlistIcon,
 } from '@/components/icons'
 import { motion } from 'motion/react'
 import { cn } from '@/lib/utils'
@@ -114,7 +114,7 @@ export function SiteHeader() {
           >
             <Link href="/messages">
               <SmsMessageIcon
-                size={20}
+                size={19}
                 accent={pathname.startsWith('/messages') ? 'var(--accent)' : undefined}
                 aria-hidden="true"
               />
@@ -131,9 +131,10 @@ export function SiteHeader() {
             title="Favoris"
           >
             <Link href="/favoris">
-              <WishlistIcon
-                size={20}
-                accent={pathname.startsWith('/favoris') ? 'var(--accent)' : undefined}
+              <HeartOrganIcon
+                size={19}
+                color={pathname.startsWith('/favoris') ? 'var(--accent)' : undefined}
+                fill={pathname.startsWith('/favoris') ? 'var(--accent)' : 'none'}
                 aria-hidden="true"
               />
               {mounted && <CountBadge value={favCount} />}
@@ -150,7 +151,7 @@ export function SiteHeader() {
             title="Panier"
             onClick={openCart}
           >
-            <ShoppingBagIcon size={20} aria-hidden="true" />
+            <ShoppingBagIcon size={19} aria-hidden="true" />
             {mounted && <CountBadge value={cartCount} />}
           </Button>
 
@@ -164,7 +165,7 @@ export function SiteHeader() {
           >
             <Link href={accountHref}>
               <UserProfileIcon
-                size={20}
+                size={19}
                 accent={pathname.startsWith('/compte') ? 'var(--accent)' : undefined}
                 aria-hidden="true"
               />

@@ -13,6 +13,7 @@ import {
   BellNotificationsIcon,
   BellOffIcon,
   BoltQuickActionIcon,
+  BookmarkIcon,
   CameraMediaIcon,
   CarIcon,
   CartIcon,
@@ -45,6 +46,7 @@ import {
   FlagReportIcon,
   GlobeLanguageIcon,
   GridViewIcon,
+  HeartOrganIcon,
   HomeIcon,
   ImageIcon,
   JournalHistoryIcon,
@@ -236,7 +238,7 @@ export const Mail = wrapIcon(MailEnvelopeIcon)
 export const Phone = wrapIcon(PhoneIcon)
 export const Bell = wrapIcon(BellNotificationsIcon)
 export const BellOff = wrapIcon(BellOffIcon)
-export const Heart = wrapIcon(WishlistIcon)
+export const Heart = wrapIcon(HeartOrganIcon)
 export const Star = wrapIcon(StarFavoriteIcon)
 export const User = wrapIcon(UserProfileIcon)
 export const User2 = wrapIcon(UserProfileIcon)
@@ -284,6 +286,7 @@ export {
   BellNotificationsIcon,
   BellOffIcon,
   BoltQuickActionIcon,
+  BookmarkIcon,
   CameraMediaIcon,
   CarIcon,
   CartIcon,
@@ -312,6 +315,7 @@ export {
   FlagReportIcon,
   GlobeLanguageIcon,
   GridViewIcon,
+  HeartOrganIcon,
   HomeIcon,
   ImageIcon,
   JournalHistoryIcon,

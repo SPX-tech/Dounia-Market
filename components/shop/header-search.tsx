@@ -44,9 +44,11 @@ export function HeaderSearch({ className, compact = false }: HeaderSearchProps) 
         className,
       )}
     >
-      <span className="inline-flex h-8 w-9 shrink-0 items-center justify-center text-muted-foreground">
-        <Search size={17} aria-hidden="true" />
-      </span>
+      {compact && (
+        <span className="inline-flex h-8 w-9 shrink-0 items-center justify-center text-muted-foreground">
+          <Search size={17} aria-hidden="true" />
+        </span>
+      )}
       <input
         type="text"
         inputMode="search"
@@ -54,7 +56,10 @@ export function HeaderSearch({ className, compact = false }: HeaderSearchProps) 
         onChange={(e) => setQuery(e.target.value)}
         placeholder={compact ? 'Rechercher un article...' : 'Rechercher un téléphone, véhicule, vêtement...'}
         aria-label="Rechercher un article ou une catégorie"
-        className="h-8 min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+        className={cn(
+          'h-8 min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none',
+          !compact && 'pl-3.5',
+        )}
       />
       {!compact && (
         <>
@@ -63,7 +68,7 @@ export function HeaderSearch({ className, compact = false }: HeaderSearchProps) 
             <SelectTrigger
               size="sm"
               aria-label="Choisir une ville"
-              className="h-8 w-[142px] shrink-0 gap-1.5 border-0 bg-transparent px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-secondary/70 focus-visible:ring-0"
+              className="h-8 w-[156px] shrink-0 gap-1.5 border-0 bg-transparent px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-secondary/70 focus-visible:ring-0"
             >
               <LocationPinIcon size={15} accent="var(--accent)" className="shrink-0 text-muted-foreground" aria-hidden="true" />
               <SelectValue placeholder="Ville" />
@@ -83,11 +88,10 @@ export function HeaderSearch({ className, compact = false }: HeaderSearchProps) 
         aria-label="Lancer la recherche"
         className={cn(
           'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 active:scale-95',
-          compact ? 'h-8 w-8' : 'h-[34px] px-3.5',
+          compact ? 'h-8 w-8' : 'h-[34px] px-4',
         )}
       >
-        <Search size={15} aria-hidden="true" />
-        {!compact && <span className="hidden lg:inline">Chercher</span>}
+        {compact ? <Search size={15} aria-hidden="true" /> : <span>Chercher</span>}
       </button>
     </form>
   )

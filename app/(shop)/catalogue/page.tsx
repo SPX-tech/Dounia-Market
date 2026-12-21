@@ -7,10 +7,10 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
-  PackageOpen,
   RotateCcw,
   Search,
   SearchX,
+  StorefrontAwningIcon,
   type AppIcon,
 } from '@/components/icons'
 import { CATEGORY_META_BY_SLUG } from '@/components/shop/categories-meta'
@@ -328,7 +328,7 @@ function CatalogueContent() {
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Rechercher un produit, une marque, un quartier..."
+                placeholder="Rechercher un article, une marque..."
                 aria-label="Rechercher un produit"
                 className="h-11 pl-10"
               />
@@ -362,7 +362,7 @@ function CatalogueContent() {
             <Input
               value={cityInput}
               onChange={(e) => setCityInput(e.target.value)}
-              placeholder="Ville (ex: N'Djamena)"
+              placeholder="Ville"
               aria-label="Filtrer par ville"
               className="h-10"
             />
@@ -437,7 +437,7 @@ function CatalogueContent() {
         </form>
 
         {categories.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             <CategoryChip
               label="Tout"
               active={categoryParam === 'all'}
@@ -507,25 +507,22 @@ function CatalogueContent() {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-6 border-y border-border py-12 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex max-w-xl items-start gap-4">
-                <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-                  <PackageOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground">
+                  <StorefrontAwningIcon size={22} accent="var(--accent)" aria-hidden="true" />
                 </span>
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
-                    Ouverture des annonces
-                  </p>
-                  <h2 className="mt-1 font-display text-xl font-bold tracking-tight text-foreground">
-                    Catalogue en préparation
+                  <h2 className="text-base font-semibold tracking-[-0.015em] text-foreground">
+                    Aucune annonce publiée pour le moment
                   </h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                    Soyez le premier à publier un article sur Dounia Market et touchez directement les acheteurs.
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    Soyez le premier à publier un article sur Dounia Market et touchez directement les acheteurs au Tchad.
                   </p>
                 </div>
               </div>
-              <Button asChild size="lg" className="shrink-0 bg-accent font-semibold text-accent-foreground hover:bg-accent/90">
-                <Link href="/devenir-vendeur">Publier une annonce</Link>
+              <Button asChild className="h-9 shrink-0 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                <Link href="/devenir-vendeur">Déposer une annonce</Link>
               </Button>
             </div>
           )
@@ -600,7 +597,7 @@ function CategoryChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm',
         active
           ? 'border-accent bg-accent text-accent-foreground'
           : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
