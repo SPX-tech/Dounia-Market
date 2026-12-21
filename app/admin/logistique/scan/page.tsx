@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Barcode, Clock, ArrowRight } from 'lucide-react'
+import { Barcode, Clock, ArrowRight } from '@/components/icons'
 import { PageHeader } from '@/components/admin/admin-kit'
 import { Button } from '@/components/ui/button'
 

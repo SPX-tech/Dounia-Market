@@ -2,7 +2,7 @@
 
 import { use } from 'react'
 import Link from 'next/link'
-import { Printer, ArrowLeft, Clock } from 'lucide-react'
+import { Printer, ArrowLeft, Clock } from '@/components/icons'
 import { PageHeader } from '@/components/admin/admin-kit'
 import { Button } from '@/components/ui/button'
 

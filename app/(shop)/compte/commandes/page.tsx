@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronRight, Package } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Package } from '@/components/icons'
 import { v2Orders } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
 import type { Order } from '@/lib/v2/types'

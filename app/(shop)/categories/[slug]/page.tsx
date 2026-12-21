@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { PackageOpen } from 'lucide-react'
+import { PackageOpen } from '@/components/icons'
 import { v2Catalog } from '@/lib/v2/client'
 import type { Category, ListingSummary } from '@/lib/v2/types'
 import { ProductCard } from '@/components/shop/product-card'

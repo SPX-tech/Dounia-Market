@@ -12,7 +12,7 @@ import {
   Banknote,
   ArrowRight,
   ScrollText,
-} from 'lucide-react'
+} from '@/components/icons'
 import { useAuth } from '@/stores/auth'
 import { v2Admin } from '@/lib/v2/client'
 import type { AuditLogEntry, DashboardStats } from '@/lib/v2/types'

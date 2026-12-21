@@ -1,4 +1,4 @@
-import { Ban, CheckCircle2, Clock, PackageCheck, ShieldAlert, Truck } from 'lucide-react'
+import { Ban, CheckCircle2, Clock, PackageCheck, ShieldAlert, Truck } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import {
   getEscrowStatusMeta,

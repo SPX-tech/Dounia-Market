@@ -2,7 +2,7 @@
 
 import { use, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, CreditCard, Scale, Loader2, ScrollText } from 'lucide-react'
+import { ArrowLeft, CreditCard, Scale, Loader2, ScrollText } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { createIdempotencyKey, v2Admin, v2Orders } from '@/lib/v2/client'

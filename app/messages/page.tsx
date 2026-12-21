@@ -19,7 +19,7 @@ import {
   Wifi,
   WifiOff,
   X,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { v2Chat, v2Catalog, v2Trust } from '@/lib/v2/client'
 import { formatMinor, parseMajorToMinor } from '@/lib/v2/money'

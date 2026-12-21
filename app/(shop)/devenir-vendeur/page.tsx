@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Store,
   Zap,
-} from 'lucide-react'
+} from '@/components/icons'
 import { v2Sellers } from '@/lib/v2/client'
 import { useAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'

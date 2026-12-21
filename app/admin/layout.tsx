@@ -19,7 +19,7 @@ import {
   Barcode,
   Plane,
   Loader2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { getInitials } from '@/components/admin/admin-kit'

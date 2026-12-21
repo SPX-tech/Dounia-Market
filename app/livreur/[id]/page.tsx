@@ -2,7 +2,7 @@
 
 import { use } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Package, Clock } from 'lucide-react'
+import { ArrowLeft, Package, Clock } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 
 export default function LivreurDeliveryDetail({ params }: { params: Promise<{ id: string }> }) {

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Heart, MapPin, Plus, ShoppingBag, X } from 'lucide-react'
+import { Heart, MapPin, Plus, ShoppingBag, X } from '@/components/icons'
 import { toast } from 'sonner'
 import { useFavorites } from '@/stores/favorites'
 import { useCart } from '@/stores/cart'

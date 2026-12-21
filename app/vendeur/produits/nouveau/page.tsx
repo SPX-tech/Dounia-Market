@@ -15,7 +15,7 @@ import {
   X,
   Star,
   Loader2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { v2Catalog, v2Stores, v2UploadListingMedia } from '@/lib/v2/client'

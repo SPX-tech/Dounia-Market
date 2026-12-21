@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Search, Eye, Clock, PackageCheck } from 'lucide-react'
+import { Search, Eye, Clock, PackageCheck } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { v2SellerOrders } from '@/lib/v2/client'

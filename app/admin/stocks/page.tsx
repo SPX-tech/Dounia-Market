@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Package, FolderTree, Search, Shield, PlusCircle, Pencil, RefreshCw } from 'lucide-react'
+import { Package, FolderTree, Search, Shield, PlusCircle, Pencil, RefreshCw } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { v2Admin, v2Catalog } from '@/lib/v2/client'

@@ -11,7 +11,9 @@ import {
   RotateCcw,
   Search,
   SearchX,
-} from 'lucide-react'
+  type AppIcon,
+} from '@/components/icons'
+import { CATEGORY_META_BY_SLUG } from '@/components/shop/categories-meta'
 import { v2Catalog } from '@/lib/v2/client'
 import { parseMajorToMinor, SUPPORTED_CURRENCIES } from '@/lib/v2/money'
 import type {
@@ -303,17 +305,17 @@ function CatalogueContent() {
   }
 
   return (
-    <div className="container-page py-10 md:py-14">
+    <div className="container-page py-7 md:py-10">
       <header className="max-w-2xl">
-        <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
-          Notre catalogue
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl">
+          Catalogue
         </h1>
-        <p className="mt-3 text-muted-foreground">
+        <p className="mt-1.5 text-sm text-muted-foreground">
           Recherche plein texte, filtres par ville, état, prix et type de vendeur.
         </p>
       </header>
 
-      <div className="mt-8 space-y-5">
+      <div className="mt-6 space-y-4">
         <form onSubmit={applyFacetForm} className="space-y-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="relative flex-1">
@@ -441,14 +443,18 @@ function CatalogueContent() {
               active={categoryParam === 'all'}
               onClick={() => setParams({ cat: null })}
             />
-            {categories.map((cat) => (
-              <CategoryChip
-                key={cat.id}
-                label={CATEGORY_LABELS_FR[cat.slug] ?? cat.name}
-                active={categoryParam === cat.slug || categoryParam === cat.id}
-                onClick={() => setParams({ cat: cat.slug })}
-              />
-            ))}
+            {categories.map((cat) => {
+              const meta = CATEGORY_META_BY_SLUG[cat.slug]
+              return (
+                <CategoryChip
+                  key={cat.id}
+                  label={CATEGORY_LABELS_FR[cat.slug] ?? cat.name}
+                  icon={meta?.icon}
+                  active={categoryParam === cat.slug || categoryParam === cat.id}
+                  onClick={() => setParams({ cat: cat.slug })}
+                />
+              )
+            })}
           </div>
         )}
 
@@ -579,10 +585,12 @@ function CatalogueSkeleton() {
 
 function CategoryChip({
   label,
+  icon: Icon,
   active,
   onClick,
 }: {
   label: string
+  icon?: AppIcon
   active: boolean
   onClick: () => void
 }) {
@@ -592,12 +600,19 @@ function CategoryChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'rounded-full border px-4 py-2 text-sm font-medium transition-colors',
+        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm',
         active
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-card text-muted-foreground hover:text-foreground',
+          ? 'border-accent bg-accent text-accent-foreground'
+          : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
       )}
     >
+      {Icon && (
+        <Icon
+          size={15}
+          accent={active ? 'currentColor' : 'var(--accent)'}
+          aria-hidden="true"
+        />
+      )}
       {label}
     </button>
   )

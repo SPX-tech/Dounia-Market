@@ -11,7 +11,7 @@ import {
   KeyRound,
   Loader2,
   ShieldCheck,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { v2Orders } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
