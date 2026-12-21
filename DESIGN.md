@@ -33,4 +33,4 @@ Strict bans:
 - UI & Display: `IBM Plex Sans` (`400`, `500`, `600`, `700`) via `next/font/google`.
 - Numeric / Prices / PINs: `IBM Plex Mono` (`400`, `500`, `600`) with `tabular-nums`.
 - Icon library: **`@pictarel/react`** (`0.1.0`, Registre collection, two-tone `accent="var(--accent)"`) via RSC-safe `components/icons/index.tsx`. Zero `lucide-react`.
-- Brand mark: Inline `<BrandMark />` (`components/shop/brand-mark.tsx`) paired with live `IBM Plex Sans` wordmark.
+- Brand mark: Inline `<BrandMark />` (`components/shop/brand-mark.tsx`) preserving the original `#C9872B` gold mark (`strokeWidth="7"`) and `#111A31` wordmark ink paired with live `IBM Plex Sans`.
