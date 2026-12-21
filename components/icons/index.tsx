@@ -113,11 +113,11 @@ import {
   type PictarelIconProps,
 } from '@pictarel/react'
 
-export interface AppIconProps extends PictarelIconProps {
+export interface AppIconProps extends Omit<PictarelIconProps, 'strokeWidth'> {
   /** Heavier stroke weight for glyphs that allow it in @pictarel/react. */
   bold?: boolean
   /** Accepted for call-site compatibility and ignored so Pictarel geometry stays intact. */
-  strokeWidth?: number
+  strokeWidth?: string | number
 }
 
 export type AppIcon = ComponentType<AppIconProps>
