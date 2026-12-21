@@ -128,7 +128,7 @@ export default function MerchantDashboardPage() {
       />
 
       {verificationStatus === 'none' && (
-        <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+        <div className="rounded-2xl bg-[#F6F7F5] p-4 dark:bg-secondary/60">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
               <ShieldAlert className="h-4 w-4" />
@@ -192,6 +192,7 @@ export default function MerchantDashboardPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
+              href="/vendeur/finances"
               label={`Solde disponible (${primaryBalance.currency})`}
               value={formatCurrency(primaryBalance.available_minor, primaryBalance.currency)}
               hint={
@@ -199,9 +200,10 @@ export default function MerchantDashboardPage() {
                   ? `Autres devises: ${secondaryBalancesHint}`
                   : 'Prêt pour retrait Mobile Money ou virement'
               }
-              icon={<TrendingUp className="h-5 w-5" />}
+              icon={<TrendingUp className="h-4 w-4" />}
             />
             <StatCard
+              href="/vendeur/finances"
               label="Fonds sous séquestre"
               value={formatCurrency(primaryBalance.held_in_escrow_minor, primaryBalance.currency)}
               hint={
@@ -209,9 +211,10 @@ export default function MerchantDashboardPage() {
                   ? `Retraits en attente: ${formatCurrency(primaryBalance.pending_payouts_minor, primaryBalance.currency)}`
                   : 'Libérés dès confirmation de livraison'
               }
-              icon={<Lock className="h-5 w-5" />}
+              icon={<Lock className="h-4 w-4" />}
             />
             <StatCard
+              href="/vendeur/commandes"
               label="Commandes à traiter"
               value={ordersToPrepare}
               hint={
@@ -219,9 +222,10 @@ export default function MerchantDashboardPage() {
                   ? `${ordersTotal} au total, ${disputedCount} en litige`
                   : `${ordersTotal} sous-commandes enregistrées`
               }
-              icon={<ShoppingBag className="h-5 w-5" />}
+              icon={<ShoppingBag className="h-4 w-4" />}
             />
             <StatCard
+              href="/vendeur/produits"
               label="Annonces actives"
               value={`${activeListings} / ${listingsTotal}`}
               hint={
@@ -231,25 +235,25 @@ export default function MerchantDashboardPage() {
               }
               icon={
                 lowStockListings > 0 ? (
-                  <AlertTriangle className="h-5 w-5" />
+                  <AlertTriangle className="h-4 w-4" />
                 ) : (
-                  <Package className="h-5 w-5" />
+                  <Package className="h-4 w-4" />
                 )
               }
             />
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-6 shadow-soft">
+          <div className="rounded-2xl bg-[#F6F7F5] p-6 dark:bg-secondary/50">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">
+                <h3 className="font-sans text-[15px] font-semibold text-foreground">
                   Paiements protégés par séquestre Dounia
                 </h3>
                 <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
                   Chaque commande payée place les fonds sous séquestre jusqu'à la remise avec code PIN ou confirmation de livraison. Préparez rapidement vos articles et renseignez le code de suivi lors de l'expédition.
                 </p>
               </div>
-              <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 text-xs">
+              <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 bg-card text-xs">
                 <Link href="/vendeur/commandes">
                   Gérer mes commandes
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -258,10 +262,10 @@ export default function MerchantDashboardPage() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
-            <div className="flex items-center justify-between border-b border-border p-5">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
-                <h2 className="font-display text-lg font-bold text-foreground">Commandes récentes</h2>
+                <h2 className="font-sans text-[15px] font-semibold text-foreground">Commandes récentes</h2>
                 <p className="text-xs text-muted-foreground">Vos 5 dernières sous-commandes reçues</p>
               </div>
               <Link
@@ -274,7 +278,7 @@ export default function MerchantDashboardPage() {
             </div>
 
             {recentOrders.length === 0 ? (
-              <div className="p-8">
+              <div className="p-6">
                 <EmptyState
                   title="Aucune commande pour le moment"
                   message="Publiez vos premières annonces pour recevoir des commandes et suivre vos revenus ici."
@@ -288,7 +292,7 @@ export default function MerchantDashboardPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <thead className="border-b border-border bg-[#F6F7F5] text-[11px] font-medium uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                     <tr>
                       <th className="px-5 py-3">Référence</th>
                       <th className="px-5 py-3">Destination</th>

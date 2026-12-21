@@ -3,9 +3,10 @@ import { cn } from '@/lib/utils'
 interface BrandMarkProps {
   className?: string
   compact?: boolean
+  inverted?: boolean
 }
 
-export function BrandMark({ className, compact = false }: BrandMarkProps) {
+export function BrandMark({ className, compact = false, inverted = false }: BrandMarkProps) {
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-2.5', className)}>
       <svg
@@ -29,8 +30,23 @@ export function BrandMark({ className, compact = false }: BrandMarkProps) {
       </svg>
       {!compact && (
         <span className="whitespace-nowrap text-[17px] leading-none tracking-[-0.02em]">
-          <span className="font-semibold text-[#111A31] dark:text-foreground">Dounia</span>
-          <span className="font-normal text-[#111A31]/70 dark:text-muted-foreground"> Market</span>
+          <span
+            className={cn(
+              'font-semibold',
+              inverted ? 'text-white' : 'text-[#111A31] dark:text-foreground',
+            )}
+          >
+            Dounia
+          </span>
+          <span
+            className={cn(
+              'font-normal',
+              inverted ? 'text-white/75' : 'text-[#111A31]/70 dark:text-muted-foreground',
+            )}
+          >
+            {' '}
+            Market
+          </span>
         </span>
       )}
     </span>

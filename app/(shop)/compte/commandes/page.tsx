@@ -52,9 +52,9 @@ export default function CommandesPage() {
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           Mon compte
         </Link>
-        <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">Mes commandes</h1>
+        <h1 className="mt-3 font-sans text-3xl font-semibold tracking-[-0.025em]">Mes commandes</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Historique, suivi de remise, confirmation PIN et avis verifies.
+          Historique, suivi de remise, confirmation PIN et avis vérifiés.
         </p>
 
         {state === 'loading' ? (
@@ -66,16 +66,16 @@ export default function CommandesPage() {
         ) : state === 'error' ? (
           <div className="mt-8 rounded-2xl border border-border bg-card p-6 text-center">
             <p className="font-semibold">Impossible de charger vos commandes</p>
-            <p className="mt-1 text-sm text-muted-foreground">Reessayez dans un instant.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Réessayez dans un instant.</p>
           </div>
         ) : orders.length === 0 ? (
-          <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-              <Package className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+          <div className="mt-8 flex flex-col items-center justify-center rounded-2xl bg-[#F6F7F5] px-6 py-16 text-center dark:bg-secondary/40">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-secondary-foreground">
+              <Package className="h-6 w-6" aria-hidden="true" />
             </span>
-            <p className="mt-4 font-display text-lg font-semibold">Aucune commande</p>
+            <p className="mt-4 font-sans text-lg font-semibold">Aucune commande</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Vous n'avez pas encore passe de commande. Decouvrez nos annonces.
+              Vous n'avez pas encore passé de commande. Découvrez nos annonces.
             </p>
             <Button asChild className="mt-6">
               <Link href="/catalogue">Voir le catalogue</Link>
@@ -89,10 +89,10 @@ export default function CommandesPage() {
                 <li key={o.id}>
                   <Link
                     href={`/compte/commandes/${encodeURIComponent(o.id)}`}
-                    className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-soft"
+                    className="group flex items-center justify-between gap-4 rounded-2xl bg-[#F6F7F5] p-5 transition-colors hover:bg-[#EEF0EC] dark:bg-secondary/60 dark:hover:bg-secondary"
                   >
                     <div className="min-w-0">
-                      <p className="font-display font-semibold">Commande {o.reference}</p>
+                      <p className="font-mono text-sm font-semibold">Commande {o.reference}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {formatDateFr(o.created_at, true)}
                         {subCount > 0 ? ` - ${subCount} sous-commande${subCount > 1 ? 's' : ''}` : ''}

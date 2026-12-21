@@ -5,35 +5,31 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard,
-  Package,
-  Warehouse,
-  Truck,
   Users,
-  ShieldAlert,
-  Wallet,
+  Store,
+  Package,
+  ShoppingBag,
+  Scale,
+  Flag,
   ExternalLink,
   LogOut,
   Menu,
   X,
-  Sprout,
-  Barcode,
-  Plane,
   Loader2,
 } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
+import { BrandMark } from '@/components/shop/brand-mark'
 import { getInitials } from '@/components/admin/admin-kit'
 
 const NAV = [
   { href: '/admin', label: "Vue d'ensemble", icon: LayoutDashboard, exact: true },
-  { href: '/admin/commandes', label: 'Commandes & Actions', icon: Package },
-  { href: '/admin/finances', label: 'Finances & Litiges', icon: Wallet },
-  { href: '/admin/clients', label: 'Utilisateurs', icon: Users },
-  { href: '/admin/equipe', label: 'Vendeurs & Signalements', icon: ShieldAlert },
-  { href: '/admin/stocks', label: 'Catalogue & Catégories', icon: Warehouse },
-  { href: '/admin/livreurs', label: 'Livreurs (différé)', icon: Truck },
-  { href: '/admin/logistique/scan', label: 'Terminal Scan', icon: Barcode },
-  { href: '/admin/logistique/manifestes', label: 'Manifestes Fret', icon: Plane },
+  { href: '/admin/clients', label: 'Clients', icon: Users },
+  { href: '/admin/vendeurs', label: 'Vendeurs & KYC', icon: Store },
+  { href: '/admin/stocks', label: 'Annonces & Catégories', icon: Package },
+  { href: '/admin/commandes', label: 'Commandes & Paiements', icon: ShoppingBag },
+  { href: '/admin/finances', label: 'Litiges & Retraits', icon: Scale },
+  { href: '/admin/signalements', label: 'Signalements', icon: Flag },
 ]
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -59,9 +55,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (status === 'idle' || status === 'loading') {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-muted-foreground">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-sm text-muted-foreground">
         <Loader2 className="mr-2 h-5 w-5 animate-spin text-accent" />
-        Chargement...
+        Chargement du back-office...
       </div>
     )
   }
@@ -72,18 +68,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     item.exact ? pathname === item.href : pathname.startsWith(item.href)
 
   const Sidebar = (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
-        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
-          <Sprout className="h-5 w-5" strokeWidth={2} />
-        </span>
-        <div className="leading-tight">
-          <p className="font-display text-sm font-bold">Dounia Market</p>
-          <p className="text-xs text-sidebar-foreground/60">Administration</p>
-        </div>
+    <div className="flex h-full flex-col bg-[#0F2921] text-white">
+      <div className="flex h-[68px] items-center justify-between border-b border-white/10 px-5">
+        <Link href="/admin" className="min-w-0">
+          <BrandMark inverted />
+          <p className="mt-1 pl-[38px] text-[10px] font-medium uppercase tracking-[0.14em] text-white/55">
+            Back-office
+          </p>
+        </Link>
         <button
           type="button"
-          className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg lg:hidden"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
           onClick={() => setOpenPath(null)}
           aria-label="Fermer le menu"
           title="Fermer le menu"
@@ -92,43 +87,53 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV.map((item) => {
           const Icon = item.icon
+          const active = isActive(item)
           return (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setOpenPath(null)}
               className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                isActive(item)
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
+                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-colors',
+                active
+                  ? 'bg-[#1A4236] text-white'
+                  : 'text-white/68 hover:bg-white/8 hover:text-white',
               )}
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-              {item.label}
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              <span className="truncate">{item.label}</span>
             </Link>
           )
         })}
-        <Link
-          href="/"
-          className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-        >
-          <ExternalLink className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-          Voir la boutique
-        </Link>
+
+        <div className="mt-4 border-t border-white/10 pt-4">
+          <Link
+            href="/"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] text-white/60 transition-colors hover:bg-white/8 hover:text-white"
+          >
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+              <ExternalLink className="h-[17px] w-[17px]" aria-hidden="true" />
+            </span>
+            <span>Voir la boutique</span>
+          </Link>
+        </div>
       </nav>
 
-      <div className="border-t border-sidebar-border p-4">
+      <div className="border-t border-white/10 p-4">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1C493C] text-xs font-semibold text-white">
             {getInitials(user?.display_name, 'A')}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{user?.display_name || 'Administrateur'}</p>
-            <p className="truncate text-xs text-sidebar-foreground/60">
+            <p className="truncate text-sm font-medium text-white">
+              {user?.display_name || 'Administrateur'}
+            </p>
+            <p className="truncate text-[11px] text-white/55">
               {primaryRole === 'super_admin' ? 'Direction' : 'Administrateur'}
             </p>
           </div>
@@ -137,9 +142,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             onClick={() => logout()}
             aria-label="Déconnexion"
             title="Déconnexion"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white"
           >
-            <LogOut className="h-[18px] w-[18px]" />
+            <LogOut className="h-[17px] w-[17px]" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -152,23 +157,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-foreground/40" onClick={() => setOpenPath(null)} />
+          <div className="absolute inset-0 bg-foreground/45" onClick={() => setOpenPath(null)} />
           <div className="absolute inset-y-0 left-0 w-[260px]">{Sidebar}</div>
         </div>
       )}
 
       <div className="lg:pl-[260px]">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur lg:hidden">
-          <button
-            type="button"
-            onClick={() => setOpenPath(pathname)}
-            aria-label="Ouvrir le menu"
-            title="Ouvrir le menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <span className="font-display font-bold">Administration</span>
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setOpenPath(pathname)}
+              aria-label="Ouvrir le menu"
+              title="Ouvrir le menu"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-foreground hover:bg-secondary"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <BrandMark />
+          </div>
+          <span className="rounded-full bg-[#F6F7F5] px-2.5 py-1 text-[11px] font-medium text-foreground">
+            Back-office
+          </span>
         </header>
         <main className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">{children}</main>
       </div>

@@ -1,4 +1,5 @@
 import React from 'react'
+import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { V2ApiError } from '@/lib/v2/client'
 import { formatMinorOrDash, isSupportedCurrency } from '@/lib/v2/money'
@@ -160,9 +161,9 @@ export function PageHeader({
   action?: React.ReactNode
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-5">
       <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="font-sans text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[28px]">
           {title}
         </h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
@@ -177,27 +178,41 @@ export function StatCard({
   value,
   hint,
   icon,
+  href,
 }: {
   label: string
   value: React.ReactNode
   hint?: string
   icon?: React.ReactNode
+  href?: string
 }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-soft transition-colors hover:border-accent/40">
+  const inner = (
+    <div
+      className={cn(
+        'h-full rounded-2xl bg-[#F6F7F5] p-5 transition-colors dark:bg-secondary/60',
+        href && 'hover:bg-[#EEF0EC] dark:hover:bg-secondary',
+      )}
+    >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
         {icon && (
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
             {icon}
           </span>
         )}
       </div>
-      <p className="mt-3 font-display text-2xl font-bold tracking-tight text-foreground tabular-nums">
+      <p className="mt-3 font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
         {value}
       </p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
+  )
+  return href ? (
+    <Link href={href} className="block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {inner}
+    </Link>
+  ) : (
+    inner
   )
 }
 
@@ -288,8 +303,8 @@ export function EmptyState({
   action?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 p-10 text-center">
-      <h3 className="font-display text-lg font-semibold text-foreground">{title}</h3>
+    <div className="flex flex-col items-center justify-center rounded-2xl bg-[#F6F7F5] p-10 text-center dark:bg-secondary/40">
+      <h3 className="font-sans text-base font-semibold text-foreground">{title}</h3>
       <p className="mt-1 max-w-md text-sm text-muted-foreground">{message}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -298,9 +313,9 @@ export function EmptyState({
 
 export function LoadingRows({ count = 5 }: { count?: number }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="h-12 w-full animate-pulse rounded-lg bg-secondary/60" />
+        <div key={i} className="h-12 w-full animate-pulse rounded-xl bg-[#F6F7F5] dark:bg-secondary/60" />
       ))}
     </div>
   )

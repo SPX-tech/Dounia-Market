@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Package, FolderTree, Search, Shield, PlusCircle, Pencil, RefreshCw } from '@/components/icons'
+import Link from 'next/link'
+import { Package, FolderTree, Search, Shield, PlusCircle, Pencil, RefreshCw, ExternalLink } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { v2Admin, v2Catalog } from '@/lib/v2/client'
-import type { Category, ListingSummary } from '@/lib/v2/types'
+import type { AdminListingSummary, Category } from '@/lib/v2/types'
 import {
   EmptyState,
   LoadingRows,
@@ -40,22 +41,19 @@ import { Textarea } from '@/components/ui/textarea'
 export default function AdminCatalogAndCategories() {
   const authStatus = useAuth((s) => s.status)
 
-  const [listings, setListings] = useState<ListingSummary[]>([])
+  const [listings, setListings] = useState<AdminListingSummary[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [modFilter, setModFilter] = useState('all')
 
   // Moderate listing dialog
-  const [modListingId, setModListingId] = useState('')
-  const [modListingTitle, setModListingTitle] = useState('')
-  const [modDialogOpen, setModDialogOpen] = useState(false)
+  const [modTarget, setModTarget] = useState<AdminListingSummary | null>(null)
   const [modStatus, setModStatus] = useState<'approved' | 'pending' | 'rejected'>('approved')
   const [modNote, setModNote] = useState('')
   const [modRemove, setModRemove] = useState(false)
   const [savingMod, setSavingMod] = useState(false)
-
-  // Quick manual listing ID input
-  const [manualListingId, setManualListingId] = useState('')
 
   // Category create/edit dialog
   const [catDialogOpen, setCatDialogOpen] = useState(false)
@@ -67,13 +65,18 @@ export default function AdminCatalogAndCategories() {
   const [catActive, setCatActive] = useState(true)
   const [savingCat, setSavingCat] = useState(false)
 
-  const refreshAll = async (q: string) => {
+  const refreshAll = async (q: string, st: string, ms: string) => {
     setLoading(true)
     const [listRes, catRes] = await Promise.allSettled([
-      v2Catalog.searchListings({ q: q.trim() || undefined, sort: 'newest', limit: 50 }),
+      v2Admin.listListings({
+        q: q.trim() || undefined,
+        status: st !== 'all' ? st : undefined,
+        moderation_status: ms !== 'all' ? ms : undefined,
+        limit: 100,
+      }),
       v2Catalog.listCategories(true),
     ])
-    if (listRes.status === 'fulfilled') setListings(listRes.value.items ?? [])
+    if (listRes.status === 'fulfilled') setListings(listRes.value.listings ?? [])
     if (catRes.status === 'fulfilled') setCategories(catRes.value.items ?? [])
     setLoading(false)
   }
@@ -82,39 +85,51 @@ export default function AdminCatalogAndCategories() {
     if (authStatus !== 'authenticated') return
     let active = true
 
-    Promise.allSettled([
-      v2Catalog.searchListings({ q: search.trim() || undefined, sort: 'newest', limit: 50 }),
-      v2Catalog.listCategories(true),
-    ])
-      .then(([listRes, catRes]) => {
-        if (!active) return
-        if (listRes.status === 'fulfilled') setListings(listRes.value.items ?? [])
-        if (catRes.status === 'fulfilled') setCategories(catRes.value.items ?? [])
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+    const timer = setTimeout(() => {
+      Promise.allSettled([
+        v2Admin.listListings({
+          q: search.trim() || undefined,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+          moderation_status: modFilter !== 'all' ? modFilter : undefined,
+          limit: 100,
+        }),
+        v2Catalog.listCategories(true),
+      ])
+        .then(([listRes, catRes]) => {
+          if (!active) return
+          if (listRes.status === 'fulfilled') setListings(listRes.value.listings ?? [])
+          if (catRes.status === 'fulfilled') setCategories(catRes.value.items ?? [])
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }, 180)
 
     return () => {
       active = false
+      clearTimeout(timer)
     }
-  }, [authStatus, search])
+  }, [authStatus, search, statusFilter, modFilter])
 
-  const openModerate = (id: string, title?: string) => {
-    setModListingId(id)
-    setModListingTitle(title || id)
-    setModStatus('approved')
+  const openModerate = (listing: AdminListingSummary) => {
+    setModTarget(listing)
+    setModStatus(
+      listing.moderation_status === 'rejected'
+        ? 'rejected'
+        : listing.moderation_status === 'pending'
+          ? 'pending'
+          : 'approved',
+    )
     setModNote('')
-    setModRemove(false)
-    setModDialogOpen(true)
+    setModRemove(listing.status === 'removed')
   }
 
   const handleModerate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!modListingId.trim()) return
+    if (!modTarget) return
     setSavingMod(true)
     try {
-      const res = await v2Admin.moderateListing(modListingId.trim(), {
+      const res = await v2Admin.moderateListing(modTarget.id, {
         moderation_status: modStatus,
         note: modNote.trim() || undefined,
         remove: modRemove,
@@ -127,8 +142,7 @@ export default function AdminCatalogAndCategories() {
         ),
       )
       toast.success('Décision de modération enregistrée.')
-      setModDialogOpen(false)
-      setManualListingId('')
+      setModTarget(null)
     } catch (err) {
       toast.error(getErrorMessage(err, 'Impossible de modérer cette annonce.'))
     } finally {
@@ -208,22 +222,22 @@ export default function AdminCatalogAndCategories() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Catalogue, modération et catégories"
-        subtitle="Modérez les annonces publiées et gérez l'arborescence des catégories."
+        title="Annonces et catégories"
+        subtitle="Modérez toutes les annonces (brouillons, actives, suspendues, rejetées) et gérez l'arborescence."
         action={
           <div className="flex gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => refreshAll(search)}
+              onClick={() => refreshAll(search, statusFilter, modFilter)}
               disabled={loading}
               className="gap-1.5"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Actualiser
             </Button>
             <Button size="sm" onClick={openCreateCat} className="gap-1.5">
-              <PlusCircle className="h-4 w-4" />
+              <PlusCircle className="h-4 w-4" aria-hidden="true" />
               Nouvelle catégorie
             </Button>
           </div>
@@ -233,47 +247,73 @@ export default function AdminCatalogAndCategories() {
       <Tabs defaultValue="listings">
         <TabsList className="mb-4">
           <TabsTrigger value="listings" className="gap-1.5">
-            <Package className="h-4 w-4" />
-            Modération annonces ({listings.length})
+            <Package className="h-4 w-4" aria-hidden="true" />
+            Annonces ({listings.length})
           </TabsTrigger>
           <TabsTrigger value="categories" className="gap-1.5">
-            <FolderTree className="h-4 w-4" />
+            <FolderTree className="h-4 w-4" aria-hidden="true" />
             Catégories ({categories.length})
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="listings" className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="relative max-w-md flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
               <Input
-                placeholder="Rechercher une annonce publiée..."
+                placeholder="Titre, vendeur, ville ou slug..."
                 value={search}
                 onChange={(e) => {
                   setLoading(true)
                   setSearch(e.target.value)
                 }}
-                className="bg-card pl-9"
+                className="rounded-xl bg-[#F6F7F5] pl-9 dark:bg-secondary/60"
               />
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (manualListingId.trim()) openModerate(manualListingId.trim())
-              }}
-              className="flex gap-2"
-            >
-              <Input
-                placeholder="Modérer directement par listing_id (UUID)..."
-                value={manualListingId}
-                onChange={(e) => setManualListingId(e.target.value)}
-                className="bg-card font-mono text-xs"
-              />
-              <Button type="submit" variant="outline" size="sm" disabled={!manualListingId.trim()}>
-                Modérer
-              </Button>
-            </form>
+            <div className="flex flex-wrap gap-2">
+              <UiSelect
+                value={statusFilter}
+                onValueChange={(v) => {
+                  setLoading(true)
+                  setStatusFilter(v)
+                }}
+              >
+                <SelectTrigger className="w-40 bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous statuts</SelectItem>
+                  <SelectItem value="active">Actives</SelectItem>
+                  <SelectItem value="draft">Brouillons</SelectItem>
+                  <SelectItem value="paused">En pause</SelectItem>
+                  <SelectItem value="reserved">Réservées</SelectItem>
+                  <SelectItem value="sold">Vendues</SelectItem>
+                  <SelectItem value="removed">Retirées</SelectItem>
+                </SelectContent>
+              </UiSelect>
+
+              <UiSelect
+                value={modFilter}
+                onValueChange={(v) => {
+                  setLoading(true)
+                  setModFilter(v)
+                }}
+              >
+                <SelectTrigger className="w-44 bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Toute modération</SelectItem>
+                  <SelectItem value="approved">Approuvées</SelectItem>
+                  <SelectItem value="pending">En attente</SelectItem>
+                  <SelectItem value="rejected">Rejetées</SelectItem>
+                </SelectContent>
+              </UiSelect>
+            </div>
           </div>
 
           {loading ? (
@@ -281,54 +321,87 @@ export default function AdminCatalogAndCategories() {
           ) : listings.length === 0 ? (
             <EmptyState
               title="Aucune annonce trouvée"
-              hint="Aucune annonce publique ne correspond à votre recherche."
+              hint="Aucune annonce ne correspond aux filtres sélectionnés."
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-soft">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-secondary/40 text-xs uppercase tracking-wide text-muted-foreground">
+                <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Annonce</th>
                     <th className="px-4 py-3 font-medium">Vendeur / Ville</th>
                     <th className="px-4 py-3 font-medium">Prix</th>
                     <th className="px-4 py-3 font-medium">Stock</th>
-                    <th className="px-4 py-3 font-medium">Statut</th>
-                    <th className="px-4 py-3 text-right font-medium">Action</th>
+                    <th className="px-4 py-3 font-medium">Statuts</th>
+                    <th className="px-4 py-3 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-border/70">
                   {listings.map((l) => (
-                    <tr key={l.id} className="hover:bg-secondary/20">
+                    <tr key={l.id} className="hover:bg-[#F6F7F5]/60 dark:hover:bg-secondary/30">
                       <td className="px-4 py-3">
-                        <p className="font-medium text-foreground">{l.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {l.category?.name || '-'} | {l.listing_type.toUpperCase()}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          {l.primary_image_url ? (
+                            <img
+                              src={l.primary_image_url}
+                              alt=""
+                              className="h-10 w-10 shrink-0 rounded-lg bg-[#F6F7F5] object-cover"
+                            />
+                          ) : (
+                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F6F7F5] text-muted-foreground dark:bg-secondary">
+                              <Package className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">{l.title}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {l.category_name} | {l.listing_type.toUpperCase()}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        <p className="font-medium text-foreground">{l.seller?.display_name || '-'}</p>
-                        <p>{l.city}</p>
+                        <p className="font-medium text-foreground">{l.seller_name}</p>
+                        <p>
+                          {l.store_name} | {l.city}
+                        </p>
                       </td>
-                      <td className="px-4 py-3 font-semibold text-foreground tabular-nums">
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground tabular-nums whitespace-nowrap">
                         {formatMoney(l.price_minor, l.currency)}
                       </td>
-                      <td className="px-4 py-3 text-xs tabular-nums">{l.stock_qty}</td>
+                      <td className="px-4 py-3 font-mono text-xs tabular-nums">{l.stock_qty}</td>
                       <td className="px-4 py-3">
-                        <div className="flex flex-col items-start gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
                           <StatusBadge status={l.status} />
                           <StatusBadge status={l.moderation_status} />
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 gap-1.5 text-xs"
-                          onClick={() => openModerate(l.id, l.title)}
-                        >
-                          <Shield className="h-3.5 w-3.5" />
-                          Modérer
-                        </Button>
+                        <div className="inline-flex items-center gap-1">
+                          {l.status === 'active' && (
+                            <Button
+                              asChild
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8"
+                              aria-label="Ouvrir sur la boutique"
+                              title="Ouvrir sur la boutique"
+                            >
+                              <Link href={`/produit/${encodeURIComponent(l.slug)}`} target="_blank">
+                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              </Link>
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1.5 text-xs"
+                            onClick={() => openModerate(l)}
+                          >
+                            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                            Modérer
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -352,9 +425,9 @@ export default function AdminCatalogAndCategories() {
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-soft">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-secondary/40 text-xs uppercase tracking-wide text-muted-foreground">
+                <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Nom</th>
                     <th className="px-4 py-3 font-medium">Slug</th>
@@ -364,13 +437,13 @@ export default function AdminCatalogAndCategories() {
                     <th className="px-4 py-3 text-right font-medium">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-border/70">
                   {categories.map((cat) => {
                     const parent = cat.parent_id
                       ? categories.find((c) => c.id === cat.parent_id)
                       : null
                     return (
-                      <tr key={cat.id} className="hover:bg-secondary/20">
+                      <tr key={cat.id} className="hover:bg-[#F6F7F5]/60 dark:hover:bg-secondary/30">
                         <td className="px-4 py-3 font-medium text-foreground">{cat.name}</td>
                         <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                           {cat.slug}
@@ -378,7 +451,9 @@ export default function AdminCatalogAndCategories() {
                         <td className="px-4 py-3 text-xs text-muted-foreground">
                           {parent?.name || '-'}
                         </td>
-                        <td className="px-4 py-3 text-xs tabular-nums">{cat.sort_order}</td>
+                        <td className="px-4 py-3 font-mono text-xs tabular-nums">
+                          {cat.sort_order}
+                        </td>
                         <td className="px-4 py-3">
                           <Switch
                             checked={cat.is_active}
@@ -393,7 +468,7 @@ export default function AdminCatalogAndCategories() {
                             className="h-8 gap-1 text-xs"
                             onClick={() => openEditCat(cat)}
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             Modifier
                           </Button>
                         </td>
@@ -408,11 +483,11 @@ export default function AdminCatalogAndCategories() {
       </Tabs>
 
       {/* Moderate Listing Dialog */}
-      <Dialog open={modDialogOpen} onOpenChange={setModDialogOpen}>
+      <Dialog open={Boolean(modTarget)} onOpenChange={(o) => !o && setModTarget(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display">Modérer l'annonce</DialogTitle>
-            <DialogDescription className="truncate">{modListingTitle}</DialogDescription>
+            <DialogTitle className="font-sans">Modérer l'annonce</DialogTitle>
+            <DialogDescription className="truncate">{modTarget?.title}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleModerate} className="space-y-4">
             <div className="space-y-1.5">
@@ -431,12 +506,12 @@ export default function AdminCatalogAndCategories() {
                 </SelectContent>
               </UiSelect>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3 text-xs font-medium">
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-[#F6F7F5] p-3 text-xs font-medium dark:bg-secondary/50">
               <Checkbox
                 checked={modRemove}
                 onCheckedChange={(val) => setModRemove(val === true)}
               />
-              <span>Retirer l'annonce de la vente (statut removed)</span>
+              <span>Retirer l'annonce de la vente</span>
             </label>
             <div className="space-y-1.5">
               <Label htmlFor="mod-listing-note">Note de modération (optionnel)</Label>
@@ -449,7 +524,7 @@ export default function AdminCatalogAndCategories() {
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModDialogOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setModTarget(null)}>
                 Annuler
               </Button>
               <Button type="submit" disabled={savingMod}>
@@ -464,7 +539,7 @@ export default function AdminCatalogAndCategories() {
       <Dialog open={catDialogOpen} onOpenChange={setCatDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display">
+            <DialogTitle className="font-sans">
               {editingCat ? 'Modifier la catégorie' : 'Nouvelle catégorie'}
             </DialogTitle>
             <DialogDescription>
@@ -520,7 +595,7 @@ export default function AdminCatalogAndCategories() {
                 />
               </div>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border p-3">
+            <div className="flex items-center justify-between rounded-xl bg-[#F6F7F5] p-3 dark:bg-secondary/50">
               <span className="text-sm font-medium text-foreground">Catégorie active</span>
               <Switch
                 checked={catActive}

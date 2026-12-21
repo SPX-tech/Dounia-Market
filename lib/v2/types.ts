@@ -1146,6 +1146,170 @@ export interface ActionConfirmation {
   idempotency_key?: string
 }
 
+export interface AdminSellerSummary {
+  user_id: string
+  display_name: string
+  email?: string
+  phone?: string
+  user_status: UserStatus
+  tier: number
+  verification_status: string
+  business_name?: string
+  tax_id_masked?: string
+  country_code: string
+  city?: string
+  rating_avg_bp: number
+  rating_count: number
+  stores_count: number
+  active_listings_count: number
+  total_listings_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ListAdminSellersOutputBody {
+  sellers: AdminSellerSummary[] | null
+}
+
+export interface AdminUserStoreSummary {
+  id: string
+  slug: string
+  name: string
+  store_type: StoreType
+  status: StoreStatus
+  city?: string
+  created_at: string
+}
+
+export interface AdminUserOrderSummary {
+  id: string
+  reference: string
+  currency: CurrencyCode
+  total_minor: number
+  status: OrderStatus
+  fulfillment_mode: FulfillmentMode
+  created_at: string
+}
+
+export interface AdminUserDetail {
+  user: UserSummary
+  seller_profile?: AdminSellerSummary
+  stores: AdminUserStoreSummary[] | null
+  buyer_orders_count: number
+  seller_suborders_count: number
+  listings_count: number
+  reports_filed_count: number
+  reports_against_count: number
+  active_sessions_count: number
+  recent_orders: AdminUserOrderSummary[] | null
+  recent_audit_logs: AuditLogEntry[] | null
+}
+
+export interface UpdateUserRolesInputBody {
+  roles: UserRole[]
+  reason?: string
+}
+
+export interface AdminOrderSummary {
+  id: string
+  reference: string
+  buyer_id: string
+  buyer_name: string
+  buyer_email?: string
+  buyer_phone?: string
+  currency: CurrencyCode
+  subtotal_minor: number
+  shipping_minor: number
+  total_minor: number
+  status: OrderStatus
+  fulfillment_mode: FulfillmentMode
+  payment_provider?: string
+  payment_status?: string
+  payment_ref?: string
+  suborders_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ListAdminOrdersOutputBody {
+  orders: AdminOrderSummary[] | null
+}
+
+export interface AdminDisputeSummary {
+  escrow_id: string
+  suborder_id: string
+  order_id: string
+  order_reference: string
+  buyer_id: string
+  buyer_name: string
+  seller_id: string
+  seller_name: string
+  store_name: string
+  currency: CurrencyCode
+  gross_minor: number
+  commission_minor: number
+  seller_net_minor: number
+  escrow_status: string
+  suborder_status: SuborderStatus
+  disputed_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ListAdminDisputesOutputBody {
+  disputes: AdminDisputeSummary[] | null
+}
+
+export interface AdminPayoutSummary {
+  id: string
+  seller_id: string
+  seller_name: string
+  seller_email?: string
+  seller_phone?: string
+  seller_tier: number
+  currency: CurrencyCode
+  amount_minor: number
+  destination_type: string
+  destination_masked: string
+  provider?: string
+  provider_ref?: string
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ListAdminPayoutsOutputBody {
+  payouts: AdminPayoutSummary[] | null
+}
+
+export interface AdminListingSummary {
+  id: string
+  slug: string
+  title: string
+  seller_id: string
+  seller_name: string
+  store_id: string
+  store_name: string
+  category_id: string
+  category_slug: string
+  category_name: string
+  condition: ListingCondition
+  listing_type: ListingType
+  price_minor: number
+  currency: CurrencyCode
+  stock_qty: number
+  city: string
+  status: ListingStatus
+  moderation_status: ModerationStatus
+  primary_image_url?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ListAdminListingsOutputBody {
+  listings: AdminListingSummary[] | null
+}
+
 export interface WebhookResult {
   received: boolean
   duplicate: boolean

@@ -116,7 +116,7 @@ export default function AdressesPage() {
       !editing.address_line.trim() ||
       !editing.city.trim()
     ) {
-      toast.error("Renseignez le destinataire, le telephone, l'adresse et la ville.")
+      toast.error("Renseignez le destinataire, le téléphone, l'adresse et la ville.")
       return
     }
 
@@ -136,15 +136,15 @@ export default function AdressesPage() {
 
       if (editing.id) {
         await v2Addresses.update(editing.id, payload)
-        toast.success('Adresse mise a jour')
+        toast.success('Adresse mise à jour')
       } else {
         await v2Addresses.create(payload)
-        toast.success('Adresse ajoutee')
+        toast.success('Adresse ajoutée')
       }
       setEditing(null)
       await load()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "L'enregistrement a echoue.")
+      toast.error(err instanceof Error ? err.message : "L'enregistrement a échoué.")
     } finally {
       setSaving(false)
     }
@@ -155,9 +155,9 @@ export default function AdressesPage() {
     try {
       await v2Addresses.remove(id)
       setAddresses((prev) => prev.filter((a) => a.id !== id))
-      toast.success('Adresse supprimee')
+      toast.success('Adresse supprimée')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'La suppression a echoue.')
+      toast.error(err instanceof Error ? err.message : 'La suppression a échoué.')
     } finally {
       setSaving(false)
     }
@@ -168,9 +168,9 @@ export default function AdressesPage() {
     try {
       await v2Addresses.update(id, { is_default: true })
       await load()
-      toast.success('Adresse par defaut mise a jour')
+      toast.success('Adresse par défaut mise à jour')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Mise a jour impossible.')
+      toast.error(err instanceof Error ? err.message : 'Mise à jour impossible.')
     } finally {
       setSaving(false)
     }
@@ -188,9 +188,9 @@ export default function AdressesPage() {
         </Link>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight">Mes adresses</h1>
+            <h1 className="font-sans text-3xl font-semibold tracking-[-0.025em]">Mes adresses</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Gerez les adresses de livraison de vos proches et vos points de retrait.
+              Gérez les adresses de livraison de vos proches et vos points de retrait.
             </p>
           </div>
           {!editing && !loading && (
@@ -210,13 +210,13 @@ export default function AdressesPage() {
         ) : editing ? (
           <form
             onSubmit={handleSave}
-            className="mt-8 space-y-5 rounded-2xl border border-border bg-card p-6 shadow-soft"
+            className="mt-8 space-y-5 rounded-2xl border border-border bg-card p-6"
           >
-            <h2 className="font-display text-lg font-semibold">
+            <h2 className="font-sans text-lg font-semibold">
               {editing.id ? "Modifier l'adresse" : 'Nouvelle adresse'}
             </h2>
             <div className="space-y-1.5">
-              <Label htmlFor="addr-label">Libelle</Label>
+              <Label htmlFor="addr-label">Libellé</Label>
               <Input
                 id="addr-label"
                 value={editing.label}
@@ -235,7 +235,7 @@ export default function AdressesPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="addr-phone">Telephone</Label>
+                <Label htmlFor="addr-phone">Téléphone</Label>
                 <Input
                   id="addr-phone"
                   type="tel"
@@ -247,12 +247,12 @@ export default function AdressesPage() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="addr-line">Adresse complete</Label>
+              <Label htmlFor="addr-line">Adresse complète</Label>
               <Input
                 id="addr-line"
                 value={editing.address_line}
                 onChange={(e) => setEditing({ ...editing, address_line: e.target.value })}
-                placeholder="Rue, avenue, repere..."
+                placeholder="Rue, avenue, repère..."
                 required
               />
             </div>
@@ -301,7 +301,7 @@ export default function AdressesPage() {
                 rows={2}
                 value={editing.notes}
                 onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
-                placeholder="Repere, horaire de presence..."
+                placeholder="Repère, horaire de présence..."
               />
             </div>
             <label className="flex cursor-pointer items-center gap-2.5 text-sm">
@@ -309,7 +309,7 @@ export default function AdressesPage() {
                 checked={editing.is_default}
                 onCheckedChange={(v) => setEditing({ ...editing, is_default: v === true })}
               />
-              Definir comme adresse par defaut
+              Définir comme adresse par défaut
             </label>
 
             <div className="flex justify-end gap-3">
@@ -334,13 +334,13 @@ export default function AdressesPage() {
             </div>
           </form>
         ) : addresses.length === 0 ? (
-          <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-              <MapPin className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+          <div className="mt-8 flex flex-col items-center justify-center rounded-2xl bg-[#F6F7F5] px-6 py-16 text-center dark:bg-secondary/40">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-secondary-foreground">
+              <MapPin className="h-6 w-6" aria-hidden="true" />
             </span>
-            <p className="mt-4 font-display text-lg font-semibold">Aucune adresse enregistree</p>
+            <p className="mt-4 font-sans text-lg font-semibold">Aucune adresse enregistrée</p>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Ajoutez une adresse pour accelerer vos prochaines commandes.
+              Ajoutez une adresse pour accélérer vos prochaines commandes.
             </p>
             <Button className="mt-6" onClick={startAdd}>
               <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -364,7 +364,7 @@ export default function AdressesPage() {
                       {a.is_default && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                           <Star className="h-3 w-3 fill-primary" strokeWidth={1.75} aria-hidden="true" />
-                          Par defaut
+                          Par défaut
                         </span>
                       )}
                     </div>
@@ -406,7 +406,7 @@ export default function AdressesPage() {
                     disabled={saving}
                     className="mt-3 text-sm font-medium text-primary hover:underline disabled:opacity-50"
                   >
-                    Definir par defaut
+                    Définir par défaut
                   </button>
                 )}
               </div>

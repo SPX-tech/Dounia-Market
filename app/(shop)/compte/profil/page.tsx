@@ -87,10 +87,10 @@ export default function ProfilPage() {
     })
     setSaving(false)
     if (res.success) {
-      toast.success('Profil mis a jour')
+      toast.success('Profil mis à jour')
       reset(values)
     } else {
-      toast.error(res.error || 'La mise a jour a echoue')
+      toast.error(res.error || 'La mise à jour a échoué')
     }
   }
 
@@ -99,9 +99,9 @@ export default function ProfilPage() {
     try {
       await v2Auth.revokeSession(sessionId)
       setSessions((prev) => prev.filter((s) => s.id !== sessionId))
-      toast.success('Session revoquee')
+      toast.success('Session révoquée')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Revocation impossible')
+      toast.error(err instanceof Error ? err.message : 'Révocation impossible')
     } finally {
       setRevokingId(null)
     }
@@ -112,10 +112,10 @@ export default function ProfilPage() {
     const res = await logoutAll()
     setLoggingOutAll(false)
     if (res.success) {
-      toast.success(`Toutes les sessions ont ete fermees (${res.revokedCount ?? 0}).`)
+      toast.success(`Toutes les sessions ont été fermées (${res.revokedCount ?? 0}).`)
       router.push('/auth/login')
     } else {
-      toast.error(res.error || 'Deconnexion globale impossible.')
+      toast.error(res.error || 'Déconnexion globale impossible.')
     }
   }
 
@@ -132,11 +132,11 @@ export default function ProfilPage() {
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Mon compte
           </Link>
-          <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">
-            Profil et securite
+          <h1 className="mt-3 font-sans text-3xl font-semibold tracking-[-0.025em]">
+            Profil et sécurité
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Modifiez vos informations et gerez vos appareils connectes.
+            Modifiez vos informations et gérez vos appareils connectés.
           </p>
         </div>
 
@@ -150,12 +150,12 @@ export default function ProfilPage() {
           <>
             <form
               onSubmit={handleSubmit(onSubmit)}
-              className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-soft"
+              className="space-y-5 rounded-2xl border border-border bg-card p-6"
             >
-              <h2 className="font-display text-lg font-semibold">Informations personnelles</h2>
+              <h2 className="font-sans text-lg font-semibold">Informations personnelles</h2>
 
               <div className="space-y-1.5">
-                <Label htmlFor="display_name">Nom affiche</Label>
+                <Label htmlFor="display_name">Nom affiché</Label>
                 <Input
                   id="display_name"
                   {...register('display_name', { required: 'Le nom est requis' })}
@@ -185,13 +185,13 @@ export default function ProfilPage() {
                     {user.email_verified_at && (
                       <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
-                        Verifie
+                        Vérifié
                       </Badge>
                     )}
                   </div>
                   <Input
                     id="email"
-                    value={user.email || 'Non renseigne'}
+                    value={user.email || 'Non renseigné'}
                     readOnly
                     disabled
                     className="bg-muted/50"
@@ -199,17 +199,17 @@ export default function ProfilPage() {
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="phone">Telephone</Label>
+                    <Label htmlFor="phone">Téléphone</Label>
                     {user.phone_verified_at && (
                       <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
-                        Verifie
+                        Vérifié
                       </Badge>
                     )}
                   </div>
                   <Input
                     id="phone"
-                    value={user.phone || 'Non renseigne'}
+                    value={user.phone || 'Non renseigné'}
                     readOnly
                     disabled
                     className="bg-muted/50"
@@ -232,16 +232,16 @@ export default function ProfilPage() {
             </form>
 
             {/* Active Sessions */}
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+            <section className="rounded-2xl border border-border bg-card p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div>
-                    <h2 className="font-display text-lg font-semibold">Sessions actives</h2>
+                    <h2 className="font-sans text-lg font-semibold">Sessions actives</h2>
                     <p className="text-xs text-muted-foreground">
-                      Revoquez tout appareil que vous ne reconnaissez pas.
+                      Révoquez tout appareil que vous ne reconnaissez pas.
                     </p>
                   </div>
                 </div>
@@ -257,7 +257,7 @@ export default function ProfilPage() {
                   ) : (
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  Deconnecter tout
+                  Tout déconnecter
                 </Button>
               </div>
 
@@ -268,16 +268,16 @@ export default function ProfilPage() {
                     <Skeleton className="h-16 rounded-xl" />
                   </div>
                 ) : sessions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucune session active trouvee.</p>
+                  <p className="text-sm text-muted-foreground">Aucune session active trouvée.</p>
                 ) : (
                   sessions.map((session) => (
                     <div
                       key={session.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 p-4"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F6F7F5] p-4 dark:bg-secondary/50"
                     >
                       <div className="flex min-w-0 items-start gap-3">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-muted-foreground">
-                          <Laptop className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <Laptop className="h-4 w-4" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -293,7 +293,7 @@ export default function ProfilPage() {
                           <p className="mt-0.5 truncate text-xs text-muted-foreground">
                             {[
                               session.ip_address,
-                              `Derniere activite: ${formatDateFr(session.last_used_at, true)}`,
+                              `Dernière activité: ${formatDateFr(session.last_used_at, true)}`,
                             ]
                               .filter(Boolean)
                               .join(' - ')}
@@ -314,7 +314,7 @@ export default function ProfilPage() {
                           ) : (
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           )}
-                          Revoquer
+                          Révoquer
                         </Button>
                       )}
                     </div>
