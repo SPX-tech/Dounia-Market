@@ -310,18 +310,18 @@ function CatalogueContent() {
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl">
           Catalogue
         </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Recherche plein texte, filtres par ville, état, prix et type de vendeur.
+        <p className="mt-1 text-sm text-muted-foreground">
+          Parcourez les annonces par ville, catégorie, état et budget.
         </p>
       </header>
 
       <div className="mt-6 space-y-4">
         <form onSubmit={applyFacetForm} className="space-y-3">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
             <div className="relative flex-1">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                strokeWidth={1.75}
+                size={17}
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <Input
@@ -330,7 +330,7 @@ function CatalogueContent() {
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Rechercher un article, une marque..."
                 aria-label="Rechercher un produit"
-                className="h-11 pl-10"
+                className="h-11 rounded-full border-0 bg-secondary pl-11 pr-4 shadow-none focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-accent/25"
               />
             </div>
 
@@ -339,8 +339,8 @@ function CatalogueContent() {
                 value={sort}
                 onValueChange={(v) => setParams({ tri: v })}
               >
-                <SelectTrigger className="h-11 w-[175px]" aria-label="Trier les annonces">
-                  <ArrowUpDown className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                <SelectTrigger className="h-11 w-[170px] rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Trier les annonces">
+                  <ArrowUpDown size={15} className="text-muted-foreground" aria-hidden="true" />
                   <SelectValue placeholder="Trier" />
                 </SelectTrigger>
                 <SelectContent>
@@ -352,26 +352,26 @@ function CatalogueContent() {
                 </SelectContent>
               </RadixSelect>
 
-              <Button type="submit" className="h-11">
+              <Button type="submit" className="h-11 rounded-full bg-foreground px-5 text-sm font-medium text-background hover:bg-foreground/90">
                 Filtrer
               </Button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-6">
             <Input
               value={cityInput}
               onChange={(e) => setCityInput(e.target.value)}
               placeholder="Ville"
               aria-label="Filtrer par ville"
-              className="h-10"
+              className="h-10 rounded-full border-0 bg-secondary px-4 shadow-none focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-accent/25"
             />
 
             <RadixSelect
               value={conditionParam}
               onValueChange={(v) => setParams({ etat: v })}
             >
-              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par état">
+              <SelectTrigger className="h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par état">
                 <SelectValue placeholder="État" />
               </SelectTrigger>
               <SelectContent>
@@ -387,7 +387,7 @@ function CatalogueContent() {
               value={typeParam}
               onValueChange={(v) => setParams({ type: v })}
             >
-              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par type de vendeur">
+              <SelectTrigger className="h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par type de vendeur">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -403,7 +403,7 @@ function CatalogueContent() {
               value={currencyParam}
               onValueChange={(v) => setParams({ devise: v })}
             >
-              <SelectTrigger className="h-10 w-full" aria-label="Filtrer par devise">
+              <SelectTrigger className="h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par devise">
                 <SelectValue placeholder="Devise" />
               </SelectTrigger>
               <SelectContent>
@@ -422,7 +422,7 @@ function CatalogueContent() {
               onChange={(e) => setMinInput(e.target.value)}
               placeholder="Prix min"
               aria-label="Prix minimum"
-              className="h-10"
+              className="h-10 rounded-full border-0 bg-secondary px-4 shadow-none focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-accent/25"
             />
 
             <Input
@@ -431,7 +431,7 @@ function CatalogueContent() {
               onChange={(e) => setMaxInput(e.target.value)}
               placeholder="Prix max"
               aria-label="Prix maximum"
-              className="h-10"
+              className="h-10 rounded-full border-0 bg-secondary px-4 shadow-none focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-accent/25"
             />
           </div>
         </form>
@@ -507,9 +507,9 @@ function CatalogueContent() {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-5 rounded-2xl bg-[#f6f7f5] p-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex max-w-xl items-start gap-4">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-foreground shadow-xs">
                   <StorefrontAwningIcon size={22} accent="var(--accent)" aria-hidden="true" />
                 </span>
                 <div>
@@ -521,14 +521,14 @@ function CatalogueContent() {
                   </p>
                 </div>
               </div>
-              <Button asChild className="h-9 shrink-0 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              <Button asChild className="h-9 shrink-0 rounded-full bg-foreground px-4 text-sm font-medium text-background hover:bg-foreground/90">
                 <Link href="/devenir-vendeur">Déposer une annonce</Link>
               </Button>
             </div>
           )
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-5 lg:gap-y-8">
               {listings.map((item) => (
                 <ProductCard key={item.id} listing={item} />
               ))}
@@ -597,10 +597,10 @@ function CategoryChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-[13px]',
         active
-          ? 'border-accent bg-accent text-accent-foreground'
-          : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
+          ? 'bg-foreground text-background'
+          : 'bg-secondary text-foreground/80 hover:bg-[#e7e9e5] hover:text-foreground',
       )}
     >
       {Icon && (

@@ -82,8 +82,8 @@ export default async function ProductPage({ params }: PageProps) {
     : []
 
   return (
-    <div className="container-page py-10 md:py-14">
-      <nav className="text-sm text-muted-foreground">
+    <div className="container-page py-6 md:py-10">
+      <nav className="text-xs text-muted-foreground sm:text-sm">
         <Link href="/catalogue" className="hover:text-foreground">
           Catalogue
         </Link>
@@ -100,24 +100,24 @@ export default async function ProductPage({ params }: PageProps) {
         )}
       </nav>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-2 lg:gap-14">
+      <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:gap-12">
         <ProductGallery images={images} title={listing.title} />
         <BuyBox listing={listing} />
       </div>
 
       {listing.description && (
-        <section className="mt-12 max-w-3xl">
-          <h2 className="font-display text-xl font-bold tracking-tight">Description</h2>
-          <p className="mt-4 whitespace-pre-line leading-relaxed text-muted-foreground">
+        <section className="mt-10 max-w-3xl">
+          <h2 className="text-lg font-semibold tracking-[-0.02em] text-foreground">Description</h2>
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
             {listing.description}
           </p>
         </section>
       )}
 
       {related.length > 0 && (
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold tracking-tight">Annonces similaires</h2>
-          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+        <section className="mt-14">
+          <h2 className="text-xl font-semibold tracking-[-0.02em] text-foreground">Annonces similaires</h2>
+          <div className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6 lg:grid-cols-4 lg:gap-x-5 lg:gap-y-8">
             {related.map((item) => (
               <ProductCard key={item.id} listing={item} />
             ))}

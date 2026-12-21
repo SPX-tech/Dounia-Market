@@ -3,14 +3,13 @@ import Link from 'next/link'
 import {
   ArrowRightIcon,
   KeyEscrowIcon,
-  LocationPinIcon,
   PasswordPinIcon,
   SmsMessageIcon,
 } from '@/components/icons'
 import { FeaturedProducts } from '@/components/home/featured-products'
 import { CATEGORY_META_BY_SLUG, DEFAULT_CATEGORIES, type CategoryMeta } from '@/components/shop/categories-meta'
 import { buildUpstreamV2Url } from '@/lib/v2/server'
-import type { Category, ListCategoriesOutputBody } from '@/lib/v2/types'
+import type { Category, ListCategoriesOutputBody, ListingPage, ListingSummary } from '@/lib/v2/types'
 
 export const revalidate = 60
 
@@ -37,15 +36,6 @@ const PROTECTION_ITEMS = [
     desc: 'Discutez avec le vendeur et négociez le prix dans la messagerie intégrée.',
   },
 ]
-
-const QUICK_FILTERS = [
-  { href: '/catalogue', label: 'Tout' },
-  { href: '/catalogue?type=c2c', label: 'Particuliers' },
-  { href: '/catalogue?type=b2c', label: 'Boutiques' },
-  { href: '/catalogue?tri=newest', label: 'Nouveautés' },
-]
-
-const QUICK_CITIES = ["N'Djamena", 'Moundou', 'Sarh', 'Abéché'] as const
 
 const DEFAULT_ORDER = new Map(DEFAULT_CATEGORIES.map((c, idx) => [c.slug, idx]))
 
@@ -78,126 +68,109 @@ async function fetchLiveCategories(): Promise<CategoryMeta[]> {
   }
 }
 
+async function fetchInitialListings(): Promise<ListingSummary[]> {
+  try {
+    const res = await fetch(
+      buildUpstreamV2Url('listings', '?status=active&sort=newest&limit=12&offset=0'),
+      {
+        next: { revalidate: 60 },
+        headers: { Accept: 'application/json' },
+      },
+    )
+    if (!res.ok) return []
+    const page = (await res.json()) as ListingPage
+    return page.items ?? []
+  } catch {
+    return []
+  }
+}
+
 export default async function HomePage() {
-  const categories = await fetchLiveCategories()
+  const [categories, initialListings] = await Promise.all([
+    fetchLiveCategories(),
+    fetchInitialListings(),
+  ])
 
   return (
-    <div className="container-page flex flex-col gap-6 py-5 md:gap-7 md:py-6">
-      {/* Compact utilitarian marketplace intro strip */}
-      <section className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="container-page flex flex-col gap-6 py-5 md:gap-8 md:py-6">
+      {/* Airy borderless category strip using @pictarel/react two-tone squircles */}
+      <nav aria-label="Catégories" className="no-scrollbar -mx-4 flex items-start gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-10 lg:gap-2 lg:overflow-visible">
+        {categories.map((cat) => {
+          const Icon = cat.icon
+          return (
+            <Link
+              key={cat.slug}
+              href={`/catalogue?cat=${encodeURIComponent(cat.slug)}`}
+              className="group flex w-[74px] shrink-0 flex-col items-center gap-2 lg:w-auto"
+            >
+              <span className="flex h-13 w-13 items-center justify-center rounded-2xl bg-secondary text-foreground transition-all duration-200 group-hover:-translate-y-0.5 group-hover:bg-accent/10">
+                <Icon size={23} accent="var(--accent)" aria-hidden="true" />
+              </span>
+              <span className="w-full truncate text-center text-xs font-medium text-foreground/85 transition-colors group-hover:text-foreground">
+                {cat.shortLabel}
+              </span>
+            </Link>
+          )
+        })}
+      </nav>
+
+      {/* Single compact high-contrast deep-forest anchor (zero AI images) */}
+      <section className="flex flex-col gap-4 rounded-2xl bg-[#0f2921] px-6 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6">
         <div className="min-w-0 max-w-2xl">
-          <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-foreground sm:text-2xl">
-            Achetez et vendez partout au Tchad
+          <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[26px]">
+            Achetez et vendez librement au Tchad
           </h1>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            Particuliers et boutiques. Prix négociables en direct et remise protégée par code PIN.
+          <p className="mt-1.5 text-sm text-white/75">
+            N&apos;Djamena, Moundou, Sarh, Abéché · Négociation directe et remise sécurisée par code PIN.
           </p>
         </div>
-        <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5 sm:overflow-visible sm:pb-0" aria-label="Villes populaires">
-          {QUICK_CITIES.map((city) => (
-            <Link
-              key={city}
-              href={`/catalogue?ville=${encodeURIComponent(city)}`}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/55 hover:text-foreground"
-            >
-              <LocationPinIcon size={13} accent="var(--accent)" aria-hidden="true" />
-              {city}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* All 10 live Go v2 categories rendered cleanly with @pictarel/react two-tone icons */}
-      <section aria-labelledby="categories-heading" className="space-y-3.5">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="categories-heading" className="text-base font-semibold tracking-[-0.02em] text-foreground">
-            Catégories
-          </h2>
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <Link
-            href="/catalogue"
-            className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+            href="/devenir-vendeur"
+            className="inline-flex h-10 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-[#0f2921] transition-colors hover:bg-white/90 active:scale-[0.98]"
           >
-            Voir tout le catalogue
-            <ArrowRightIcon size={14} aria-hidden="true" />
+            Vendre un article
+          </Link>
+          <Link
+            href="/comment-ca-marche"
+            className="inline-flex h-10 items-center justify-center rounded-full bg-white/12 px-4 text-sm font-medium text-white transition-colors hover:bg-white/20"
+          >
+            Comment ça marche
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-          {categories.map((cat) => {
-            const Icon = cat.icon
-            return (
-              <Link
-                key={cat.slug}
-                href={`/catalogue?cat=${encodeURIComponent(cat.slug)}`}
-                className="group flex min-w-0 items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 transition-colors hover:border-accent/55 hover:bg-secondary/40"
-              >
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground transition-colors group-hover:border-accent/30 group-hover:bg-accent/5">
-                  <Icon size={19} accent="var(--accent)" aria-hidden="true" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-medium leading-tight text-foreground">
-                    {cat.shortLabel}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                    {cat.subtitle}
-                  </span>
-                </span>
-              </Link>
-            )
-          })}
-        </div>
       </section>
 
-      {/* Live listings section visible above the fold on desktop */}
+      {/* Live SSR-rendered photo-first listings feed */}
       <section aria-labelledby="recent-listings-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 id="recent-listings-heading" className="text-lg font-semibold tracking-[-0.02em] text-foreground">
-              Annonces récentes
-            </h2>
-            <div className="flex flex-wrap items-center gap-1.5" aria-label="Filtres rapides">
-              {QUICK_FILTERS.map((f, idx) => (
-                <Link
-                  key={f.href}
-                  href={f.href}
-                  className={
-                    idx === 0
-                      ? 'rounded-md border border-foreground bg-foreground px-2.5 py-1 text-xs font-medium text-background transition-colors hover:bg-foreground/90'
-                      : 'rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground'
-                  }
-                >
-                  {f.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-          <Link
-            href="/catalogue"
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent hover:underline"
-          >
-            Tout afficher
-            <ArrowRightIcon size={14} aria-hidden="true" />
-          </Link>
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 id="recent-listings-heading" className="text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-xl">
+            À découvrir maintenant
+          </h2>
+          {initialListings.length > 0 && (
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {initialListings.length} annonces actives
+            </span>
+          )}
         </div>
-
-        <FeaturedProducts />
+        <FeaturedProducts initialListings={initialListings} />
       </section>
 
-      {/* Understated transaction mechanics strip */}
-      <section aria-label="Protection des transactions" className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+      {/* Airy borderless tonal protection band */}
+      <section aria-label="Protection des transactions" className="rounded-2xl bg-[#f6f7f5] px-6 py-6 sm:px-8 sm:py-7">
+        <div className="grid gap-6 md:grid-cols-3 md:gap-8">
           {PROTECTION_ITEMS.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="flex items-start gap-3.5 p-5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground">
-                <Icon size={19} accent="var(--accent)" aria-hidden="true" />
+            <div key={title} className="flex items-start gap-3.5">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-foreground shadow-xs">
+                <Icon size={20} accent="var(--accent)" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{desc}</p>
               </div>
             </div>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/60 px-5 py-2.5 text-xs text-muted-foreground">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-foreground/8 pt-4 text-xs text-muted-foreground">
           <span>Paiement manuel et à la livraison disponibles sur tout le Tchad.</span>
           <Link
             href="/comment-ca-marche"

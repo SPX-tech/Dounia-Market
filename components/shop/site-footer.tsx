@@ -36,8 +36,8 @@ const COLS = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-card">
-      <div className="container-page grid gap-8 py-9 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <footer className="mt-8 border-t border-border/70 bg-background">
+      <div className="container-page grid gap-8 py-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="max-w-xs">
           <Link href="/" className="inline-flex items-center" aria-label="Dounia Market, accueil">
             <BrandMark />
@@ -67,10 +67,10 @@ export function SiteFooter() {
         ))}
       </div>
 
-      <div className="border-t border-border">
+      <div className="border-t border-border/70">
         <div className="container-page flex flex-col gap-1.5 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Dounia Market. Tous droits réservés.</p>
-          <p>N&apos;Djamena, Moundou, Sarh, Abéché</p>
+          <p>N&apos;Djamena · Moundou · Sarh · Abéché</p>
         </div>
       </div>
     </footer>
