@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Loader2, Mail, Phone, ShieldCheck } from '@/components/icons'
 import { toast } from 'sonner'
@@ -20,7 +20,6 @@ function defaultRouteForRoles(roles?: string[]) {
 }
 
 function LoginInner() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const nextRaw = searchParams.get('next') || searchParams.get('redirect')
 
@@ -32,7 +31,7 @@ function LoginInner() {
     const dest = nextRaw
       ? safeInternalPath(nextRaw, defaultRouteForRoles(roles))
       : defaultRouteForRoles(roles)
-    router.push(dest)
+    window.location.assign(dest)
   }
 
   // Password tab state

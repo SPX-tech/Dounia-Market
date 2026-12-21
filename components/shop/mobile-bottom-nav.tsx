@@ -81,6 +81,14 @@ export function MobileBottomNav() {
             <li key={item.label} className="flex">
               <Link
                 href={item.href}
+                prefetch={
+                  item.href.startsWith('/messages') ||
+                  item.href.startsWith('/compte') ||
+                  item.href.startsWith('/vendeur') ||
+                  item.href.startsWith('/auth')
+                    ? false
+                    : undefined
+                }
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative flex w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors active:scale-95',

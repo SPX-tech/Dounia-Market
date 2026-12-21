@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Loader2, Mail, Phone, UserPlus } from '@/components/icons'
 import { toast } from 'sonner'
@@ -13,7 +13,6 @@ import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 function RegisterInner() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const nextRaw = searchParams.get('next') || searchParams.get('redirect')
 
@@ -43,7 +42,7 @@ function RegisterInner() {
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault()
     if (!displayName.trim() || (!email.trim() && !phone.trim()) || !password) {
-      setRegError('Renseignez un nom, un e-mail ou telephone et un mot de passe.')
+      setRegError('Renseignez un nom, un e-mail ou téléphone et un mot de passe.')
       return
     }
     setRegLoading(true)
@@ -57,8 +56,8 @@ function RegisterInner() {
     })
     setRegLoading(false)
     if (res.success) {
-      toast.success('Compte cree avec succes')
-      router.push(destinationAfter)
+      toast.success('Compte créé avec succès')
+      window.location.assign(destinationAfter)
     } else {
       setRegError(res.error || 'Inscription impossible.')
     }
@@ -77,8 +76,8 @@ function RegisterInner() {
     setOtpLoading(false)
     if (res.success) {
       setOtpStep('code')
-      toast.success('Code envoye', {
-        description: `Verifiez ${res.data?.destination_masked || otpDestination.trim()}.`,
+      toast.success('Code envoyé', {
+        description: `Vérifiez ${res.data?.destination_masked || otpDestination.trim()}.`,
       })
     } else {
       setOtpError(res.error || "Impossible d'envoyer le code.")
@@ -100,8 +99,8 @@ function RegisterInner() {
     })
     setOtpLoading(false)
     if (res.success) {
-      toast.success('Compte cree')
-      router.push(destinationAfter)
+      toast.success('Compte créé')
+      window.location.assign(destinationAfter)
     } else {
       setOtpError(res.error || 'Code invalide.')
     }
@@ -114,7 +113,7 @@ function RegisterInner() {
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <UserPlus className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
           </span>
-          <h1 className="mt-4 font-display text-2xl font-bold tracking-tight">Creer un compte</h1>
+          <h1 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">Créer un compte</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Achetez et vendez librement sur Dounia Market.
           </p>
@@ -152,7 +151,7 @@ function RegisterInner() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-phone">Telephone (optionnel si e-mail fourni)</Label>
+                  <Label htmlFor="reg-phone">Téléphone (optionnel si e-mail fourni)</Label>
                   <Input
                     id="reg-phone"
                     type="tel"
@@ -171,19 +170,23 @@ function RegisterInner() {
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="8 caracteres minimum"
+                    placeholder="8 caractères minimum"
                     autoComplete="new-password"
                   />
                 </div>
                 {regError && <p className="text-sm font-medium text-destructive">{regError}</p>}
-                <Button type="submit" className="w-full" disabled={regLoading}>
+                <Button
+                  type="submit"
+                  className="w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
+                  disabled={regLoading}
+                >
                   {regLoading ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Creation en cours
+                      Création en cours
                     </>
                   ) : (
-                    'Creer mon compte'
+                    'Créer mon compte'
                   )}
                 </Button>
               </form>
@@ -231,7 +234,7 @@ function RegisterInner() {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="otp-reg-dest">
-                      {otpChannel === 'email' ? 'Adresse e-mail' : 'Numero de telephone'}
+                      {otpChannel === 'email' ? 'Adresse e-mail' : 'Numéro de téléphone'}
                     </Label>
                     <Input
                       id="otp-reg-dest"
@@ -245,7 +248,11 @@ function RegisterInner() {
                     />
                   </div>
                   {otpError && <p className="text-sm font-medium text-destructive">{otpError}</p>}
-                  <Button type="submit" className="w-full" disabled={otpLoading}>
+                  <Button
+                    type="submit"
+                    className="w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
+                    disabled={otpLoading}
+                  >
                     {otpLoading ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -270,7 +277,7 @@ function RegisterInner() {
                     Modifier mes informations
                   </button>
                   <div className="space-y-1.5">
-                    <Label htmlFor="otp-reg-code">Code a 6 chiffres</Label>
+                    <Label htmlFor="otp-reg-code">Code à 6 chiffres</Label>
                     <Input
                       id="otp-reg-code"
                       inputMode="numeric"
@@ -281,14 +288,18 @@ function RegisterInner() {
                       autoComplete="one-time-code"
                       className="font-mono tracking-widest"
                     />
-                    <p className="text-xs text-muted-foreground">Envoye a {otpDestination}.</p>
+                    <p className="text-xs text-muted-foreground">Envoyé à {otpDestination}.</p>
                   </div>
                   {otpError && <p className="text-sm font-medium text-destructive">{otpError}</p>}
-                  <Button type="submit" className="w-full" disabled={otpLoading}>
+                  <Button
+                    type="submit"
+                    className="w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
+                    disabled={otpLoading}
+                  >
                     {otpLoading ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Verification
+                        Vérification
                       </>
                     ) : (
                       'Valider mon compte'
@@ -301,14 +312,14 @@ function RegisterInner() {
         </div>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          Deja inscrit ?{' '}
+          Déjà inscrit ?{' '}
           <Link
             href={
               nextRaw
                 ? `/auth/login?next=${encodeURIComponent(destinationAfter)}`
                 : '/auth/login'
             }
-            className="font-semibold text-primary hover:underline"
+            className="font-semibold text-accent hover:underline"
           >
             Se connecter
           </Link>

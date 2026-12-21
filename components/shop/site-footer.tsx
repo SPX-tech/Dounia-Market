@@ -58,7 +58,19 @@ export function SiteFooter() {
             <h2 className="text-xs font-semibold text-foreground">{col.title}</h2>
             <div className="mt-3 flex flex-col gap-2.5 text-xs sm:text-sm">
               {col.links.map((l) => (
-                <Link key={l.href} href={l.href} className="text-muted-foreground transition-colors hover:text-foreground">
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  prefetch={
+                    l.href === '/compte' ||
+                    l.href === '/messages' ||
+                    l.href === '/favoris' ||
+                    l.href === '/devenir-vendeur'
+                      ? false
+                      : undefined
+                  }
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
                   {l.label}
                 </Link>
               ))}
