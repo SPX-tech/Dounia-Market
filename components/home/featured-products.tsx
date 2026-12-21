@@ -82,7 +82,7 @@ export function FeaturedProducts() {
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <Button
             asChild
-            className="h-9 rounded-lg bg-accent px-4 text-sm font-medium text-accent-foreground hover:bg-accent/90"
+            className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             <Link href="/devenir-vendeur">
               <PlusAddIcon size={16} bold aria-hidden="true" />

@@ -3,11 +3,10 @@ import Link from 'next/link'
 import {
   ArrowRightIcon,
   KeyEscrowIcon,
+  LocationPinIcon,
   PasswordPinIcon,
-  PlusAddIcon,
   SmsMessageIcon,
 } from '@/components/icons'
-import { Button } from '@/components/ui/button'
 import { FeaturedProducts } from '@/components/home/featured-products'
 import { CATEGORY_META_BY_SLUG, DEFAULT_CATEGORIES, type CategoryMeta } from '@/components/shop/categories-meta'
 import { buildUpstreamV2Url } from '@/lib/v2/server'
@@ -46,6 +45,10 @@ const QUICK_FILTERS = [
   { href: '/catalogue?tri=newest', label: 'Nouveautés' },
 ]
 
+const QUICK_CITIES = ["N'Djamena", 'Moundou', 'Sarh', 'Abéché'] as const
+
+const DEFAULT_ORDER = new Map(DEFAULT_CATEGORIES.map((c, idx) => [c.slug, idx]))
+
 async function fetchLiveCategories(): Promise<CategoryMeta[]> {
   try {
     const res = await fetch(buildUpstreamV2Url('categories'), {
@@ -56,7 +59,7 @@ async function fetchLiveCategories(): Promise<CategoryMeta[]> {
     const data = (await res.json()) as ListCategoriesOutputBody
     const active = (data.items ?? []).filter((c: Category) => c.is_active && c.slug)
     if (active.length === 0) return DEFAULT_CATEGORIES
-    return active.map((c) => {
+    const mapped = active.map((c) => {
       const meta = CATEGORY_META_BY_SLUG[c.slug]
       if (meta) return meta
       return {
@@ -67,6 +70,9 @@ async function fetchLiveCategories(): Promise<CategoryMeta[]> {
         icon: DEFAULT_CATEGORIES[0].icon,
       }
     })
+    return mapped.sort(
+      (a, b) => (DEFAULT_ORDER.get(a.slug) ?? 999) - (DEFAULT_ORDER.get(b.slug) ?? 999),
+    )
   } catch {
     return DEFAULT_CATEGORIES
   }
@@ -76,39 +82,28 @@ export default async function HomePage() {
   const categories = await fetchLiveCategories()
 
   return (
-    <div className="container-page flex flex-col gap-8 py-6 md:gap-9 md:py-8">
+    <div className="container-page flex flex-col gap-6 py-5 md:gap-7 md:py-6">
       {/* Compact utilitarian marketplace intro strip */}
-      <section className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <section className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 max-w-2xl">
           <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-foreground sm:text-2xl">
             Achetez et vendez partout au Tchad
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            Particuliers et boutiques à N&apos;Djamena, Moundou, Sarh et Abéché. Prix négociables en direct et remise protégée par code PIN.
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            Particuliers et boutiques. Prix négociables en direct et remise protégée par code PIN.
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <Button
-            asChild
-            size="sm"
-            className="h-9 rounded-lg bg-accent px-4 text-xs font-medium text-accent-foreground hover:bg-accent/90 sm:text-sm"
-          >
-            <Link href="/devenir-vendeur">
-              <PlusAddIcon size={16} bold aria-hidden="true" />
-              Déposer une annonce
+        <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5 sm:overflow-visible sm:pb-0" aria-label="Villes populaires">
+          {QUICK_CITIES.map((city) => (
+            <Link
+              key={city}
+              href={`/catalogue?ville=${encodeURIComponent(city)}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/55 hover:text-foreground"
+            >
+              <LocationPinIcon size={13} accent="var(--accent)" aria-hidden="true" />
+              {city}
             </Link>
-          </Button>
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="h-9 rounded-lg border-border bg-card px-4 text-xs font-medium text-foreground hover:bg-secondary sm:text-sm"
-          >
-            <Link href="/catalogue">
-              Parcourir
-              <ArrowRightIcon size={15} aria-hidden="true" />
-            </Link>
-          </Button>
+          ))}
         </div>
       </section>
 
@@ -166,8 +161,8 @@ export default async function HomePage() {
                   href={f.href}
                   className={
                     idx === 0
-                      ? 'rounded-md border border-foreground/20 bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-accent'
-                      : 'rounded-md border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:bg-card hover:text-foreground'
+                      ? 'rounded-md border border-foreground bg-foreground px-2.5 py-1 text-xs font-medium text-background transition-colors hover:bg-foreground/90'
+                      : 'rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground'
                   }
                 >
                   {f.label}

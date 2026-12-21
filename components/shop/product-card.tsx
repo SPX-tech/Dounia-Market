@@ -3,11 +3,11 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import {
+  HeartOrganIcon,
   LocationPinIcon,
   PlusAddIcon,
   ShoppingBagIcon,
   StarFavoriteIcon,
-  WishlistIcon,
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -105,10 +105,10 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
           onClick={fav}
           className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card/95 text-muted-foreground transition-colors hover:text-foreground"
         >
-          <WishlistIcon
+          <HeartOrganIcon
             size={17}
             color={isFav ? 'var(--accent)' : undefined}
-            accent={isFav ? 'var(--accent)' : undefined}
+            fill={isFav ? 'var(--accent)' : 'none'}
             aria-hidden="true"
           />
         </button>

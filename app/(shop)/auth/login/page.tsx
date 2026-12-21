@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, KeyRound, Loader2, Mail, Phone, ShieldCheck } from '@/components/icons'
+import { ArrowLeft, ArrowRight, Loader2, Mail, Phone, ShieldCheck } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { safeInternalPath } from '@/components/shop/v2-labels'
@@ -65,7 +65,7 @@ function LoginInner() {
     })
     setPwLoading(false)
     if (res.success) {
-      toast.success('Connexion reussie')
+      toast.success('Connexion réussie')
       go(res.roles)
     } else {
       setPwError(res.error || 'Identifiants invalides.')
@@ -86,8 +86,8 @@ function LoginInner() {
     setOtpLoading(false)
     if (res.success) {
       setOtpStep('code')
-      toast.success('Code envoye', {
-        description: `Verifiez ${res.data?.destination_masked || clean}.`,
+      toast.success('Code envoyé', {
+        description: `Vérifiez ${res.data?.destination_masked || clean}.`,
       })
     } else {
       setOtpError(res.error || "Impossible d'envoyer le code.")
@@ -109,7 +109,7 @@ function LoginInner() {
     })
     setOtpLoading(false)
     if (res.success) {
-      toast.success('Connexion reussie')
+      toast.success('Connexion réussie')
       go(res.roles)
     } else {
       setOtpError(res.error || 'Code invalide.')
@@ -120,16 +120,16 @@ function LoginInner() {
     <div className="container-page flex min-h-[70vh] items-center justify-center py-12">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-            <ShieldCheck className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+          <span className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-foreground">
+            <ShieldCheck size={22} accent="var(--accent)" aria-hidden="true" />
           </span>
-          <h1 className="mt-4 font-display text-2xl font-bold tracking-[-0.02em]">Connexion</h1>
+          <h1 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">Connexion</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Accédez à votre compte Dounia Market.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+        <div className="rounded-xl border border-border bg-card p-6">
           <Tabs defaultValue="password">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="password">Mot de passe</TabsTrigger>
@@ -204,8 +204,8 @@ function LoginInner() {
                     </>
                   ) : (
                     <>
-                      <KeyRound className="h-4 w-4" aria-hidden="true" />
-                      Se connecter
+                      <span>Se connecter</span>
+                      <ArrowRight size={16} aria-hidden="true" />
                     </>
                   )}
                 </Button>
