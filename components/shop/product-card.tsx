@@ -128,12 +128,12 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
       </div>
 
       <Link href={href} className="mt-2.5 flex flex-1 flex-col px-0.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="font-mono text-[15px] font-semibold tracking-tight tabular-nums text-foreground sm:text-base">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+          <span className="whitespace-nowrap font-mono text-[13.5px] font-semibold tracking-tight tabular-nums text-foreground sm:text-base">
             {formatMinor(listing.price_minor, listing.currency)}
           </span>
           {listing.is_negotiable && (
-            <span className="shrink-0 text-[11px] font-medium text-accent">Négociable</span>
+            <span className="shrink-0 text-[10.5px] font-medium text-accent sm:text-[11px]">Négociable</span>
           )}
         </div>
 

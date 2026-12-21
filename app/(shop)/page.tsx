@@ -115,25 +115,25 @@ export default async function HomePage() {
       </nav>
 
       {/* Single compact high-contrast deep-forest anchor (zero AI images) */}
-      <section className="flex flex-col gap-4 rounded-2xl bg-[#0f2921] px-6 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6">
+      <section className="flex flex-col gap-3.5 rounded-2xl bg-[#0f2921] px-4 py-4 text-white sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-8 sm:py-6">
         <div className="min-w-0 max-w-2xl">
-          <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[26px]">
+          <h1 className="text-lg font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[26px]">
             Achetez et vendez librement au Tchad
           </h1>
-          <p className="mt-1.5 text-sm text-white/75">
-            N&apos;Djamena, Moundou, Sarh, Abéché · Négociation directe et remise sécurisée par code PIN.
+          <p className="mt-1 text-xs leading-relaxed text-white/75 sm:mt-1.5 sm:text-sm">
+            N&apos;Djamena, Moundou, Sarh, Abéché · Négociation directe et remise par code PIN.
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
           <Link
             href="/devenir-vendeur"
-            className="inline-flex h-10 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-[#0f2921] transition-colors hover:bg-white/90 active:scale-[0.98]"
+            className="inline-flex h-9 items-center justify-center rounded-full bg-white px-4 text-xs font-semibold text-[#0f2921] transition-colors hover:bg-white/90 active:scale-[0.98] sm:h-10 sm:px-5 sm:text-sm"
           >
             Vendre un article
           </Link>
           <Link
             href="/comment-ca-marche"
-            className="inline-flex h-10 items-center justify-center rounded-full bg-white/12 px-4 text-sm font-medium text-white transition-colors hover:bg-white/20"
+            className="inline-flex h-9 items-center justify-center rounded-full bg-white/12 px-3.5 text-xs font-medium text-white transition-colors hover:bg-white/20 sm:h-10 sm:px-4 sm:text-sm"
           >
             Comment ça marche
           </Link>
