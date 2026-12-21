@@ -4,7 +4,6 @@ import Link from 'next/link'
 import Image from 'next/image'
 import {
   HeartOrganIcon,
-  LocationPinIcon,
   PlusAddIcon,
   ShoppingBagIcon,
   StarFavoriteIcon,
@@ -15,7 +14,7 @@ import { formatMinor, formatRatingFromBp } from '@/lib/v2/money'
 import type { ListingSummary } from '@/lib/v2/types'
 import { useCart } from '@/stores/cart'
 import { useFavorites } from '@/stores/favorites'
-import { getConditionLabel, getListingStatusLabel, getListingTypeLabel } from './v2-labels'
+import { getConditionLabel, getListingStatusLabel } from './v2-labels'
 
 export function ProductCard({ listing }: { listing: ListingSummary }) {
   const addItem = useCart((s) => s.addItem)
@@ -27,7 +26,9 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
   const available = listing.status === 'active' && listing.stock_qty > 0
   const hasRating = listing.seller.rating_count > 0
 
-  async function add() {
+  async function add(e: React.MouseEvent) {
+    e.preventDefault()
+    e.stopPropagation()
     if (!available) return
     try {
       await addItem({
@@ -49,7 +50,9 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
     }
   }
 
-  async function fav() {
+  async function fav(e: React.MouseEvent) {
+    e.preventDefault()
+    e.stopPropagation()
     try {
       await toggleFav({
         listing_id: listing.id,
@@ -66,17 +69,17 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
   }
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25">
-      <div className="relative">
-        <Link href={href} className="block aspect-square overflow-hidden bg-secondary/50">
+    <article className="group flex h-full flex-col">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-secondary">
+        <Link href={href} className="block h-full w-full">
           {image ? (
             <Image
               src={image}
               alt={listing.title}
-              width={480}
-              height={480}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               className={cn(
-                'h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]',
+                'object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]',
                 !available && 'opacity-60 grayscale',
               )}
             />
@@ -87,85 +90,69 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
           )}
         </Link>
 
-        <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1">
-          {!available && (
-            <span className="rounded-md bg-foreground/90 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-background">
-              {getListingStatusLabel(listing.status)}
-            </span>
-          )}
-          <span className="rounded-md border border-border bg-card/95 px-2 py-0.5 text-[10px] font-medium text-foreground">
-            {getConditionLabel(listing.condition)}
+        {!available ? (
+          <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-foreground/85 px-2.5 py-0.5 text-[11px] font-medium text-background backdrop-blur-sm">
+            {getListingStatusLabel(listing.status)}
           </span>
-        </div>
+        ) : listing.condition === 'new' ? (
+          <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-xs backdrop-blur-sm">
+            Neuf
+          </span>
+        ) : null}
 
         <button
           type="button"
           aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
           aria-pressed={isFav}
           onClick={fav}
-          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card/95 text-muted-foreground transition-colors hover:text-foreground"
+          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-foreground/80 shadow-xs backdrop-blur-sm transition-transform duration-150 hover:scale-105 hover:bg-white hover:text-foreground active:scale-95"
         >
           <HeartOrganIcon
-            size={17}
+            size={16}
             color={isFav ? 'var(--accent)' : undefined}
             fill={isFav ? 'var(--accent)' : 'none'}
             aria-hidden="true"
           />
         </button>
+
+        {available && (
+          <button
+            type="button"
+            aria-label={`Ajouter ${listing.title} au panier`}
+            onClick={add}
+            className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs backdrop-blur-sm transition-all duration-150 hover:bg-accent hover:text-white active:scale-95"
+          >
+            <PlusAddIcon size={15} bold aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col p-3.5">
-        <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
-          <span className="truncate">
-            {listing.category?.name || getListingTypeLabel(listing.listing_type)}
+      <Link href={href} className="mt-2.5 flex flex-1 flex-col px-0.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-mono text-[15px] font-semibold tracking-tight tabular-nums text-foreground sm:text-base">
+            {formatMinor(listing.price_minor, listing.currency)}
           </span>
           {listing.is_negotiable && (
-            <span className="shrink-0 rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">
-              Négociable
-            </span>
+            <span className="shrink-0 text-[11px] font-medium text-accent">Négociable</span>
           )}
         </div>
 
-        <Link href={href} className="font-medium leading-snug text-foreground transition-colors hover:text-accent">
-          <h3 className="line-clamp-2 min-h-[2.4rem] text-[13px] sm:text-sm">{listing.title}</h3>
-        </Link>
+        <h3 className="mt-0.5 truncate text-[13.5px] font-normal text-foreground/90 transition-colors group-hover:text-accent">
+          {listing.title}
+        </h3>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-          {listing.city && (
-            <span className="inline-flex items-center gap-1">
-              <LocationPinIcon size={13} aria-hidden="true" />
-              {listing.city}
-            </span>
-          )}
+        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="truncate">
+            {getConditionLabel(listing.condition)} · {listing.city}
+          </span>
           {hasRating && (
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums">
-              <StarFavoriteIcon size={13} accent="var(--accent)" aria-hidden="true" />
+            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-foreground/75">
+              <StarFavoriteIcon size={12} color="var(--accent)" fill="var(--accent)" aria-hidden="true" />
               {formatRatingFromBp(listing.seller.rating_avg_bp)}
             </span>
           )}
         </div>
-
-        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-          <span className="font-mono text-[15px] font-semibold tracking-tight tabular-nums text-foreground">
-            {formatMinor(listing.price_minor, listing.currency)}
-          </span>
-
-          {available ? (
-            <button
-              type="button"
-              aria-label={`Ajouter ${listing.title} au panier`}
-              onClick={add}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground transition-colors hover:bg-accent/90 active:scale-95"
-            >
-              <PlusAddIcon size={16} bold aria-hidden="true" />
-            </button>
-          ) : (
-            <Link href={href} className="text-xs font-medium text-accent hover:underline">
-              Voir
-            </Link>
-          )}
-        </div>
-      </div>
+      </Link>
     </article>
   )
 }

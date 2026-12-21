@@ -58,7 +58,7 @@ import {
 } from './v2-labels'
 
 const REPORT_REASONS = [
-  { value: 'fraud', label: 'Fraude ou arnaque suspectee' },
+  { value: 'fraud', label: 'Fraude ou arnaque suspectée' },
   { value: 'counterfeit', label: 'Produit contrefait ou non conforme' },
   { value: 'prohibited', label: 'Article interdit' },
   { value: 'spam', label: 'Spam ou doublon' },
@@ -149,7 +149,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
         },
         qty,
       )
-      toast.success('Ajoute au panier', { description: listing.title })
+      toast.success('Ajouté au panier', { description: listing.title })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Ajout au panier impossible.')
     }
@@ -167,7 +167,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
         city: listing.city,
       })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Mise a jour des favoris impossible.')
+      toast.error(err instanceof Error ? err.message : 'Mise à jour des favoris impossible.')
     }
   }
 
@@ -256,46 +256,46 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
 
   return (
     <div className="space-y-5 lg:sticky lg:top-24">
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+      <div className="rounded-2xl bg-[#f6f7f5] p-6">
         <div className="flex flex-wrap items-center gap-2">
           {listing.category && (
             <Link
               href={`/categories/${encodeURIComponent(listing.category.slug)}`}
-              className="text-xs font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+              className="text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               {listing.category.name}
             </Link>
           )}
-          <Badge variant="outline" className="text-[11px]">
+          <Badge variant="outline" className="border-0 bg-white text-[11px] text-foreground shadow-xs">
             {getConditionLabel(listing.condition)}
           </Badge>
-          <Badge variant="secondary" className="text-[11px]">
+          <Badge variant="secondary" className="bg-white/80 text-[11px] text-foreground/85">
             {getListingTypeLabel(listing.listing_type)}
           </Badge>
           {listing.is_negotiable && (
-            <Badge className="border border-primary/20 bg-primary/10 text-[11px] text-primary hover:bg-primary/10">
-              <Handshake className="mr-1 h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              Prix negociable
+            <Badge className="border-0 bg-accent/12 text-[11px] text-accent hover:bg-accent/12">
+              <Handshake size={12} className="mr-1" aria-hidden="true" />
+              Prix négociable
             </Badge>
           )}
         </div>
 
-        <h1 className="mt-3 font-display text-2xl font-bold leading-tight tracking-tight md:text-3xl">
+        <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.02em] text-foreground md:text-[28px]">
           {listing.title}
         </h1>
 
         <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+            <MapPin size={15} accent="var(--accent)" aria-hidden="true" />
             {[listing.district, listing.city].filter(Boolean).join(', ')}
           </span>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <span className="font-display text-3xl font-bold text-foreground tabular-nums">
+          <span className="font-mono text-3xl font-semibold tracking-tight text-foreground tabular-nums">
             {formatMinor(listing.price_minor, listing.currency)}
           </span>
-          <Badge variant={available ? 'secondary' : 'outline'}>
+          <Badge className={cn('border-0 text-xs', available ? 'bg-accent/12 text-accent' : 'bg-white text-muted-foreground')}>
             {available
               ? `${listing.stock_qty} en stock`
               : getListingStatusLabel(listing.status)}
@@ -307,12 +307,12 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
             {listing.fulfillment_modes?.map((mode) => (
               <span
                 key={mode}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1 text-xs font-medium text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-foreground shadow-xs"
               >
                 {mode === 'pickup' ? (
-                  <Package className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                  <Package size={14} accent="var(--accent)" aria-hidden="true" />
                 ) : (
-                  <Truck className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                  <Truck size={14} accent="var(--accent)" aria-hidden="true" />
                 )}
                 {getFulfillmentLabel(mode)}
               </span>
@@ -320,64 +320,66 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
           </div>
         )}
 
-        <Separator className="my-6" />
+        <Separator className="my-5 bg-foreground/8" />
 
         {available && !isOwner && (
           <div className="mb-4 flex items-center gap-4">
-            <span className="text-sm font-medium">Quantite</span>
-            <div className="flex items-center rounded-full border border-border">
+            <span className="text-sm font-medium">Quantité</span>
+            <div className="flex items-center rounded-full bg-white shadow-xs">
               <button
                 type="button"
-                aria-label="Diminuer la quantite"
+                aria-label="Diminuer la quantité"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
                 className="flex h-9 w-9 items-center justify-center rounded-l-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                 disabled={qty <= 1}
               >
-                <Minus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <Minus size={15} aria-hidden="true" />
               </button>
-              <span className="w-8 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+              <span className="w-8 text-center font-mono text-sm font-semibold tabular-nums" aria-live="polite">
                 {qty}
               </span>
               <button
                 type="button"
-                aria-label="Augmenter la quantite"
+                aria-label="Augmenter la quantité"
                 onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
                 disabled={qty >= maxQty}
                 className="flex h-9 w-9 items-center justify-center rounded-r-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
               >
-                <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <Plus size={15} aria-hidden="true" />
               </button>
             </div>
           </div>
         )}
 
         {isOwner ? (
-          <Button asChild size="lg" variant="outline" className="w-full">
-            <Link href="/vendeur/produits">Gerer mon annonce</Link>
+          <Button asChild size="lg" variant="outline" className="w-full rounded-full border-0 bg-white shadow-xs">
+            <Link href="/vendeur/produits">Gérer mon annonce</Link>
           </Button>
         ) : (
-          <div className="space-y-3">
-            <div className="flex gap-3">
+          <div className="space-y-2.5">
+            <div className="flex gap-2.5">
               <Button
                 onClick={handleAddToCart}
                 disabled={!available}
                 size="lg"
-                className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90"
+                className="h-11 flex-1 rounded-full bg-accent text-sm font-medium text-accent-foreground hover:bg-accent/90"
               >
-                <ShoppingBag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <ShoppingBag size={16} aria-hidden="true" />
                 {available ? 'Ajouter au panier' : getListingStatusLabel(listing.status)}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="icon-lg"
+                className="h-11 w-11 rounded-full border-0 bg-white shadow-xs hover:bg-white/80"
                 onClick={handleFav}
                 aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                 aria-pressed={isFav}
               >
                 <Heart
-                  className={cn('h-5 w-5', isFav && 'fill-accent text-accent')}
-                  strokeWidth={1.75}
+                  size={18}
+                  color={isFav ? 'var(--accent)' : undefined}
+                  fill={isFav ? 'var(--accent)' : 'none'}
                   aria-hidden="true"
                 />
               </Button>
@@ -387,10 +389,10 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
               type="button"
               variant="outline"
               size="lg"
-              className="w-full"
+              className="h-11 w-full rounded-full border-0 bg-white text-sm font-medium text-foreground shadow-xs hover:bg-white/80"
               onClick={() => requireAuth(() => setContactOpen(true))}
             >
-              <MessageSquare className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              <MessageSquare size={16} accent="var(--accent)" aria-hidden="true" />
               {listing.is_negotiable
                 ? 'Contacter / Faire une offre'
                 : 'Contacter le vendeur'}
@@ -398,37 +400,37 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
           </div>
         )}
 
-        <div className="mt-5 flex items-start gap-3 rounded-xl bg-secondary/50 p-4 text-xs text-muted-foreground">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
+        <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-white/80 p-3.5 text-xs text-muted-foreground">
+          <ShieldCheck size={16} accent="var(--accent)" className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            Paiement protege par sequestre Dounia Market et remise securisee par code PIN 6 chiffres.
+            Paiement protégé par séquestre Dounia Market et remise sécurisée par code PIN à 6 chiffres.
           </span>
         </div>
       </div>
 
       {/* Seller Card */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+      <div className="rounded-2xl bg-[#f6f7f5] p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Store className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-foreground shadow-xs">
+              <Store size={20} accent="var(--accent)" aria-hidden="true" />
             </span>
             <div>
               <p className="font-semibold text-foreground">{sellerName}</p>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                  <Star size={13} color="var(--accent)" fill="var(--accent)" aria-hidden="true" />
                   {sellerRatingCount > 0
                     ? `${formatRatingFromBp(sellerRatingBp)} (${sellerRatingCount} avis)`
                     : 'Nouveau vendeur'}
                 </span>
-                <span>Tier {sellerTier}</span>
+                <span>· Tier {sellerTier}</span>
               </div>
             </div>
           </div>
           {sellerVerification === 'verified' && (
-            <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-xs text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400">
-              <ShieldCheck className="mr-1 h-3 w-3" aria-hidden="true" />
+            <Badge className="border-0 bg-accent/12 text-xs text-accent hover:bg-accent/12">
+              <ShieldCheck size={12} className="mr-1" aria-hidden="true" />
               {getVerificationLabel(sellerVerification)}
             </Badge>
           )}
@@ -438,7 +440,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
           <div className="mt-3 space-y-1 text-xs text-muted-foreground">
             {listing.store?.name && (
               <p>
-                Boutique: <span className="font-medium text-foreground">{listing.store.name}</span>
+                Boutique : <span className="font-medium text-foreground">{listing.store.name}</span>
               </p>
             )}
             {sellerProfile?.bio && <p className="line-clamp-3">{sellerProfile.bio}</p>}
@@ -446,16 +448,16 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
         )}
 
         {reviews.length > 0 && (
-          <div className="mt-4 space-y-2 border-t border-border pt-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Derniers avis verifies
+          <div className="mt-4 space-y-2 border-t border-foreground/8 pt-3">
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              Derniers avis vérifiés
             </p>
             {reviews.map((rev) => (
-              <div key={rev.id} className="rounded-lg bg-secondary/40 p-2.5 text-xs">
+              <div key={rev.id} className="rounded-xl bg-white p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-0.5 text-amber-500">
+                  <span className="inline-flex items-center gap-0.5">
                     {Array.from({ length: rev.rating }).map((_, idx) => (
-                      <Star key={idx} className="h-3 w-3 fill-amber-400" aria-hidden="true" />
+                      <Star key={idx} size={12} color="var(--accent)" fill="var(--accent)" aria-hidden="true" />
                     ))}
                   </span>
                   <span className="text-[11px] text-muted-foreground">
@@ -469,13 +471,13 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
         )}
 
         {!isOwner && (
-          <div className="mt-4 flex justify-end border-t border-border pt-3">
+          <div className="mt-4 flex justify-end border-t border-foreground/8 pt-3">
             <button
               type="button"
               onClick={() => requireAuth(() => setReportOpen(true))}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-destructive"
             >
-              <Flag className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <Flag size={13} aria-hidden="true" />
               Signaler cette annonce
             </button>
           </div>
@@ -585,7 +587,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
               </RadixSelect>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="report-details">Precisions (optionnel)</Label>
+              <Label htmlFor="report-details">Précisions (optionnel)</Label>
               <Textarea
                 id="report-details"
                 rows={3}

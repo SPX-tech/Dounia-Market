@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
-import { ShoppingBag } from '@/components/icons'
+import { ShoppingBagIcon } from '@/components/icons'
 import { cn } from '@/lib/utils'
 
 export function ProductGallery({ images, title }: { images: string[]; title: string }) {
@@ -11,8 +11,8 @@ export function ProductGallery({ images, title }: { images: string[]; title: str
 
   if (valid.length === 0) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-border bg-secondary/40 text-muted-foreground">
-        <ShoppingBag className="h-12 w-12" strokeWidth={1.25} />
+      <div className="flex aspect-[4/5] w-full items-center justify-center rounded-2xl bg-secondary text-muted-foreground sm:aspect-square">
+        <ShoppingBagIcon size={40} accent="var(--accent)" aria-hidden="true" />
       </div>
     )
   }
@@ -20,8 +20,8 @@ export function ProductGallery({ images, title }: { images: string[]; title: str
   const current = valid[Math.min(active, valid.length - 1)]
 
   return (
-    <div className="space-y-4">
-      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-secondary/40">
+    <div className="space-y-3">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-secondary sm:aspect-square">
         <Image
           src={current}
           alt={title}
@@ -33,7 +33,7 @@ export function ProductGallery({ images, title }: { images: string[]; title: str
       </div>
 
       {valid.length > 1 && (
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-5 gap-2.5">
           {valid.slice(0, 5).map((img, i) => (
             <button
               key={img + i}
@@ -42,8 +42,8 @@ export function ProductGallery({ images, title }: { images: string[]; title: str
               aria-label={`Voir l'image ${i + 1}`}
               aria-pressed={i === active}
               className={cn(
-                'relative aspect-square overflow-hidden rounded-xl border bg-secondary/40 transition-colors',
-                i === active ? 'border-primary' : 'border-border hover:border-foreground/30',
+                'relative aspect-square overflow-hidden rounded-xl bg-secondary transition-opacity',
+                i === active ? 'ring-2 ring-accent ring-offset-2' : 'opacity-75 hover:opacity-100',
               )}
             >
               <Image src={img} alt="" fill sizes="20vw" className="object-cover" />
