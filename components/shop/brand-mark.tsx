@@ -14,9 +14,9 @@ export function BrandMark({ className, compact = false }: BrandMarkProps) {
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="h-7 w-7 shrink-0 text-accent"
-        stroke="currentColor"
-        strokeWidth="8"
+        className="h-7 w-7 shrink-0"
+        stroke="#C9872B"
+        strokeWidth="7"
         strokeLinecap="round"
       >
         <g transform="rotate(-30 50 50)">
@@ -29,8 +29,8 @@ export function BrandMark({ className, compact = false }: BrandMarkProps) {
       </svg>
       {!compact && (
         <span className="whitespace-nowrap text-[17px] leading-none tracking-[-0.02em]">
-          <span className="font-semibold text-foreground">Dounia</span>
-          <span className="font-normal text-muted-foreground"> Market</span>
+          <span className="font-semibold text-[#111A31] dark:text-foreground">Dounia</span>
+          <span className="font-normal text-[#111A31]/70 dark:text-muted-foreground"> Market</span>
         </span>
       )}
     </span>
