@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import {
   ChevronRight,
   Heart,
@@ -20,7 +19,6 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export default function ComptePage() {
-  const router = useRouter()
   const user = useAuth((s) => s.user)
   const status = useAuth((s) => s.status)
   const sellerFlag = useAuth((s) => s.isSeller())
@@ -31,7 +29,7 @@ export default function ComptePage() {
   async function handleLogout() {
     await logout()
     toast.success('Vous êtes déconnecté')
-    router.push('/')
+    window.location.assign('/')
   }
 
   if (status === 'idle' || status === 'loading' || (!user && status !== 'guest')) {

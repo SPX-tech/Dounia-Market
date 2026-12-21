@@ -94,7 +94,7 @@ export function SiteHeader() {
             aria-label="Messages"
             title="Messages"
           >
-            <Link href="/messages">
+            <Link href="/messages" prefetch={false}>
               <SmsMessageIcon
                 size={19}
                 accent={pathname.startsWith('/messages') ? 'var(--accent)' : undefined}
@@ -112,7 +112,7 @@ export function SiteHeader() {
             aria-label="Favoris"
             title="Favoris"
           >
-            <Link href="/favoris">
+            <Link href="/favoris" prefetch={false}>
               <HeartOrganIcon
                 size={19}
                 color={pathname.startsWith('/favoris') ? 'var(--accent)' : undefined}
@@ -145,7 +145,7 @@ export function SiteHeader() {
             aria-label="Mon compte"
             title="Mon compte"
           >
-            <Link href={accountHref}>
+            <Link href={accountHref} prefetch={false}>
               <UserProfileIcon
                 size={19}
                 accent={pathname.startsWith('/compte') ? 'var(--accent)' : undefined}
@@ -157,6 +157,7 @@ export function SiteHeader() {
           {mounted && adminFlag && primaryRole !== 'buyer' && (
             <Link
               href="/admin"
+              prefetch={false}
               className="hidden rounded-full px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent/10 lg:inline-flex"
             >
               Admin
@@ -215,6 +216,7 @@ export function SiteHeader() {
                 </Link>
                 <Link
                   href="/messages"
+                  prefetch={false}
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-foreground hover:bg-secondary"
                 >
@@ -227,6 +229,7 @@ export function SiteHeader() {
                 </Link>
                 <Link
                   href="/favoris"
+                  prefetch={false}
                   onClick={() => setMenuOpen(false)}
                   className="rounded-xl px-3 py-2.5 text-sm font-medium text-foreground hover:bg-secondary"
                 >
@@ -248,6 +251,7 @@ export function SiteHeader() {
                 </Link>
                 <Link
                   href={accountHref}
+                  prefetch={false}
                   onClick={() => setMenuOpen(false)}
                   className="rounded-xl px-3 py-2.5 text-sm font-medium text-foreground hover:bg-secondary"
                 >
@@ -256,6 +260,7 @@ export function SiteHeader() {
                 {mounted && adminFlag && (
                   <Link
                     href="/admin"
+                    prefetch={false}
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground hover:bg-secondary"
                   >

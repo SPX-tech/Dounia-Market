@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import {
   ArrowLeft,
@@ -30,7 +29,6 @@ type FormValues = {
 }
 
 export default function ProfilPage() {
-  const router = useRouter()
   const user = useAuth((s) => s.user)
   const status = useAuth((s) => s.status)
   const updateProfile = useAuth((s) => s.updateProfile)
@@ -113,7 +111,7 @@ export default function ProfilPage() {
     setLoggingOutAll(false)
     if (res.success) {
       toast.success(`Toutes les sessions ont été fermées (${res.revokedCount ?? 0}).`)
-      router.push('/auth/login')
+      window.location.assign('/auth/login')
     } else {
       toast.error(res.error || 'Déconnexion globale impossible.')
     }
