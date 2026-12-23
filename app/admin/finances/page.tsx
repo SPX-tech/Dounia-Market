@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Eye,
   Loader2,
+  RotateCcw,
   Search,
 } from '@/components/icons'
 import { toast } from 'sonner'
@@ -17,6 +18,7 @@ import { createIdempotencyKey, v2Admin } from '@/lib/v2/client'
 import type {
   AdminDisputeSummary,
   AdminPayoutSummary,
+  AdminRefund,
   AuditLogEntry,
   DisputeDecision,
 } from '@/lib/v2/types'
@@ -51,21 +53,34 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 
+const REFUND_REASONS: Record<string, string> = {
+  late_payment: 'Paiement reçu trop tard',
+  seller_cancelled: 'Annulée par le vendeur',
+  cancelled_by_buyer: "Annulée par l'acheteur",
+  cancelled_by_admin: "Annulée par l'équipe",
+  dispute: "Litige en faveur de l'acheteur",
+  provider_refund: 'Remboursé par le prestataire',
+}
+
 function AdminFinancesInner() {
   const authStatus = useAuth((s) => s.status)
   const searchParams = useSearchParams()
   const initialTab = searchParams.get('tab')
   const defaultTab =
-    initialTab === 'payouts' || initialTab === 'audit' ? initialTab : 'disputes'
+    initialTab === 'payouts' || initialTab === 'refunds' || initialTab === 'audit'
+      ? initialTab
+      : 'disputes'
 
   const [disputes, setDisputes] = useState<AdminDisputeSummary[]>([])
   const [payouts, setPayouts] = useState<AdminPayoutSummary[]>([])
+  const [refunds, setRefunds] = useState<AdminRefund[]>([])
   const [logs, setLogs] = useState<AuditLogEntry[]>([])
   const [loading, setLoading] = useState(true)
 
   // Filters
   const [disputeFilter, setDisputeFilter] = useState('frozen_dispute')
   const [payoutFilter, setPayoutFilter] = useState('requested')
+  const [refundFilter, setRefundFilter] = useState<'due' | 'sent'>('due')
   const [filterAction, setFilterAction] = useState('')
   const [filterResourceType, setFilterResourceType] = useState('')
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null)
@@ -83,9 +98,14 @@ function AdminFinancesInner() {
   const payoutKeyRef = useRef<string | null>(null)
   const [busyPayout, setBusyPayout] = useState(false)
 
+  // Refund modal
+  const [refundTarget, setRefundTarget] = useState<AdminRefund | null>(null)
+  const [refundRef, setRefundRef] = useState('')
+  const [busyRefund, setBusyRefund] = useState(false)
+
   const refreshAll = async (df: string, pf: string, action?: string, resourceType?: string) => {
     setLoading(true)
-    const [dRes, pRes, lRes] = await Promise.allSettled([
+    const [dRes, pRes, lRes, rRes] = await Promise.allSettled([
       v2Admin.listDisputes({ status: df, limit: 100 }),
       v2Admin.listPayouts({ status: pf !== 'all' ? pf : undefined, limit: 100 }),
       v2Admin.listAuditLogs({
@@ -93,7 +113,9 @@ function AdminFinancesInner() {
         resource_type: resourceType?.trim() || undefined,
         limit: 60,
       }),
+      v2Admin.listRefunds({ status: refundFilter, limit: 100 }),
     ])
+    if (rRes.status === 'fulfilled') setRefunds(rRes.value.refunds ?? [])
     if (dRes.status === 'fulfilled') setDisputes(dRes.value.disputes ?? [])
     if (pRes.status === 'fulfilled') setPayouts(pRes.value.payouts ?? [])
     if (lRes.status === 'fulfilled') setLogs(lRes.value.audit_logs ?? [])
@@ -111,9 +133,11 @@ function AdminFinancesInner() {
         limit: 100,
       }),
       v2Admin.listAuditLogs({ limit: 60 }),
+      v2Admin.listRefunds({ status: refundFilter, limit: 100 }),
     ])
-      .then(([dRes, pRes, lRes]) => {
+      .then(([dRes, pRes, lRes, rRes]) => {
         if (!active) return
+        if (rRes.status === 'fulfilled') setRefunds(rRes.value.refunds ?? [])
         if (dRes.status === 'fulfilled') setDisputes(dRes.value.disputes ?? [])
         if (pRes.status === 'fulfilled') setPayouts(pRes.value.payouts ?? [])
         if (lRes.status === 'fulfilled') setLogs(lRes.value.audit_logs ?? [])
@@ -125,7 +149,24 @@ function AdminFinancesInner() {
     return () => {
       active = false
     }
-  }, [authStatus, disputeFilter, payoutFilter])
+  }, [authStatus, disputeFilter, payoutFilter, refundFilter])
+
+  const handleConfirmRefund = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!refundTarget || !refundRef.trim()) return
+    setBusyRefund(true)
+    try {
+      await v2Admin.confirmRefund(refundTarget.id, refundRef.trim())
+      toast.success(`Remboursement enregistré pour ${refundTarget.buyer_name}.`)
+      setRefundTarget(null)
+      setRefundRef('')
+      await refreshAll(disputeFilter, payoutFilter, filterAction, filterResourceType)
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Échec de l'enregistrement du remboursement."))
+    } finally {
+      setBusyRefund(false)
+    }
+  }
 
   const handleResolveDispute = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -182,8 +223,8 @@ function AdminFinancesInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Litiges, retraits et audit"
-        subtitle="Arbitrez les séquestres gelés, confirmez les retraits vendeurs et contrôlez le journal immuable."
+        title="Litiges, retraits et remboursements"
+        subtitle="Tranchez les litiges, confirmez les versements aux vendeurs et les remboursements aux acheteurs."
         action={
           <Button
             variant="outline"
@@ -209,6 +250,10 @@ function AdminFinancesInner() {
           <TabsTrigger value="payouts" className="gap-1.5">
             <Banknote className="h-4 w-4" aria-hidden="true" />
             Retraits vendeurs ({payouts.length})
+          </TabsTrigger>
+          <TabsTrigger value="refunds" className="gap-1.5">
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Remboursements ({refunds.length})
           </TabsTrigger>
           <TabsTrigger value="audit" className="gap-1.5">
             <ScrollText className="h-4 w-4" aria-hidden="true" />
@@ -401,6 +446,96 @@ function AdminFinancesInner() {
           )}
         </TabsContent>
 
+        <TabsContent value="refunds" className="space-y-4">
+          <UiSelect
+            value={refundFilter}
+            onValueChange={(v) => {
+              setLoading(true)
+              setRefundFilter(v as 'due' | 'sent')
+            }}
+          >
+            <SelectTrigger className="w-48 bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="due">À envoyer</SelectItem>
+              <SelectItem value="sent">Envoyés</SelectItem>
+            </SelectContent>
+          </UiSelect>
+
+          {loading ? (
+            <LoadingRows rows={5} />
+          ) : refunds.length === 0 ? (
+            <EmptyState
+              title="Aucun remboursement"
+              hint={
+                refundFilter === 'due'
+                  ? "Vous ne devez rien aux acheteurs pour l'instant."
+                  : "Aucun remboursement n'a encore été envoyé."
+              }
+            />
+          ) : (
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Acheteur</th>
+                    <th className="px-4 py-3 font-medium">Commande</th>
+                    <th className="px-4 py-3 font-medium">Motif</th>
+                    <th className="px-4 py-3 font-medium">Montant</th>
+                    <th className="px-4 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 text-right font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {refunds.map((r) => (
+                    <tr key={r.id} className="hover:bg-[#F6F7F5]/60 dark:hover:bg-secondary/30">
+                      <td className="px-4 py-3 text-xs">
+                        <p className="font-medium text-foreground">{r.buyer_name}</p>
+                        <p className="text-muted-foreground">{r.buyer_phone || r.buyer_email}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <p className="font-mono font-medium text-foreground">{r.order_reference}</p>
+                        {r.payment_ref && (
+                          <p className="font-mono text-muted-foreground">
+                            Paiement : {shortId(r.payment_ref, 16)}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {REFUND_REASONS[r.reason] ?? r.reason}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
+                        {formatMoney(r.amount_minor, r.currency)}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                        {formatDate(r.sent_at || r.created_at)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {r.status === 'due' ? (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setRefundTarget(r)
+                              setRefundRef('')
+                            }}
+                          >
+                            Marquer envoyé
+                          </Button>
+                        ) : (
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {r.provider_ref || '-'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </TabsContent>
+
         <TabsContent value="audit" className="space-y-4">
           <form
             onSubmit={(e) => {
@@ -536,6 +671,41 @@ function AdminFinancesInner() {
               <Button type="submit" disabled={busyDispute} className="gap-1.5">
                 {busyDispute && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                 Confirmer l'arbitrage
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Refund confirmation modal */}
+      <Dialog open={Boolean(refundTarget)} onOpenChange={(o) => !o && setRefundTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-sans">Remboursement envoyé ?</DialogTitle>
+            <DialogDescription>
+              {refundTarget &&
+                `Envoyez d'abord ${formatMoney(refundTarget.amount_minor, refundTarget.currency)} à ${refundTarget.buyer_name}, puis notez ici la référence du transfert.`}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmRefund} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="refund-ref">Référence du transfert</Label>
+              <Input
+                id="refund-ref"
+                value={refundRef}
+                maxLength={128}
+                onChange={(e) => setRefundRef(e.target.value)}
+                placeholder="Ex : numéro de transaction Mobile Money"
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRefundTarget(null)}>
+                Retour
+              </Button>
+              <Button type="submit" disabled={busyRefund || !refundRef.trim()}>
+                {busyRefund && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                Marquer envoyé
               </Button>
             </DialogFooter>
           </form>

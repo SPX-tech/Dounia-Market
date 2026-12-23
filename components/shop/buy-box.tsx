@@ -52,6 +52,7 @@ import { CATEGORY_META_BY_SLUG } from './categories-meta'
 import {
   formatDateFr,
   getConditionLabel,
+  formatDeliveryFee,
   getFulfillmentLabel,
   getListingStatusLabel,
   getListingTypeLabel,
@@ -316,6 +317,16 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
                   <Truck size={14} accent="var(--accent)" aria-hidden="true" />
                 )}
                 {getFulfillmentLabel(mode)}
+                {mode === 'local_delivery' && (
+                  <span className="text-muted-foreground tabular-nums">
+                    {formatDeliveryFee(listing.local_delivery_fee_minor, listing.currency)}
+                  </span>
+                )}
+                {mode === 'shipping' && (
+                  <span className="text-muted-foreground tabular-nums">
+                    {formatDeliveryFee(listing.shipping_fee_minor, listing.currency)}
+                  </span>
+                )}
               </span>
             ))}
           </div>

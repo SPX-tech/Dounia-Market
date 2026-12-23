@@ -13,11 +13,20 @@ import {
   User,
   Phone,
   Lock,
+  Ban,
+  Banknote,
+  KeyRound,
+  Loader2,
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { v2Escrow, v2SellerOrders } from '@/lib/v2/client'
-import type { EscrowHold, SellerSuborderNextStatus, SellerSuborderView } from '@/lib/v2/types'
+import { V2ApiError, v2Escrow, v2SellerOrders } from '@/lib/v2/client'
+import type {
+  EscrowHold,
+  SellerSuborderNextStatus,
+  SellerSuborderView,
+  Suborder,
+} from '@/lib/v2/types'
 import {
   FULFILLMENT_LABELS,
   LoadingRows,
@@ -29,8 +38,29 @@ import {
   parseDeliveryAddress,
 } from '@/components/merchant/merchant-kit'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+
+const HANDOFF_STATUSES = new Set([
+  'confirmed',
+  'paid',
+  'preparing',
+  'ready_for_pickup',
+  'shipped',
+  'delivered',
+])
+const PREPAID_CANCEL_STATUSES = new Set(['paid', 'preparing', 'ready_for_pickup'])
+const CASH_CANCEL_STATUSES = new Set(['confirmed', 'preparing', 'ready_for_pickup', 'shipped'])
 
 export default function MerchantOrderDetailPage() {
   const params = useParams()
@@ -42,6 +72,12 @@ export default function MerchantOrderDetailPage() {
   const [trackingCode, setTrackingCode] = useState('')
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState<SellerSuborderNextStatus | null>(null)
+  const [pinInput, setPinInput] = useState('')
+  const [handingOver, setHandingOver] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [restock, setRestock] = useState(true)
+  const [cancelling, setCancelling] = useState(false)
 
   useEffect(() => {
     if (authStatus !== 'authenticated' || !suborderId) return
@@ -75,6 +111,55 @@ export default function MerchantOrderDetailPage() {
     }
   }, [authStatus, suborderId])
 
+  const refreshAfterChange = async (updated: Suborder) => {
+    setSuborder((prev) => (prev ? { ...prev, ...updated, items: updated.items ?? prev.items } : prev))
+    try {
+      setEscrow(await v2Escrow.get(updated.id))
+    } catch {
+      // Cash orders have no escrow.
+    }
+  }
+
+  const handleHandoff = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!suborder || pinInput.length !== 6) return
+    setHandingOver(true)
+    try {
+      await refreshAfterChange(await v2SellerOrders.confirmHandoff(suborder.id, pinInput))
+      setPinInput('')
+      toast.success('Remise validée.')
+    } catch (err) {
+      const status = err instanceof V2ApiError ? err.status : 0
+      toast.error(
+        status === 403
+          ? "Code PIN incorrect. Vérifiez-le avec l'acheteur."
+          : status === 429
+            ? "Trop d'essais. Réessayez plus tard."
+            : getErrorMessage(err, 'Code PIN refusé.'),
+      )
+    } finally {
+      setHandingOver(false)
+    }
+  }
+
+  const handleCancel = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!suborder || cancelReason.trim().length < 3) return
+    setCancelling(true)
+    try {
+      await refreshAfterChange(
+        await v2SellerOrders.cancel(suborder.id, { reason: cancelReason.trim(), restock }),
+      )
+      setCancelOpen(false)
+      setCancelReason('')
+      toast.success('Commande annulée.')
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Impossible d'annuler cette commande."))
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   const handleTransition = async (nextStatus: SellerSuborderNextStatus) => {
     if (!suborder) return
     setUpdating(nextStatus)
@@ -93,6 +178,7 @@ export default function MerchantOrderDetailPage() {
             }
           : prev,
       )
+      if (nextStatus === 'shipped') await refreshAfterChange(updated)
       toast.success('Statut de la sous-commande mis à jour.')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Erreur lors de la mise à jour du statut.'))
@@ -125,9 +211,15 @@ export default function MerchantOrderDetailPage() {
 
   const addr = parseDeliveryAddress(suborder.delivery_address)
   const items = suborder.items ?? []
-  const canPrepare = suborder.status === 'paid'
-  const canReady = suborder.status === 'preparing'
-  const canShip = suborder.status === 'preparing' || suborder.status === 'ready_for_pickup'
+  const cash = suborder.payment_provider === 'cod'
+  const pickup = suborder.fulfillment_mode === 'pickup'
+  const total = suborder.subtotal_minor + suborder.shipping_minor
+  const canPrepare = suborder.status === 'paid' || suborder.status === 'confirmed'
+  const canReady = pickup && suborder.status === 'preparing'
+  const canShip =
+    !pickup && (suborder.status === 'preparing' || suborder.status === 'ready_for_pickup')
+  const canHandOver = HANDOFF_STATUSES.has(suborder.status)
+  const canCancel = (cash ? CASH_CANCEL_STATUSES : PREPAID_CANCEL_STATUSES).has(suborder.status)
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -154,10 +246,10 @@ export default function MerchantOrderDetailPage() {
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Truck className="h-4 w-4 text-accent" />
-                  Actions de préparation et d'expédition
+                  Préparation de la commande
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Faites évoluer le statut au fur et à mesure de la préparation. L'acheteur est notifié et les fonds sous séquestre sont libérés après confirmation de livraison.
+                  Mettez le statut à jour à chaque étape pour que l'acheteur suive sa commande.
                 </p>
               </div>
 
@@ -213,6 +305,52 @@ export default function MerchantOrderDetailPage() {
                 )}
               </div>
             </div>
+          )}
+
+          {canHandOver && (
+            <form
+              onSubmit={handleHandoff}
+              className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-soft"
+            >
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
+                  Valider la remise
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  {cash
+                    ? `Encaissez ${formatCurrency(total, suborder.currency)} en espèces, puis saisissez le code PIN de l'acheteur.`
+                    : "Quand l'acheteur a vérifié l'article, demandez-lui son code PIN. Votre argent est versé aussitôt sur votre solde."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="handoff-pin" className="text-xs">
+                    Code PIN de l'acheteur
+                  </Label>
+                  <Input
+                    id="handoff-pin"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="000000"
+                    className="w-44 font-mono text-lg tracking-[0.3em]"
+                  />
+                </div>
+                <Button type="submit" disabled={handingOver || pinInput.length !== 6}>
+                  {handingOver && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  Valider la remise
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {suborder.cancel_note && (
+            <p className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
+              Motif d'annulation : {suborder.cancel_note}
+            </p>
           )}
 
           {/* Items */}
@@ -318,8 +456,12 @@ export default function MerchantOrderDetailPage() {
           <div className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-soft">
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                <Lock className="h-4 w-4 text-accent" />
-                Séquestre
+                {cash ? (
+                  <Banknote className="h-4 w-4 text-accent" aria-hidden="true" />
+                ) : (
+                  <Lock className="h-4 w-4 text-accent" aria-hidden="true" />
+                )}
+                {cash ? 'Paiement à la remise' : 'Paiement protégé'}
               </h3>
               {escrow && <StatusBadge status={escrow.status} />}
             </div>
@@ -339,7 +481,7 @@ export default function MerchantOrderDetailPage() {
                 </div>
                 {escrow.auto_release_at && escrow.status === 'held' && (
                   <p className="pt-1 text-[11px]">
-                    Libération auto prévue: {formatDate(escrow.auto_release_at)}
+                    Sans réponse de l'acheteur, vous êtes payé le {formatDate(escrow.auto_release_at)}.
                   </p>
                 )}
                 {escrow.released_at && (
@@ -352,13 +494,80 @@ export default function MerchantOrderDetailPage() {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                Aucun blocage séquestre actif renseigné pour cette sous-commande.
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {cash
+                  ? `Vous gardez les ${formatCurrency(total, suborder.currency)} encaissés. La commission de ${formatCurrency(suborder.commission_minor, suborder.currency)} est retirée de votre solde après la remise.`
+                  : "Le paiement de l'acheteur n'est pas encore confirmé."}
               </p>
             )}
           </div>
+
+          {canCancel && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setCancelOpen(true)}
+            >
+              <Ban className="h-4 w-4" aria-hidden="true" />
+              Annuler cette commande
+            </Button>
+          )}
         </div>
       </div>
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Annuler cette commande ?</DialogTitle>
+            <DialogDescription>
+              {cash
+                ? "L'acheteur verra le motif. Aucune commission ne vous est retirée."
+                : "L'acheteur verra le motif et sera remboursé en totalité."}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCancel} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="cancel-reason">Motif, visible par l'acheteur</Label>
+              <Textarea
+                id="cancel-reason"
+                rows={3}
+                maxLength={500}
+                required
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Ex : article abîmé, client absent..."
+              />
+            </div>
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-secondary/40 p-3 text-sm">
+              <Checkbox
+                checked={restock}
+                onCheckedChange={(v) => setRestock(v === true)}
+                className="mt-0.5"
+              />
+              <span>Remettre les articles en vente</span>
+            </label>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCancelOpen(false)}
+                disabled={cancelling}
+              >
+                Retour
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={cancelling || cancelReason.trim().length < 3}
+              >
+                {cancelling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                Annuler la commande
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

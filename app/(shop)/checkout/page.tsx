@@ -21,6 +21,7 @@ import {
 } from '@/components/icons'
 import { toast } from 'sonner'
 import {
+  V2ApiError,
   createIdempotencyKey,
   v2Addresses,
   v2Checkout,
@@ -35,7 +36,12 @@ import type {
 } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import { useCart } from '@/stores/cart'
-import { COUNTRY_OPTIONS, getFulfillmentLabel } from '@/components/shop/v2-labels'
+import {
+  COUNTRY_OPTIONS,
+  PAYMENT_PROVIDER_LABELS,
+  formatDeliveryFee,
+  getFulfillmentLabel,
+} from '@/components/shop/v2-labels'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -65,17 +71,17 @@ const FULFILLMENT_OPTIONS: Array<{ value: FulfillmentMode; label: string; desc: 
   {
     value: 'local_delivery',
     label: 'Livraison locale',
-    desc: "Remise par coursier a l'adresse indiquee.",
+    desc: "Remise en main propre à l'adresse indiquée.",
   },
   {
     value: 'pickup',
     label: 'Retrait sur place',
-    desc: 'Remise en main propre chez le vendeur avec code PIN.',
+    desc: 'Vous récupérez votre article auprès du vendeur.',
   },
   {
     value: 'shipping',
-    label: 'Expedition',
-    desc: 'Envoi suivi entre villes ou pays.',
+    label: 'Expédition',
+    desc: 'Envoi vers une autre ville ou un autre pays.',
   },
 ]
 
@@ -98,8 +104,11 @@ function paymentMethodMeta(method: PaymentMethodInfo) {
   if (method.code === 'cod' || method.type === 'cash_on_delivery') {
     return {
       icon: Banknote,
-      desc: "Réglez directement à la remise après vérification de l'article.",
+      desc: "Vous payez en espèces à la remise, après avoir vérifié l'article.",
     }
+  }
+  if (method.code === 'sandbox') {
+    return { icon: CreditCard, desc: 'Réservé aux essais : aucun argent n\'est prélevé.' }
   }
   if (method.code === 'mobile_money') {
     return {
@@ -115,7 +124,7 @@ function paymentMethodMeta(method: PaymentMethodInfo) {
   }
   return {
     icon: Building2,
-    desc: 'Commande enregistrée : un administrateur valide votre référence de paiement.',
+    desc: 'Vous avez 48 heures pour payer. Notre équipe confirme ensuite la réception.',
   }
 }
 
@@ -132,8 +141,10 @@ export default function CheckoutPage() {
   const [preview, setPreview] = useState<CheckoutPreview | null>(null)
   const [loading, setLoading] = useState(true)
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [repricing, setRepricing] = useState(false)
+  const previewRequestRef = useRef(0)
 
-  const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('local_delivery')
+  const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode | ''>('')
   const [provider, setProvider] = useState<string>('manual')
   const [customerEmail, setCustomerEmail] = useState<string | null>(null)
   const [customerPhone, setCustomerPhone] = useState<string | null>(null)
@@ -165,8 +176,13 @@ export default function CheckoutPage() {
       v2Checkout.preview(),
       v2PaymentMethods.list().catch(() => null),
     ])
-      .then(([addrRes, prevRes, pmRes]) => {
+      .then(async ([addrRes, itemsOnly, pmRes]) => {
+        const firstMode = FULFILLMENT_OPTIONS.find((opt) =>
+          itemsOnly.fulfillment_options?.some((o) => o.mode === opt.value && o.available),
+        )?.value
+        const prevRes = firstMode ? await v2Checkout.preview(firstMode) : itemsOnly
         if (!active) return
+        setFulfillmentMode(firstMode ?? '')
         const list = addrRes.addresses ?? []
         setAddresses(list)
         setSelectedAddressId((current) => {
@@ -198,6 +214,22 @@ export default function CheckoutPage() {
     }
   }, [authStatus])
 
+  async function reprice(mode: FulfillmentMode) {
+    const request = ++previewRequestRef.current
+    setRepricing(true)
+    try {
+      const next = await v2Checkout.preview(mode)
+      if (request !== previewRequestRef.current) return
+      setPreview(next)
+      setFulfillmentMode(mode)
+    } catch (err) {
+      if (request !== previewRequestRef.current) return
+      toast.error(err instanceof Error ? err.message : 'Impossible de calculer le total.')
+    } finally {
+      if (request === previewRequestRef.current) setRepricing(false)
+    }
+  }
+
   async function handleCreateAddress(e: React.FormEvent) {
     e.preventDefault()
     if (!addrRecipient.trim() || !addrPhone.trim() || !addrLine.trim() || !addrCity.trim()) {
@@ -225,7 +257,7 @@ export default function CheckoutPage() {
       setAddrLine('')
       setAddrDistrict('')
       setAddrNotes('')
-      toast.success('Adresse ajoutee')
+      toast.success('Adresse ajoutée')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Ajout de l'adresse impossible.")
     } finally {
@@ -239,8 +271,9 @@ export default function CheckoutPage() {
       toast.error('Votre panier est vide.')
       return
     }
+    if (!fulfillmentMode || repricing) return
     if (fulfillmentMode !== 'pickup' && !selectedAddressId) {
-      toast.error('Selectionnez ou ajoutez une adresse de livraison.')
+      toast.error('Sélectionnez ou ajoutez une adresse de livraison.')
       return
     }
 
@@ -248,11 +281,13 @@ export default function CheckoutPage() {
     try {
       const result = await v2Checkout.createOrder(
         {
-          delivery_address_id: selectedAddressId || undefined,
+          delivery_address_id:
+            fulfillmentMode !== 'pickup' && selectedAddressId ? selectedAddressId : undefined,
           fulfillment_mode: fulfillmentMode,
           provider,
           customer_email: emailValue.trim() || undefined,
           customer_phone: phoneValue.trim() || undefined,
+          expected_total_minor: preview.total_minor,
         },
         idempotencyKeyRef.current,
       )
@@ -277,12 +312,19 @@ export default function CheckoutPage() {
         return
       }
 
-      toast.success('Commande enregistree !')
+      toast.success('Commande enregistrée !')
       router.push(
         `/checkout/confirmation?orderId=${encodeURIComponent(result.order.id)}&ref=${encodeURIComponent(result.order.reference)}`,
       )
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "La commande n'a pas pu etre creee.")
+      if (err instanceof V2ApiError && err.status === 409) {
+        toast.error(
+          'Un prix ou un stock a changé. Vérifiez le nouveau total avant de confirmer.',
+        )
+        await reprice(fulfillmentMode)
+      } else {
+        toast.error(err instanceof Error ? err.message : "La commande n'a pas pu être créée.")
+      }
     } finally {
       setSubmitting(false)
     }
@@ -325,6 +367,11 @@ export default function CheckoutPage() {
     )
   }
 
+  const cash = provider === 'cod'
+  const pickup = fulfillmentMode === 'pickup'
+  const optionFor = (mode: FulfillmentMode) =>
+    preview.fulfillment_options?.find((o) => o.mode === mode)
+
   return (
     <div className="container-page py-8 md:py-12">
       <div className="mb-8">
@@ -332,7 +379,9 @@ export default function CheckoutPage() {
           Finaliser votre commande
         </h1>
         <p className="mt-2 text-muted-foreground">
-          Montants verifies par le serveur, protection sequestre et remise securisee par code PIN.
+          {cash
+            ? "Vous payez à la remise, une fois l'article vérifié."
+            : "Votre argent reste bloqué jusqu'à la remise de l'article."}
         </p>
       </div>
 
@@ -347,30 +396,50 @@ export default function CheckoutPage() {
 
             <RadioGroup
               value={fulfillmentMode}
-              onValueChange={(v) => setFulfillmentMode(v as FulfillmentMode)}
+              onValueChange={(v) => reprice(v as FulfillmentMode)}
               className="mt-4 grid gap-3 sm:grid-cols-3"
             >
               {FULFILLMENT_OPTIONS.map((opt) => {
                 const selected = fulfillmentMode === opt.value
+                const option = optionFor(opt.value)
+                const available = option?.available ?? false
                 return (
                   <label
                     key={opt.value}
                     className={cn(
-                      'flex cursor-pointer flex-col gap-1.5 rounded-xl border p-4 transition-colors',
-                      selected
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                        : 'border-border hover:border-foreground/30',
+                      'flex flex-col gap-1.5 rounded-xl border p-4 transition-colors',
+                      !available
+                        ? 'cursor-not-allowed border-border bg-secondary/30 text-muted-foreground'
+                        : selected
+                          ? 'cursor-pointer border-primary bg-primary/5 ring-1 ring-primary'
+                          : 'cursor-pointer border-border hover:border-foreground/30',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold">{opt.label}</span>
-                      <RadioGroupItem value={opt.value} />
+                      <RadioGroupItem value={opt.value} disabled={!available} />
                     </div>
                     <span className="text-xs text-muted-foreground">{opt.desc}</span>
+                    <span
+                      className={cn(
+                        'mt-auto pt-1 text-xs font-semibold tabular-nums',
+                        available ? 'text-foreground' : 'text-muted-foreground',
+                      )}
+                    >
+                      {available && option
+                        ? formatDeliveryFee(option.shipping_minor, preview.currency)
+                        : 'Non proposé pour ce panier'}
+                    </span>
                   </label>
                 )
               })}
             </RadioGroup>
+            {!fulfillmentMode && (
+              <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+                Vos vendeurs ne proposent aucun mode de remise en commun. Retirez des articles du
+                panier et commandez en plusieurs fois.
+              </p>
+            )}
           </section>
 
           {/* Delivery Address */}
@@ -379,23 +448,29 @@ export default function CheckoutPage() {
               <div className="flex items-center gap-2">
                 <MapPin className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
                 <h2 className="font-display text-lg font-bold tracking-tight">
-                  Adresse de livraison
+                  {pickup ? 'Vos coordonnées' : 'Adresse de livraison'}
                 </h2>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setAddrOpen(true)}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Nouvelle adresse
-              </Button>
+              {!pickup && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddrOpen(true)}
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Nouvelle adresse
+                </Button>
+              )}
             </div>
 
-            {addresses.length === 0 ? (
+            {pickup ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Convenez du lieu et de l'heure avec le vendeur par la messagerie.
+              </p>
+            ) : addresses.length === 0 ? (
               <div className="mt-4 rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
-                Aucune adresse enregistree. Ajoutez-en une pour continuer.
+                Aucune adresse enregistrée. Ajoutez-en une pour continuer.
               </div>
             ) : (
               <RadioGroup
@@ -452,7 +527,7 @@ export default function CheckoutPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="checkout-phone">Telephone de contact</Label>
+                <Label htmlFor="checkout-phone">Téléphone de contact</Label>
                 <Input
                   id="checkout-phone"
                   type="tel"
@@ -494,7 +569,9 @@ export default function CheckoutPage() {
                       <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-foreground">{method.label}</p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {PAYMENT_PROVIDER_LABELS[method.code] ?? method.label}
+                      </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
                     </div>
                   </label>
@@ -508,7 +585,7 @@ export default function CheckoutPage() {
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
             <h2 className="font-display text-lg font-bold tracking-tight">
-              Recapitulatif verifie
+              Récapitulatif
             </h2>
 
             <div className="mt-4 space-y-4">
@@ -519,7 +596,7 @@ export default function CheckoutPage() {
                 >
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     <Package className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    Colis #{idx + 1} - {getFulfillmentLabel(fulfillmentMode)}
+                    Colis {idx + 1}{fulfillmentMode ? ` - ${getFulfillmentLabel(fulfillmentMode)}` : ''}
                   </p>
                   <ul className="space-y-2">
                     {(sub.items ?? []).map((it) => (
@@ -561,7 +638,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-muted-foreground">
                 <dt>Livraison</dt>
                 <dd className="tabular-nums">
-                  {formatMinor(preview.shipping_minor, preview.currency)}
+                  {formatDeliveryFee(preview.shipping_minor, preview.currency)}
                 </dd>
               </div>
             </dl>
@@ -569,7 +646,7 @@ export default function CheckoutPage() {
             <Separator className="my-4" />
 
             <div className="flex items-baseline justify-between">
-              <span className="font-semibold">Total a regler</span>
+              <span className="font-semibold">{cash ? 'À payer à la remise' : 'Total à régler'}</span>
               <span className="font-display text-2xl font-bold text-primary tabular-nums">
                 {formatMinor(preview.total_minor, preview.currency)}
               </span>
@@ -578,13 +655,13 @@ export default function CheckoutPage() {
             <Button
               type="submit"
               size="lg"
-              disabled={submitting}
+              disabled={submitting || repricing || !fulfillmentMode}
               className="mt-6 w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Creation de la commande
+                  Création de la commande
                 </>
               ) : (
                 <>
@@ -597,7 +674,8 @@ export default function CheckoutPage() {
             <div className="mt-4 flex items-start gap-2 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <span>
-                Vos codes PIN uniques de remise vous seront affiches des validation.
+                Vous recevrez un code PIN à donner au vendeur ou au livreur au moment de la remise,
+                après avoir vérifié l'article.
               </span>
             </div>
           </div>
@@ -610,7 +688,7 @@ export default function CheckoutPage() {
           <DialogHeader>
             <DialogTitle>Nouvelle adresse</DialogTitle>
             <DialogDescription>
-              Cette adresse sera enregistree dans votre compte pour vos futures commandes.
+              Cette adresse sera enregistrée dans votre compte pour vos futures commandes.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateAddress} className="space-y-3">

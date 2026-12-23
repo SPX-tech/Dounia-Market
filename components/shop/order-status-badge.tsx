@@ -33,7 +33,7 @@ export function OrderStatusBadge({
 
   const Icon =
     meta.tone === 'danger'
-      ? code === 'disputed'
+      ? code === 'disputed' || code === 'frozen_dispute'
         ? ShieldAlert
         : Ban
       : meta.tone === 'success'
