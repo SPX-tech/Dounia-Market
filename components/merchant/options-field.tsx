@@ -13,18 +13,23 @@ export interface OptionDraft {
   id?: string
   label: string
   stock: string
+  /** The stock when the option was read. */
+  savedStock?: string
 }
 
 let lastKey = 0
 const emptyOption = (): OptionDraft => ({ key: (lastKey += 1), label: '', stock: '1' })
 
 export const toOptionDrafts = (variants: ListingVariant[] | null | undefined): OptionDraft[] =>
-  (variants ?? []).map((v) => ({ key: (lastKey += 1), id: v.id, label: v.label, stock: String(v.stock_qty) }))
+  (variants ?? []).map((v) => ({ key: (lastKey += 1), id: v.id, label: v.label, stock: String(v.stock_qty), savedStock: String(v.stock_qty) }))
 
 export const totalStock = (options: OptionDraft[]) =>
   options.reduce((sum, o) => sum + (Number.parseInt(o.stock, 10) || 0), 0)
 
-/** Reads the typed options, or throws a message for the seller. */
+/**
+ * Reads the typed options, or throws a message for the seller. The stock of an option they did not touch is
+ * left out: orders may have used some while the form was open.
+ */
 export function parseOptions(options: OptionDraft[]): ListingVariantInput[] {
   const seen = new Set<string>()
   return options.map((o) => {
@@ -34,7 +39,7 @@ export function parseOptions(options: OptionDraft[]): ListingVariantInput[] {
     if (seen.has(key)) throw new Error(`L'option « ${label} » apparaît deux fois.`)
     seen.add(key)
     if (!/^\d{1,6}$/.test(o.stock.trim())) throw new Error(`Indiquez le stock de « ${label} ». Écrivez 0 s'il n'y en a plus.`)
-    return { id: o.id, label, stock_qty: Number(o.stock) }
+    return { id: o.id, label, stock_qty: o.stock.trim() === o.savedStock ? undefined : Number(o.stock) }
   })
 }
 

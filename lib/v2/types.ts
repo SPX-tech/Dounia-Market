@@ -499,7 +499,8 @@ export interface ListingVariant {
 export interface ListingVariantInput {
   id?: string
   label: string
-  stock_qty: number
+  /** Required for a new option. Left out, the stock of an existing one does not change. */
+  stock_qty?: number
 }
 
 export interface ListingDetail extends Listing {
