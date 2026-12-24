@@ -1007,6 +1007,20 @@ export interface AppNotification {
   created_at: string
 }
 
+export interface SupportMessageInput {
+  name: string
+  contact: string
+  subject: string
+  body: string
+}
+
+export interface SupportMessage extends SupportMessageInput {
+  id: string
+  user_id?: string
+  closed_at?: string
+  created_at: string
+}
+
 export type RealtimeEventType =
   | 'message.created'
   | 'offer.created'
@@ -1331,6 +1345,7 @@ export interface AdminDisputeSummary {
   seller_net_minor: number
   escrow_status: string
   suborder_status: SuborderStatus
+  reason?: string
   disputed_at?: string
   created_at: string
   updated_at: string

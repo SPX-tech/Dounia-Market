@@ -113,6 +113,8 @@ import type {
   User,
   UserSummary,
   WalletEntriesOutputBody,
+  SupportMessage,
+  SupportMessageInput,
 } from './types'
 import { NETWORK_ERROR, errorMessage } from './error-messages'
 
@@ -370,6 +372,10 @@ export const v2Auth = {
     v2Fetch<RevokeSessionOutputBody>(`auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }
 
+export const v2Support = {
+  send: (body: SupportMessageInput) => v2Fetch<void>('support/messages', { method: 'POST', body }),
+}
+
 export const v2Notifications = {
   list: () => v2Fetch<{ notifications: AppNotification[] | null; unread_count: number }>('notifications'),
   /** An empty list marks every notification as read. */
@@ -597,6 +603,15 @@ export const v2Trust = {
 
 export const v2Admin = {
   dashboard: () => v2Fetch<DashboardStats>('admin/dashboard'),
+  listSupportMessages: (params: { status: 'open' | 'closed'; limit?: number; offset?: number }) =>
+    v2Fetch<{ messages: SupportMessage[] | null; open_count: number }>('admin/support/messages', {
+      query: params,
+    }),
+  setSupportMessageClosed: (id: string, closed: boolean) =>
+    v2Fetch<void>(`admin/support/messages/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: { closed },
+    }),
   listUsers: (params?: { status?: string; q?: string; limit?: number; offset?: number }) =>
     v2Fetch<ListUsersOutputBody>('admin/users', { query: params }),
   updateUserStatus: (id: string, body: UpdateUserStatusInputBody) =>

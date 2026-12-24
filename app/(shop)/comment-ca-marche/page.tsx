@@ -12,39 +12,34 @@ import { Button } from '@/components/ui/button'
 export const metadata: Metadata = {
   title: 'Comment ça marche - Dounia Market',
   description:
-    'Publiez en moins d’une minute, négociez en direct par messagerie et finalisez vos achats avec paiement protégé et code PIN à 6 chiffres.',
+    "De l'annonce à la remise : comment acheter sur Dounia Market, et quand le vendeur est payé.",
 }
 
 const STEPS = [
   {
-    num: '01',
     icon: CameraMediaIcon,
-    title: 'Publiez ou trouvez votre article',
-    desc: 'Les particuliers et boutiques publient leurs annonces avec photos, état, ville et prix. Les acheteurs filtrent par catégorie, budget ou mot-clé.',
+    title: "Trouvez l'article",
+    desc: "Cherchez par catégorie, par ville ou par prix. Chaque annonce montre les photos, l'état et les façons de recevoir l'article.",
   },
   {
-    num: '02',
     icon: SmsMessageIcon,
-    title: 'Négociez directement dans la messagerie',
-    desc: "Posez vos questions sur l'article et envoyez une offre chiffrée. Le vendeur peut accepter, refuser ou envoyer une contre-offre immédiatement.",
+    title: 'Parlez au vendeur',
+    desc: "Posez vos questions et proposez un prix dans la messagerie. S'il accepte, l'article se met dans votre panier à ce prix.",
   },
   {
-    num: '03',
     icon: ShieldProtectionIcon,
-    title: 'Payez en toute tranquillité',
-    desc: 'Réglez par paiement manuel ou à la livraison (COD). Le montant négocié est automatiquement repris au passage de commande.',
+    title: 'Commandez',
+    desc: "Choisissez comment recevoir l'article et comment payer. Si vous payez d'avance, nous gardons l'argent jusqu'à la remise.",
   },
   {
-    num: '04',
     icon: PasswordPinIcon,
-    title: 'Confirmez la remise avec votre code PIN',
-    desc: "Un code unique à 6 chiffres est généré pour chaque commande. Communiquez-le au vendeur ou au livreur uniquement après vérification de l'article.",
+    title: "Vérifiez, puis donnez votre code PIN",
+    desc: "Regardez l'article avant tout. S'il vous convient, donnez au vendeur ou au livreur votre code à 6 chiffres.",
   },
   {
-    num: '05',
     icon: StatusSuccessIcon,
-    title: 'Fonds libérés et avis vérifiés',
-    desc: 'Dès la remise confirmée, le séquestre libère les fonds sur le portefeuille du vendeur. Acheteur et vendeur peuvent ensuite déposer un avis.',
+    title: 'Le vendeur est payé',
+    desc: "L'argent arrive sur son solde dès que le code est validé. En cas de problème, ouvrez un litige avant de donner le code : tout reste bloqué.",
   },
 ]
 
@@ -57,21 +52,14 @@ export default function CommentCaMarchePage() {
             Comment ça marche
           </h1>
           <p className="mt-2.5 max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Un parcours simple du premier message jusqu&apos;à la remise sécurisée, conçu pour les achats et ventes du quotidien au Tchad.
+            Le vendeur est payé quand vous avez l&apos;article en main, pas avant.
           </p>
         </div>
 
         <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {STEPS.map(({ num, icon: Icon, title, desc }) => (
-            <li key={num} className="grid gap-4 p-5 sm:grid-cols-[auto_1fr] sm:items-start sm:gap-5 sm:p-6">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
-                  {num}
-                </span>
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground">
-                  <Icon size={20} accent="var(--accent)" aria-hidden="true" />
-                </span>
-              </div>
+          {STEPS.map(({ icon: Icon, title, desc }) => (
+            <li key={title} className="grid gap-4 p-5 sm:grid-cols-[auto_1fr] sm:items-start sm:gap-5 sm:p-6">
+              <Icon size={28} accent="var(--accent)" aria-hidden="true" />
               <div>
                 <h2 className="text-base font-semibold tracking-[-0.015em] text-foreground">
                   {title}
@@ -87,10 +75,10 @@ export default function CommentCaMarchePage() {
         <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold tracking-[-0.015em]">
-              Envie de commencer ?
+              Vous avez quelque chose à vendre ?
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Publiez votre première annonce gratuitement ou explorez le catalogue.
+              Publier une annonce est gratuit.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -98,7 +86,7 @@ export default function CommentCaMarchePage() {
               <Link href="/devenir-vendeur">Déposer une annonce</Link>
             </Button>
             <Button asChild variant="outline" className="h-9 rounded-lg border-border bg-background px-4 text-sm">
-              <Link href="/catalogue">Explorer le catalogue</Link>
+              <Link href="/catalogue">Voir le catalogue</Link>
             </Button>
           </div>
         </div>

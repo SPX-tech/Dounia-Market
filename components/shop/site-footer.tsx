@@ -14,19 +14,19 @@ const COLS = [
     ],
   },
   {
-    title: 'Aide et protection',
+    title: 'Aide',
     links: [
       { href: '/comment-ca-marche', label: 'Comment ça marche' },
       { href: '/suivi', label: 'Suivre une commande' },
-      { href: '/faq', label: 'FAQ et garanties' },
-      { href: '/contact', label: 'Contact et support' },
+      { href: '/faq', label: 'Questions fréquentes' },
+      { href: '/contact', label: 'Contact' },
       { href: '/a-propos', label: 'À propos' },
     ],
   },
   {
     title: 'Légal',
     links: [
-      { href: '/conditions', label: 'Conditions générales' },
+      { href: '/conditions', label: 'Conditions d’utilisation' },
       { href: '/confidentialite', label: 'Confidentialité' },
       { href: '/cookies', label: 'Cookies' },
       { href: '/mentions-legales', label: 'Mentions légales' },

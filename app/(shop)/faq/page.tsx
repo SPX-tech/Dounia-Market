@@ -5,37 +5,45 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 export const metadata: Metadata = {
   title: 'FAQ - Dounia Market',
   description:
-    "Réponses sur la publication d'annonces, la négociation par offre, les paiements manuel et COD, le séquestre et le code PIN de remise.",
+    "Payer, être livré, annuler, négocier ou vendre sur Dounia Market : les réponses aux questions fréquentes.",
 }
 
 const FAQ = [
   {
-    q: 'Comment vendre un article sur Dounia Market ?',
-    a: "Connectez-vous ou créez un compte, puis rendez-vous sur Publier une annonce. L'activation vendeur particulier (Tier 0) est immédiate : ajoutez vos photos, le titre, la catégorie, l'état, le prix et la ville pour publier en moins de 60 secondes.",
+    q: 'Comment payer ?',
+    a: "Les modes disponibles s'affichent au moment de commander : espèces à la remise, transfert ou paiement Mobile Money selon le cas. Pour un transfert, la page de la commande vous dit où envoyer l'argent. Recopiez ensuite la référence du message de confirmation.",
   },
   {
-    q: 'Comment négocier le prix avec un vendeur ?',
-    a: "Ouvrez une annonce et cliquez sur Contacter ou Faire une offre. La messagerie intégrée permet d'envoyer une offre, recevoir une contre-offre et accepter le prix final. Une fois l'offre acceptée, elle est appliquée automatiquement au panier et au checkout.",
+    q: 'À quoi sert le code PIN ?',
+    a: "C'est votre protection. Le vendeur est payé quand vous lui donnez ce code à 6 chiffres. Vérifiez l'article d'abord, et ne donnez jamais le code par téléphone.",
   },
   {
-    q: 'Quels modes de paiement sont disponibles ?',
-    a: 'Les modes actifs sont chargés en direct au moment du paiement : actuellement le virement / Mobile Money (validation manuelle) et le paiement à la livraison (COD).',
+    q: "L'article n'arrive pas, ou il est abîmé. Que faire ?",
+    a: "Ne donnez pas votre code PIN et ouvrez un litige depuis la page de la commande. L'argent reste bloqué, notre équipe examine la situation, puis vous rembourse ou paie le vendeur. Ne tardez pas : une livraison locale est considérée comme reçue 3 jours après son départ, un colis 7 jours après son envoi.",
   },
   {
-    q: 'À quoi sert le code PIN à 6 chiffres ?',
-    a: "À chaque commande, un code unique à 6 chiffres est remis à l'acheteur. Il sert de preuve lors du retrait ou de la livraison : ne le donnez qu'après avoir vérifié que l'article correspond à l'annonce.",
+    q: 'Puis-je annuler ma commande ?',
+    a: "Oui, tant que le vendeur ne l'a pas envoyée. Si vous aviez déjà payé, nous vous remboursons.",
   },
   {
-    q: 'Que faire en cas de problème ou de litige ?',
-    a: "Si un article n'est pas conforme ou n'a pas été remis, ne partagez pas votre code PIN et ouvrez un litige depuis la page de votre commande. Notre équipe examine les échanges et arbitre la libération ou le remboursement des fonds.",
+    q: 'Comment négocier le prix ?',
+    a: "Sur l'annonce, choisissez Contacter le vendeur et proposez votre prix. S'il accepte, l'article se met dans votre panier à ce prix.",
   },
   {
-    q: 'Quelle est la différence entre vendeur particulier et boutique vérifiée ?',
-    a: 'Tout le monde peut vendre immédiatement en Tier 0 (particulier). Les commerçants peuvent ensuite demander une vérification professionnelle (Tier 1 ou Tier 2) pour afficher le badge vérifié et bénéficier de plafonds étendus.',
+    q: 'Comment vendre ?',
+    a: 'Ouvrez votre espace vendeur depuis Déposer une annonce : c’est gratuit et immédiat. Ajoutez des photos, un prix et votre ville, puis publiez.',
   },
   {
-    q: 'Comment suivre mes commandes et mes échanges ?',
-    a: "Vos conversations et offres en cours se trouvent dans l'onglet Messages. Le suivi de chaque commande et sous-commande est disponible dans Mon compte ou sur la page Suivi.",
+    q: 'Combien coûte la vente ?',
+    a: "Publier est gratuit. Quand l'article est vendu, Dounia Market garde 5 % de son prix. Les frais de livraison vous reviennent en entier.",
+  },
+  {
+    q: "Quand le vendeur reçoit-il son argent ?",
+    a: "Dès que l'acheteur donne son code PIN ou confirme la réception, l'argent arrive sur le solde du vendeur. Il demande ensuite un retrait vers Airtel Money, Moov Money ou un compte bancaire.",
+  },
+  {
+    q: 'Que veut dire vendeur vérifié ?',
+    a: "Notre équipe a contrôlé les informations du vendeur. C'est facultatif : un vendeur sans badge peut être tout aussi sérieux, regardez aussi ses avis.",
   },
 ]
 
@@ -43,15 +51,9 @@ export default function FaqPage() {
   return (
     <div className="container-page py-12 md:py-16">
       <div className="mx-auto max-w-3xl">
-        <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-accent">
-          Aide
-        </p>
-        <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
           Questions fréquentes
         </h1>
-        <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
-          Tout ce qu&apos;il faut savoir pour acheter, négocier et vendre en toute sécurité sur Dounia Market.
-        </p>
 
         <Accordion type="single" collapsible className="mt-10 divide-y divide-border border-y border-border">
           {FAQ.map((item, i) => (
@@ -69,7 +71,7 @@ export default function FaqPage() {
         <p className="mt-8 text-sm text-muted-foreground">
           Une autre question ?{' '}
           <Link href="/contact" className="font-semibold text-accent hover:underline">
-            Contactez le support
+            Écrivez-nous
           </Link>
           .
         </p>

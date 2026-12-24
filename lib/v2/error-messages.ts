@@ -35,6 +35,11 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   [/before reviewing/, 'Vous pourrez donner votre avis après la remise.'],
   [/invalid order or suborder|order is in status|already in status|cannot cancel|cannot confirm delivery/, "Cette commande a changé d'étape. Rechargez la page."],
 
+  // Contact page
+  [/too many messages were sent/, 'Vous avez déjà envoyé plusieurs messages. Réessayez dans une heure.'],
+  [/support message not found/, "Ce message n'existe plus."],
+  [/name, contact, subject and message are required/, 'Remplissez tous les champs.'],
+
   // Withdrawals
   [/insufficient available balance/, 'Votre solde disponible est insuffisant.'],
   [/full account number/, 'Écrivez le numéro complet, sans chiffre masqué.'],

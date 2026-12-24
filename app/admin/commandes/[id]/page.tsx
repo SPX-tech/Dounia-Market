@@ -31,16 +31,35 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 
 function DisputeForm({
+  orderReference,
   suborderId,
   onResolved,
 }: {
+  orderReference: string
   suborderId: string
   onResolved: () => Promise<void>
 }) {
   const [decision, setDecision] = useState<DisputeDecision | ''>('')
   const [note, setNote] = useState('')
+  const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
   const idemKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    v2Admin.listDisputes({ q: orderReference, status: 'frozen_dispute' }).then(
+      (res) => {
+        const dispute = res.disputes?.find((d) => d.suborder_id === suborderId)
+        if (active) setReason(dispute?.reason ?? '')
+      },
+      () => {
+        if (active) setReason("Impossible de lire le message de l'acheteur. Rechargez la page.")
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [orderReference, suborderId])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -69,6 +88,12 @@ function DisputeForm({
         <Scale className="h-4 w-4 text-rose-600" />
         Trancher le litige
       </h3>
+      {reason && (
+        <div className="text-sm">
+          <p className="text-muted-foreground">L&apos;acheteur écrit :</p>
+          <p className="mt-1 break-words whitespace-pre-wrap">{reason}</p>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={`decision-${suborderId}`} className="text-xs">
@@ -258,7 +283,11 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
                         </span>
                       </div>
                       {sub.status === 'disputed' && (
-                        <DisputeForm suborderId={sub.id} onResolved={reload} />
+                        <DisputeForm
+                          orderReference={order.reference}
+                          suborderId={sub.id}
+                          onResolved={reload}
+                        />
                       )}
                     </div>
                   ))}

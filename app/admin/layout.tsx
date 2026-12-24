@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   Scale,
   Flag,
+  Mail,
   ExternalLink,
   LogOut,
   Menu,
@@ -27,10 +28,11 @@ const NAV = [
   { href: '/admin', label: "Vue d'ensemble", icon: LayoutDashboard, exact: true },
   { href: '/admin/clients', label: 'Clients', icon: Users },
   { href: '/admin/vendeurs', label: 'Vendeurs', icon: Store },
-  { href: '/admin/stocks', label: 'Annonces & Catégories', icon: Package },
+  { href: '/admin/stocks', label: 'Annonces et catégories', icon: Package },
   { href: '/admin/commandes', label: 'Commandes et paiements', icon: ShoppingBag },
-  { href: '/admin/finances', label: 'Litiges & Retraits', icon: Scale },
+  { href: '/admin/finances', label: 'Litiges et retraits', icon: Scale },
   { href: '/admin/signalements', label: 'Signalements', icon: Flag },
+  { href: '/admin/messages', label: 'Messages', icon: Mail },
 ]
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

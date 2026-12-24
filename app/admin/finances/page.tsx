@@ -92,7 +92,7 @@ function AdminFinancesInner() {
 
   // Dispute modal
   const [disputeTarget, setDisputeTarget] = useState<AdminDisputeSummary | null>(null)
-  const [decision, setDecision] = useState<DisputeDecision>('release_to_seller')
+  const [decision, setDecision] = useState<DisputeDecision | ''>('')
   const [disputeNote, setDisputeNote] = useState('')
   const disputeKeyRef = useRef<string | null>(null)
   const [busyDispute, setBusyDispute] = useState(false)
@@ -177,7 +177,7 @@ function AdminFinancesInner() {
 
   const handleResolveDispute = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!disputeTarget) return
+    if (!disputeTarget || !decision) return
     if (!disputeKeyRef.current) disputeKeyRef.current = createIdempotencyKey()
     const key = disputeKeyRef.current
     setBusyDispute(true)
@@ -191,13 +191,13 @@ function AdminFinancesInner() {
         },
         key,
       )
-      toast.success(`Litige arbitré pour ${disputeTarget.order_reference}.`)
+      toast.success(`Litige tranché pour ${disputeTarget.order_reference}.`)
       setDisputeTarget(null)
       setDisputeNote('')
       disputeKeyRef.current = null
       await refreshAll(disputeFilter, payoutFilter, filterAction, filterResourceType)
     } catch (err) {
-      toast.error(getErrorMessage(err, "Échec de l'arbitrage."))
+      toast.error(getErrorMessage(err, "La décision n'a pas pu être enregistrée."))
     } finally {
       setBusyDispute(false)
     }
@@ -333,15 +333,16 @@ function AdminFinancesInner() {
                       <td className="px-4 py-3 text-xs">
                         <p className="font-medium text-foreground">{d.buyer_name}</p>
                         <p className="text-muted-foreground">
-                          vs {d.seller_name} ({d.store_name})
+                          chez {d.seller_name} ({d.store_name})
                         </p>
+                        {d.reason && <p className="mt-1 line-clamp-2 max-w-xs">« {d.reason} »</p>}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs tabular-nums">
                         <p className="font-semibold text-foreground">
                           {formatMoney(d.gross_minor, d.currency)}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          Net: {formatMoney(d.seller_net_minor, d.currency)}
+                          Part du vendeur : {formatMoney(d.seller_net_minor, d.currency)}
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -356,12 +357,12 @@ function AdminFinancesInner() {
                             size="sm"
                             onClick={() => {
                               setDisputeTarget(d)
-                              setDecision('release_to_seller')
+                              setDecision('')
                               setDisputeNote('')
                               disputeKeyRef.current = null
                             }}
                           >
-                            Arbitrer
+                            Trancher
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">-</span>
@@ -659,8 +660,16 @@ function AdminFinancesInner() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleResolveDispute} className="space-y-4">
+            {disputeTarget?.reason && (
+              <div className="text-sm">
+                <p className="text-muted-foreground">{disputeTarget.buyer_name} écrit :</p>
+                <p className="mt-1 max-h-40 overflow-y-auto break-words whitespace-pre-wrap">
+                  {disputeTarget.reason}
+                </p>
+              </div>
+            )}
             <div className="space-y-1.5">
-              <Label>Décision irréversible *</Label>
+              <Label htmlFor="dispute-decision">Décision (définitive)</Label>
               <UiSelect
                 value={decision}
                 onValueChange={(v) => {
@@ -668,32 +677,32 @@ function AdminFinancesInner() {
                   disputeKeyRef.current = null
                 }}
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
+                <SelectTrigger id="dispute-decision" className="w-full">
+                  <SelectValue placeholder="Choisir" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="release_to_seller">Libérer les fonds au vendeur</SelectItem>
-                  <SelectItem value="refund_buyer">Rembourser intégralement l'acheteur</SelectItem>
+                  <SelectItem value="release_to_seller">Payer le vendeur</SelectItem>
+                  <SelectItem value="refund_buyer">Rembourser l'acheteur</SelectItem>
                 </SelectContent>
               </UiSelect>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="modal-dispute-note">Note interne d'arbitrage</Label>
+              <Label htmlFor="modal-dispute-note">Raison (facultatif)</Label>
               <Textarea
                 id="modal-dispute-note"
                 rows={3}
                 value={disputeNote}
                 onChange={(e) => setDisputeNote(e.target.value)}
-                placeholder="Preuves vérifiées et justification..."
+                placeholder="Ce que vous avez vérifié"
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDisputeTarget(null)}>
                 Annuler
               </Button>
-              <Button type="submit" disabled={busyDispute} className="gap-1.5">
+              <Button type="submit" disabled={busyDispute || !decision} className="gap-1.5">
                 {busyDispute && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                Confirmer l'arbitrage
+                Enregistrer la décision
               </Button>
             </DialogFooter>
           </form>
