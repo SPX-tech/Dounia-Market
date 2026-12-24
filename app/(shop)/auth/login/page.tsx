@@ -190,7 +190,15 @@ function LoginInner() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-password">Mot de passe</Label>
+                  <div className="flex items-baseline justify-between">
+                    <Label htmlFor="login-password">Mot de passe</Label>
+                    <Link
+                      href="/auth/mot-de-passe-oublie"
+                      className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                      Mot de passe oublié ?
+                    </Link>
+                  </div>
                   <Input
                     id="login-password"
                     type="password"

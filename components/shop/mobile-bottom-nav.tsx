@@ -12,7 +12,7 @@ import {
 } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
-import { useNotifications } from '@/stores/notifications'
+import { selectUnreadConversations, useNotifications } from '@/stores/notifications'
 
 const subscribeNoop = () => () => {}
 function useMounted() {
@@ -28,11 +28,7 @@ export function MobileBottomNav() {
   const mounted = useMounted()
   const authStatus = useAuth((s) => s.status)
   const sellerFlag = useAuth((s) => s.isSeller())
-  const unreadMessages = useNotifications((s) =>
-    s.items.filter(
-      (n) => (n.kind === 'message' || n.kind === 'offer') && !s.readIds.includes(n.id),
-    ).length,
-  )
+  const unreadMessages = useNotifications(selectUnreadConversations)
 
   const sellHref = mounted && sellerFlag ? '/vendeur/produits/nouveau' : '/devenir-vendeur'
   const accountHref = mounted && authStatus === 'authenticated' ? '/compte' : '/auth/login'

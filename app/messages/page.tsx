@@ -98,7 +98,7 @@ function MessagesContent() {
   const user = useAuth((s) => s.user)
   const authStatus = useAuth((s) => s.status)
   const sseConnected = useNotifications((s) => s.connected)
-  const markConversationRead = useNotifications((s) => s.markConversationRead)
+  const refreshNotifications = useNotifications((s) => s.refresh)
   const addCartItem = useCart((s) => s.addItem)
   const refreshCart = useCart((s) => s.refresh)
 
@@ -233,7 +233,7 @@ function MessagesContent() {
       .markRead(activeId)
       .then(() => {
         if (!active) return
-        markConversationRead(activeId)
+        void refreshNotifications()
         setConversations((prev) =>
           prev.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c)),
         )
@@ -243,7 +243,7 @@ function MessagesContent() {
     return () => {
       active = false
     }
-  }, [activeId, authStatus, markConversationRead])
+  }, [activeId, authStatus, refreshNotifications])
 
   // Load active conversation listing details.
   useEffect(() => {
@@ -283,8 +283,7 @@ function MessagesContent() {
       if (convId && convId === activeIdRef.current && evt.message) {
         const incomingMsg = evt.message
         setMessages((prev) => dedupeMessages([...prev, incomingMsg]))
-        v2Chat.markRead(convId).catch(() => {})
-        markConversationRead(convId)
+        v2Chat.markRead(convId).then(refreshNotifications, () => {})
         setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40)
       }
 
@@ -293,7 +292,7 @@ function MessagesContent() {
       }
     })
     return unsubscribe
-  }, [loadConversations, markConversationRead])
+  }, [loadConversations, refreshNotifications])
 
   async function loadOlderMessages() {
     if (!activeId || !nextBefore) return

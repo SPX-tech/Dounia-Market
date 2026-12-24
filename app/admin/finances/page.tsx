@@ -14,7 +14,8 @@ import {
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { createIdempotencyKey, v2Admin } from '@/lib/v2/client'
+import { V2ApiError, createIdempotencyKey, v2Admin } from '@/lib/v2/client'
+import { PAYOUT_METHOD_LABELS } from '@/components/shop/v2-labels'
 import type {
   AdminDisputeSummary,
   AdminPayoutSummary,
@@ -62,6 +63,9 @@ const REFUND_REASONS: Record<string, string> = {
   provider_refund: 'Remboursé par le prestataire',
 }
 
+/** Someone from the team sends a manual payout. A provider already sends the others. */
+const isManualPayout = (p: AdminPayoutSummary) => !p.provider || p.provider === 'manual'
+
 function AdminFinancesInner() {
   const authStatus = useAuth((s) => s.status)
   const searchParams = useSearchParams()
@@ -79,7 +83,7 @@ function AdminFinancesInner() {
 
   // Filters
   const [disputeFilter, setDisputeFilter] = useState('frozen_dispute')
-  const [payoutFilter, setPayoutFilter] = useState('requested')
+  const [payoutFilter, setPayoutFilter] = useState('open')
   const [refundFilter, setRefundFilter] = useState<'due' | 'sent'>('due')
   const [filterAction, setFilterAction] = useState('')
   const [filterResourceType, setFilterResourceType] = useState('')
@@ -96,6 +100,8 @@ function AdminFinancesInner() {
   const [payoutTarget, setPayoutTarget] = useState<AdminPayoutSummary | null>(null)
   const [payoutRef, setPayoutRef] = useState('')
   const payoutKeyRef = useRef<string | null>(null)
+  const [refusing, setRefusing] = useState(false)
+  const [refusalReason, setRefusalReason] = useState('')
   const [busyPayout, setBusyPayout] = useState(false)
 
   // Refund modal
@@ -196,25 +202,35 @@ function AdminFinancesInner() {
     }
   }
 
-  const handleConfirmPayout = async (e: React.FormEvent) => {
+  const handlePayout = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!payoutTarget || !payoutRef.trim()) return
+    if (!payoutTarget || !(refusing ? refusalReason : payoutRef).trim()) return
     if (!payoutKeyRef.current) payoutKeyRef.current = createIdempotencyKey()
     const key = payoutKeyRef.current
     setBusyPayout(true)
     try {
-      await v2Admin.confirmPayout(
-        payoutTarget.id,
-        { provider_ref: payoutRef.trim(), idempotency_key: key },
-        key,
-      )
-      toast.success(`Retrait confirmé pour ${payoutTarget.seller_name}.`)
+      if (refusing) {
+        await v2Admin.rejectPayout(payoutTarget.id, refusalReason.trim())
+        toast.success(`Retrait refusé. L'argent est rendu à ${payoutTarget.seller_name}.`)
+      } else {
+        await v2Admin.confirmPayout(
+          payoutTarget.id,
+          { provider_ref: payoutRef.trim(), idempotency_key: key },
+          key,
+        )
+        toast.success(`Retrait payé pour ${payoutTarget.seller_name}.`)
+      }
       setPayoutTarget(null)
       setPayoutRef('')
       payoutKeyRef.current = null
       await refreshAll(disputeFilter, payoutFilter, filterAction, filterResourceType)
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Échec de la confirmation du retrait.'))
+      const alreadyClosed = err instanceof V2ApiError && err.status === 409
+      toast.error(
+        alreadyClosed
+          ? 'Ce retrait a déjà été traité. Actualisez la liste.'
+          : getErrorMessage(err, "Le retrait n'a pas pu être traité."),
+      )
     } finally {
       setBusyPayout(false)
     }
@@ -371,10 +387,9 @@ function AdminFinancesInner() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="requested">Demandés</SelectItem>
-                <SelectItem value="processing">En traitement</SelectItem>
+                <SelectItem value="open">À payer</SelectItem>
                 <SelectItem value="paid">Payés</SelectItem>
-                <SelectItem value="failed">Échecs</SelectItem>
+                <SelectItem value="failed">Refusés</SelectItem>
                 <SelectItem value="all">Tous les retraits</SelectItem>
               </SelectContent>
             </UiSelect>
@@ -408,8 +423,13 @@ function AdminFinancesInner() {
                         <p className="text-muted-foreground">Palier {p.seller_tier}</p>
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        <p className="font-medium uppercase text-foreground">{p.destination_type}</p>
+                        <p className="font-medium text-foreground">
+                          {PAYOUT_METHOD_LABELS[p.destination_type] ?? p.destination_type}
+                        </p>
                         <p className="font-mono text-muted-foreground">{p.destination_masked}</p>
+                        {!isManualPayout(p) && (
+                          <p className="text-muted-foreground">Envoyé par {p.provider}</p>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
                         {formatMoney(p.amount_minor, p.currency)}
@@ -426,11 +446,13 @@ function AdminFinancesInner() {
                             size="sm"
                             onClick={() => {
                               setPayoutTarget(p)
-                              setPayoutRef(p.provider_ref || '')
+                              setPayoutRef(isManualPayout(p) ? '' : (p.provider_ref ?? ''))
+                              setRefusing(false)
+                              setRefusalReason('')
                               payoutKeyRef.current = null
                             }}
                           >
-                            Confirmer
+                            Traiter
                           </Button>
                         ) : (
                           <span className="font-mono text-[11px] text-muted-foreground">
@@ -712,42 +734,88 @@ function AdminFinancesInner() {
         </DialogContent>
       </Dialog>
 
-      {/* Payout confirmation modal */}
       <Dialog open={Boolean(payoutTarget)} onOpenChange={(o) => !o && setPayoutTarget(null)}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-sans">Confirmer le retrait vendeur</DialogTitle>
-            <DialogDescription>
-              {payoutTarget?.seller_name} |{' '}
-              {payoutTarget ? formatMoney(payoutTarget.amount_minor, payoutTarget.currency) : ''} vers{' '}
-              {payoutTarget?.destination_masked}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleConfirmPayout} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="modal-payout-ref">Référence de virement / Mobile Money *</Label>
-              <Input
-                id="modal-payout-ref"
-                value={payoutRef}
-                onChange={(e) => {
-                  setPayoutRef(e.target.value)
-                  payoutKeyRef.current = null
-                }}
-                placeholder="Ex : BANK-WIRE-2026-44"
-                className="font-mono text-xs"
-                required
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setPayoutTarget(null)}>
-                Annuler
-              </Button>
-              <Button type="submit" disabled={busyPayout} className="gap-1.5">
-                {busyPayout && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                Confirmer le versement
-              </Button>
-            </DialogFooter>
-          </form>
+          {payoutTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-sans">
+                  {refusing ? 'Refuser le retrait' : `Retrait de ${payoutTarget.seller_name}`}
+                </DialogTitle>
+                <DialogDescription>
+                  {refusing
+                    ? "Seulement si l'argent n'a pas été envoyé. Le montant revient dans le portefeuille du vendeur."
+                    : isManualPayout(payoutTarget)
+                      ? "Envoyez l'argent sur ce compte, puis notez la référence de l'envoi."
+                      : `${payoutTarget.provider} envoie déjà cet argent : ne le payez pas vous-même. Confirmez après avoir vu l'envoi chez ce prestataire.`}
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handlePayout} className="space-y-4">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-y border-border py-3 text-sm">
+                  <dt className="text-muted-foreground">Montant</dt>
+                  <dd className="text-right font-semibold tabular-nums">
+                    {formatMoney(payoutTarget.amount_minor, payoutTarget.currency)}
+                  </dd>
+                  <dt className="text-muted-foreground">
+                    {PAYOUT_METHOD_LABELS[payoutTarget.destination_type] ?? payoutTarget.destination_type}
+                  </dt>
+                  <dd className="text-right font-mono break-all">{payoutTarget.destination_masked}</dd>
+                </dl>
+                {refusing ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="modal-payout-reason">Raison</Label>
+                    <Textarea
+                      id="modal-payout-reason"
+                      value={refusalReason}
+                      onChange={(e) => setRefusalReason(e.target.value)}
+                      placeholder="Ex : le numéro n'existe pas"
+                      maxLength={300}
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Gardée dans le journal. Le vendeur reçoit un message lui demandant de vérifier ses coordonnées.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="modal-payout-ref">Référence de l&apos;envoi</Label>
+                    <Input
+                      id="modal-payout-ref"
+                      value={payoutRef}
+                      onChange={(e) => {
+                        setPayoutRef(e.target.value)
+                        payoutKeyRef.current = null
+                      }}
+                      placeholder="Ex : CI261224.1530.A12345"
+                      maxLength={200}
+                      className="font-mono"
+                      required
+                    />
+                  </div>
+                )}
+                <DialogFooter>
+                  {(refusing || isManualPayout(payoutTarget)) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busyPayout}
+                      onClick={() => setRefusing(!refusing)}
+                    >
+                      {refusing ? 'Retour' : 'Refuser'}
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    variant={refusing ? 'destructive' : 'default'}
+                    disabled={busyPayout || !(refusing ? refusalReason : payoutRef).trim()}
+                  >
+                    {busyPayout && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {refusing ? "Rendre l'argent au vendeur" : "J'ai envoyé l'argent"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

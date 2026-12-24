@@ -1,4 +1,5 @@
 import type {
+  AppNotification,
   ActionConfirmation,
   ActivateRequestBody,
   ActivateResponse,
@@ -370,6 +371,12 @@ export const v2Auth = {
     v2Fetch<RevokeSessionOutputBody>(`auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }
 
+export const v2Notifications = {
+  list: () => v2Fetch<{ notifications: AppNotification[] | null; unread_count: number }>('notifications'),
+  /** An empty list marks every notification as read. */
+  markRead: (ids: string[]) => v2Fetch<void>('notifications/read', { method: 'POST', body: { ids } }),
+}
+
 export const v2Sellers = {
   me: () => v2Fetch<SellerMeResponse>('sellers/me'),
   updateMe: (body: UpdateSellerMeRequestBody) =>
@@ -630,6 +637,12 @@ export const v2Admin = {
       method: 'POST',
       body,
       idempotencyKey: idempotencyKey ?? createIdempotencyKey(),
+    }),
+  /** Refuses a payout that was not sent: the seller gets the money back in the wallet. */
+  rejectPayout: (payoutId: string, reason: string) =>
+    v2Fetch<ActionConfirmation>(`admin/payouts/${encodeURIComponent(payoutId)}/reject`, {
+      method: 'POST',
+      body: { reason },
     }),
   listAuditLogs: (params?: {
     actor_id?: string

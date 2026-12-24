@@ -30,7 +30,7 @@ import {
   formatDate,
   getErrorMessage,
 } from '@/components/merchant/merchant-kit'
-import { LEDGER_LABELS } from '@/components/shop/v2-labels'
+import { LEDGER_LABELS, PAYOUT_METHOD_LABELS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -42,19 +42,22 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-const DESTINATION_TYPES = [
-  { value: 'mobile_money', label: 'Mobile Money (Airtel / Moov / Orange)' },
-  { value: 'bank_transfer', label: 'Virement bancaire local / international' },
-  { value: 'sepa', label: 'Compte bancaire SEPA (EUR)' },
-  { value: 'interac', label: 'Virement Interac (CAD)' },
-] as const
+/** Accounts that can receive each currency, the most common one first. */
+const PAYOUT_METHODS: Record<CurrencyCode, string[]> = {
+  XAF: ['airtel_money', 'moov_money', 'bank_transfer'],
+  XOF: ['moov_money', 'bank_transfer'],
+  EUR: ['sepa'],
+  CAD: ['interac', 'bank_transfer'],
+  USD: ['bank_transfer'],
+}
 
-const PROVIDERS = [
-  { value: 'airtel_money', label: 'Airtel Money' },
-  { value: 'moov_money', label: 'Moov Money' },
-  { value: 'orange_money', label: 'Orange Money' },
-  { value: 'manual_bank', label: 'Virement bancaire manuel' },
-] as const
+const DESTINATION_FIELDS: Record<string, { label: string; placeholder: string }> = {
+  airtel_money: { label: 'Numéro Airtel Money', placeholder: '+235 66 00 00 00' },
+  moov_money: { label: 'Numéro Moov Money', placeholder: '+235 90 00 00 00' },
+  bank_transfer: { label: 'Banque et numéro de compte', placeholder: 'Nom de la banque, numéro complet' },
+  sepa: { label: 'IBAN', placeholder: 'FR76 3000 4000 0312 3456 7890 143' },
+  interac: { label: 'Adresse e-mail Interac', placeholder: 'vous@exemple.com' },
+}
 
 export default function MerchantFinancesPage() {
   const authStatus = useAuth((s) => s.status)
@@ -68,9 +71,8 @@ export default function MerchantFinancesPage() {
   // Payout form state + idempotency key pinned until fields change or request succeeds
   const [payoutCurrency, setPayoutCurrency] = useState<CurrencyCode>('XAF')
   const [amountInput, setAmountInput] = useState('')
-  const [destinationType, setDestinationType] = useState('mobile_money')
-  const [provider, setProvider] = useState('airtel_money')
-  const [destinationMasked, setDestinationMasked] = useState('')
+  const [destinationType, setDestinationType] = useState('airtel_money')
+  const [destination, setDestination] = useState('')
   const idempotencyKeyRef = useRef<string | null>(null)
   const [submittingPayout, setSubmittingPayout] = useState(false)
 
@@ -132,8 +134,12 @@ export default function MerchantFinancesPage() {
   const handleRequestPayout = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!destinationMasked.trim()) {
-      toast.error('Veuillez renseigner le numéro ou compte de destination.')
+    if (/[*•]/.test(destination)) {
+      toast.error('Écrivez le numéro complet : nous envoyons l\'argent sur ce compte.')
+      return
+    }
+    if (destinationType.endsWith('_money') && destination.replace(/\D/g, '').length < 8) {
+      toast.error('Ce numéro de téléphone est incomplet.')
       return
     }
 
@@ -168,14 +174,13 @@ export default function MerchantFinancesPage() {
           currency: payoutCurrency,
           amount_minor: amountMinor,
           destination_type: destinationType,
-          destination_masked: destinationMasked.trim(),
-          provider,
+          destination_masked: destination.trim(),
         },
         requestKey,
       )
-      toast.success('Demande de retrait enregistrée.')
+      toast.success('Demande envoyée. Vous serez prévenu dès que l\'argent sera parti.')
       setAmountInput('')
-      setDestinationMasked('')
+      setDestination('')
       idempotencyKeyRef.current = null
       await refreshAll(entryCurrencyFilter)
     } catch (err) {
@@ -196,12 +201,13 @@ export default function MerchantFinancesPage() {
   }
 
   const zeroDecimal = isZeroDecimalCurrency(payoutCurrency)
+  const destinationField = DESTINATION_FIELDS[destinationType]
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Portefeuille et versements"
-        subtitle="Soldes multi-devises, écritures du grand livre et demandes de retrait idempotentes."
+        subtitle="Votre argent disponible, vos ventes en attente et vos retraits."
         action={
           <Button
             variant="outline"
@@ -272,20 +278,12 @@ export default function MerchantFinancesPage() {
             )}
           </div>
 
-          {/* Idempotent Payout Request Form */}
           <div className="rounded-xl border border-border bg-card p-6 shadow-soft">
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="font-display text-base font-bold text-foreground">
-                  Demander un retrait
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Chaque demande dispose d'une clé d'idempotence unique pour éviter tout double débit.
-                </p>
-              </div>
-              <span className="rounded-md border border-border bg-secondary/40 px-2 py-1 font-mono text-[10px] text-muted-foreground">
-                Clé idempotente générée automatiquement
-              </span>
+            <div className="mb-4">
+              <h2 className="font-display text-base font-bold text-foreground">Demander un retrait</h2>
+              <p className="text-xs text-muted-foreground">
+                Notre équipe envoie l&apos;argent sur le compte indiqué, puis vous prévient.
+              </p>
             </div>
 
             <form onSubmit={handleRequestPayout} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -294,7 +292,12 @@ export default function MerchantFinancesPage() {
                 <UiSelect
                   value={payoutCurrency}
                   onValueChange={(v) => {
-                    setPayoutCurrency(v as CurrencyCode)
+                    const currency = v as CurrencyCode
+                    setPayoutCurrency(currency)
+                    if (!PAYOUT_METHODS[currency].includes(destinationType)) {
+                      setDestinationType(PAYOUT_METHODS[currency][0])
+                      setDestination('')
+                    }
                     resetIdempotency()
                   }}
                 >
@@ -337,21 +340,22 @@ export default function MerchantFinancesPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Type de destination *</Label>
+                <Label htmlFor="payout-method">Recevoir par *</Label>
                 <UiSelect
                   value={destinationType}
                   onValueChange={(v) => {
                     setDestinationType(v)
+                    setDestination('')
                     resetIdempotency()
                   }}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="payout-method" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {DESTINATION_TYPES.map((dt) => (
-                      <SelectItem key={dt.value} value={dt.value}>
-                        {dt.label}
+                    {PAYOUT_METHODS[payoutCurrency].map((method) => (
+                      <SelectItem key={method} value={method}>
+                        {PAYOUT_METHOD_LABELS[method]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -359,43 +363,23 @@ export default function MerchantFinancesPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Opérateur / Canal</Label>
-                <UiSelect
-                  value={provider}
-                  onValueChange={(v) => {
-                    setProvider(v)
-                    resetIdempotency()
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PROVIDERS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </UiSelect>
-              </div>
-
-              <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
-                <Label htmlFor="payout-dest">Coordonnées de versement (masquées ou référence) *</Label>
+                <Label htmlFor="payout-dest">{destinationField.label} *</Label>
                 <Input
                   id="payout-dest"
-                  value={destinationMasked}
+                  type={destinationType.endsWith('_money') ? 'tel' : 'text'}
+                  value={destination}
+                  maxLength={128}
                   onChange={(e) => {
-                    setDestinationMasked(e.target.value)
+                    setDestination(e.target.value)
                     resetIdempotency()
                   }}
-                  placeholder="Ex : +235 66 ** ** 42 ou FR76 **** 9012"
+                  placeholder={destinationField.placeholder}
                   required
                 />
               </div>
 
-              <div className="flex items-end">
-                <Button type="submit" disabled={submittingPayout} className="w-full gap-2">
+              <div className="sm:col-span-2 lg:col-span-4">
+                <Button type="submit" disabled={submittingPayout} className="w-full gap-2 sm:w-auto">
                   {submittingPayout ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
@@ -412,10 +396,10 @@ export default function MerchantFinancesPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
               <div>
                 <h2 className="font-display text-base font-bold text-foreground">
-                  Écritures du grand livre
+                  Mouvements
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Historique comptable immuable de vos crédits et débits.
+                  Tout ce qui est entré et sorti de votre portefeuille.
                 </p>
               </div>
               <UiSelect
@@ -442,8 +426,8 @@ export default function MerchantFinancesPage() {
             {entries.length === 0 ? (
               <div className="p-8">
                 <EmptyState
-                  title="Aucune écriture enregistrée"
-                  message="Les ventes libérées du séquestre et vos retraits apparaîtront ici."
+                  title="Aucun mouvement"
+                  message="Vos ventes payées et vos retraits apparaîtront ici."
                 />
               </div>
             ) : (
@@ -535,10 +519,9 @@ export default function MerchantFinancesPage() {
                     <tr>
                       <th className="px-5 py-3">Date</th>
                       <th className="px-5 py-3">Destination</th>
-                      <th className="px-5 py-3">Canal</th>
                       <th className="px-5 py-3">Montant</th>
                       <th className="px-5 py-3">Statut</th>
-                      <th className="px-5 py-3">Réf. prestataire</th>
+                      <th className="px-5 py-3">Référence</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -551,9 +534,10 @@ export default function MerchantFinancesPage() {
                           <p className="font-mono text-xs font-medium text-foreground">
                             {p.destination_masked}
                           </p>
-                          <p className="text-[11px] text-muted-foreground">{p.destination_type}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {PAYOUT_METHOD_LABELS[p.destination_type] ?? p.destination_type}
+                          </p>
                         </td>
-                        <td className="px-5 py-3 text-xs text-muted-foreground">{p.provider}</td>
                         <td className="px-5 py-3 font-semibold text-foreground tabular-nums">
                           {formatCurrency(p.amount_minor, p.currency)}
                         </td>
@@ -561,7 +545,7 @@ export default function MerchantFinancesPage() {
                           <StatusBadge status={p.status} />
                         </td>
                         <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
-                          {p.provider_ref || '-'}
+                          {(p.status === 'paid' && p.provider_ref) || '-'}
                         </td>
                       </tr>
                     ))}

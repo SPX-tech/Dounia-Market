@@ -23,7 +23,7 @@ import { NotificationsCenter } from './notifications-center'
 import { useCart, selectItemCount } from '@/stores/cart'
 import { useFavorites, selectFavCount } from '@/stores/favorites'
 import { useAuth } from '@/stores/auth'
-import { useNotifications } from '@/stores/notifications'
+import { selectUnreadConversations, useNotifications } from '@/stores/notifications'
 
 const subscribeNoop = () => () => {}
 function useMounted() {
@@ -60,11 +60,7 @@ export function SiteHeader() {
   const sellerFlag = useAuth((s) => s.isSeller())
   const adminFlag = useAuth((s) => s.isAdmin())
   const primaryRole = useAuth((s) => s.primaryRole())
-  const unreadMessages = useNotifications((s) =>
-    s.items.filter(
-      (n) => (n.kind === 'message' || n.kind === 'offer') && !s.readIds.includes(n.id),
-    ).length,
-  )
+  const unreadMessages = useNotifications(selectUnreadConversations)
 
   const sellHref = mounted && sellerFlag ? '/vendeur' : '/devenir-vendeur'
   const sellLabel = mounted && sellerFlag ? 'Espace vendeur' : 'Déposer une annonce'

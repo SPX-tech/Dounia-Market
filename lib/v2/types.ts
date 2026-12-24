@@ -987,6 +987,16 @@ export interface OfferActionResult {
   message: Message
 }
 
+export interface AppNotification {
+  id: string
+  event: string
+  title: string
+  body: string
+  href: string
+  read: boolean
+  created_at: string
+}
+
 export type RealtimeEventType =
   | 'message.created'
   | 'offer.created'
