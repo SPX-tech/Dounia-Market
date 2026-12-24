@@ -281,7 +281,7 @@ export default function AdminOrders() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
-                      {ord.status === 'pending_payment' && ord.payment_provider !== 'cod' && (
+                      {ord.status === 'pending_payment' && ord.payment_provider === 'manual' && (
                         <Button
                           size="sm"
                           className="h-8 gap-1.5 text-xs"

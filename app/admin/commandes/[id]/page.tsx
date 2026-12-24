@@ -46,6 +46,10 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
   const disputeIdemKeyRef = useRef<string | null>(null)
   const [resolving, setResolving] = useState(false)
 
+  const payment = order?.payment_intent
+  const canConfirmPayment =
+    payment?.provider === 'manual' && !['settled', 'refunded'].includes(payment.status)
+
   const reloadLogs = async () => {
     try {
       const res = await v2Admin.listAuditLogs({ resource_id: id, limit: 20 })
@@ -93,12 +97,13 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
     const key = payIdemKeyRef.current
     setConfirmingPay(true)
     try {
-      const res = await v2Admin.confirmOrderPayment(
+      await v2Admin.confirmOrderPayment(
         id,
         { provider_ref: payRef.trim(), idempotency_key: key },
         key,
       )
-      toast.success(`Paiement confirmé (${res.action}).`)
+      toast.success('Paiement confirmé.')
+      setOrder(await v2Orders.get(id))
       setPayRef('')
       payIdemKeyRef.current = null
       await reloadLogs()
@@ -244,46 +249,48 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
           </div>
 
           <aside className="space-y-6">
-            <form
-              onSubmit={handleConfirmPayment}
-              className="space-y-4 rounded-2xl border border-border bg-card p-5"
-            >
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-accent" />
-                <h2 className="font-sans text-sm font-semibold text-foreground">
-                  Confirmer le paiement manuel
-                </h2>
-              </div>
-              <div className="space-y-1.5">
-                {order?.payment_intent?.buyer_reference && (
-                  <p className="pb-2 text-sm">
-                    Référence donnée par l'acheteur :{' '}
-                    <span className="font-mono font-semibold break-all">
-                      {order.payment_intent.buyer_reference}
-                    </span>
-                  </p>
-                )}
-                <Label htmlFor="detail-pay-ref" className="text-xs">
-                  Référence lue sur le compte
-                </Label>
-                <Input
-                  id="detail-pay-ref"
-                  value={payRef}
-                  onChange={(e) => {
-                    setPayRef(e.target.value)
-                    payIdemKeyRef.current = null
-                  }}
-                  className="font-mono text-xs"
-                  required
-                />
-              </div>
-              <Button type="submit" size="sm" disabled={confirmingPay} className="w-full">
-                {confirmingPay ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : null}
-                Valider le paiement
-              </Button>
-            </form>
+            {canConfirmPayment && (
+              <form
+                onSubmit={handleConfirmPayment}
+                className="space-y-4 rounded-2xl border border-border bg-card p-5"
+              >
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-accent" />
+                  <h2 className="font-sans text-sm font-semibold text-foreground">
+                    Confirmer le paiement manuel
+                  </h2>
+                </div>
+                <div className="space-y-1.5">
+                  {payment.buyer_reference && (
+                    <p className="pb-2 text-sm">
+                      Référence donnée par l'acheteur :{' '}
+                      <span className="font-mono font-semibold break-all">
+                        {payment.buyer_reference}
+                      </span>
+                    </p>
+                  )}
+                  <Label htmlFor="detail-pay-ref" className="text-xs">
+                    Référence lue sur le compte
+                  </Label>
+                  <Input
+                    id="detail-pay-ref"
+                    value={payRef}
+                    onChange={(e) => {
+                      setPayRef(e.target.value)
+                      payIdemKeyRef.current = null
+                    }}
+                    className="font-mono text-xs"
+                    required
+                  />
+                </div>
+                <Button type="submit" size="sm" disabled={confirmingPay} className="w-full">
+                  {confirmingPay ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Valider le paiement
+                </Button>
+              </form>
+            )}
 
             <form
               onSubmit={handleResolveDispute}
