@@ -37,6 +37,7 @@ import {
   getErrorMessage,
   parseDeliveryAddress,
 } from '@/components/merchant/merchant-kit'
+import { CourierPanel } from '@/components/merchant/courier-panel'
 import { ReturnDecision } from '@/components/merchant/return-decision'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -346,6 +347,14 @@ export default function MerchantOrderDetailPage() {
                 </Button>
               </div>
             </form>
+          )}
+
+          {!pickup && (
+            <CourierPanel
+              sub={suborder}
+              open={canHandOver}
+              onChange={(courier) => setSuborder((prev) => (prev ? { ...prev, courier } : prev))}
+            />
           )}
 
           <ReturnDecision

@@ -46,6 +46,10 @@ const FAQ = [
     a: "Dès que l'acheteur donne son code PIN ou confirme la réception, l'argent arrive sur le solde du vendeur. Il demande ensuite un retrait vers Airtel Money, Moov Money ou un compte bancaire.",
   },
   {
+    q: 'Je vends : puis-je confier le colis à un livreur ?',
+    a: "Oui. Sur la page de la vente, choisissez Confier à un livreur et envoyez-lui le lien. Il se connecte, voit l'adresse et le montant à encaisser, puis saisit le code PIN de l'acheteur. Vous pouvez reprendre la livraison tant qu'elle n'est pas terminée. Sa course et l'argent encaissé se règlent directement entre vous.",
+  },
+  {
     q: 'Que veut dire vendeur vérifié ?',
     a: "Notre équipe a contrôlé les informations du vendeur. C'est facultatif : un vendeur sans badge peut être tout aussi sérieux, regardez aussi ses avis.",
   },

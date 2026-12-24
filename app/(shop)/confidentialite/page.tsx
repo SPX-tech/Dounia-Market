@@ -26,6 +26,7 @@ const SECTIONS: LegalSection[] = [
     title: 'Qui peut les voir',
     body: [
       "Le vendeur voit le nom, le téléphone et l'adresse de livraison des commandes qu'il doit remettre. L'acheteur voit le nom et la ville du vendeur. Vos avis sont publics.",
+      "Si le vendeur confie le colis à un livreur, celui-ci voit le nom, le téléphone et l'adresse de l'acheteur jusqu'à la fin de la livraison, ainsi que le téléphone du vendeur. L'acheteur et le vendeur voient le nom et le téléphone du livreur.",
       "Si vous payez en ligne, la page de paiement est celle de Kadryza. Nous lui donnons le montant et la référence de la commande. Votre numéro Airtel Money ou Moov Money est saisi chez eux.",
       "L'entreprise qui héberge le site et celle qui envoie nos e-mails traitent ces informations pour nous.",
     ],

@@ -71,6 +71,9 @@ export const SUBORDER_STATUS_META: Record<
   refunded: { label: 'Remboursée', tone: 'danger' },
 }
 
+/** A courier has nothing left to do for these. */
+export const DELIVERY_OVER_STATUSES = new Set(['completed', 'cancelled', 'refunded'])
+
 export const ESCROW_STATUS_META: Record<
   string,
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }

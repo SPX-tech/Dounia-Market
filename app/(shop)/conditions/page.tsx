@@ -40,6 +40,7 @@ const SECTIONS: LegalSection[] = [
     title: '5. La remise et le code PIN',
     body: [
       "Chaque commande a un code PIN à 6 chiffres. Vérifiez l'article, puis donnez le code au vendeur ou au livreur. Donner le code, ou confirmer la réception sur le site, veut dire que vous avez reçu l'article et qu'il vous convient.",
+      "Le vendeur peut confier le colis à un livreur de son choix. Il reste responsable du colis jusqu'à la remise, et règle directement avec le livreur sa course et l'argent encaissé.",
       'Ne donnez jamais ce code avant la remise, ni par téléphone.',
     ],
   },

@@ -423,6 +423,24 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                       />
                     </div>
 
+                    {canConfirm && sub.courier && (
+                      <p className="text-sm">
+                        <span className="text-muted-foreground">Votre livreur : </span>
+                        <span className="font-medium">{sub.courier.name}</span>
+                        {sub.courier.phone && (
+                          <>
+                            {', '}
+                            <a
+                              href={`tel:${sub.courier.phone}`}
+                              className="font-mono font-medium text-accent hover:underline"
+                            >
+                              {sub.courier.phone}
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    )}
+
                     {canConfirm && <HandoffPin suborderId={sub.id} cash={cash} />}
 
                     <div>
