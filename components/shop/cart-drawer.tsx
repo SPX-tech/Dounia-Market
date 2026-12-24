@@ -47,7 +47,7 @@ export function CartDrawer() {
             </div>
             <p className="font-display text-lg font-semibold">Votre panier est vide</p>
             <p className="max-w-xs text-sm text-muted-foreground">
-              Parcourez le catalogue et composez la commande qui fera plaisir a vos proches.
+              Parcourez le catalogue et ajoutez les articles qui vous plaisent.
             </p>
             <Button asChild className="mt-2" onClick={close}>
               <Link href="/catalogue">Parcourir le catalogue</Link>
@@ -92,7 +92,7 @@ export function CartDrawer() {
                             className="border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[10px] text-emerald-700 dark:text-emerald-400"
                           >
                             <Tag className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
-                            Offre acceptee
+                            Prix négocié appliqué
                           </Badge>
                         )}
                       </div>
@@ -101,7 +101,7 @@ export function CartDrawer() {
                           <button
                             type="button"
                             disabled={loading}
-                            aria-label="Reduire la quantite"
+                            aria-label="Réduire la quantité"
                             className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40"
                             onClick={() => handleAction(() => decrement(item.listingId))}
                           >
@@ -116,7 +116,7 @@ export function CartDrawer() {
                               loading ||
                               (item.stockQty !== undefined && item.qty >= item.stockQty)
                             }
-                            aria-label="Augmenter la quantite"
+                            aria-label="Augmenter la quantité"
                             className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40"
                             onClick={() => handleAction(() => increment(item.listingId))}
                           >

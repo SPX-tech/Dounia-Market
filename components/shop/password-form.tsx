@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { KeyRound, Loader2 } from '@/components/icons'
+import { Loader2 } from '@/components/icons'
 import { toast } from 'sonner'
 import { V2ApiError, v2Auth } from '@/lib/v2/client'
 import { useCodeChannels } from '@/lib/v2/use-code-channels'
@@ -51,16 +51,11 @@ export function PasswordForm({ onChanged }: { onChanged: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-border bg-card p-6">
-      <div className="flex items-start gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-          <KeyRound className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-sans text-lg font-semibold">Mot de passe</h2>
-          <p className="text-xs text-muted-foreground">
-            Vos autres appareils seront déconnectés après le changement.
-          </p>
-        </div>
+      <div>
+        <h2 className="font-sans text-lg font-semibold">Mot de passe</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          Vos autres appareils seront déconnectés après le changement.
+        </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">

@@ -15,7 +15,7 @@ import {
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { V2ApiError, createIdempotencyKey, v2Admin } from '@/lib/v2/client'
-import { PAYOUT_METHOD_LABELS } from '@/components/shop/v2-labels'
+import { PAYOUT_METHOD_LABELS, getSellerLevelLabel } from '@/components/shop/v2-labels'
 import type {
   AdminDisputeSummary,
   AdminPayoutSummary,
@@ -29,6 +29,9 @@ import {
   PageHeader,
   StatusBadge,
   formatDate,
+  getActorLabel,
+  getAuditActionLabel,
+  getResourceLabel,
   formatMoney,
   getErrorMessage,
   shortId,
@@ -91,7 +94,7 @@ function AdminFinancesInner() {
 
   // Dispute modal
   const [disputeTarget, setDisputeTarget] = useState<AdminDisputeSummary | null>(null)
-  const [decision, setDecision] = useState<DisputeDecision>('release_to_seller')
+  const [decision, setDecision] = useState<DisputeDecision | ''>('')
   const [disputeNote, setDisputeNote] = useState('')
   const disputeKeyRef = useRef<string | null>(null)
   const [busyDispute, setBusyDispute] = useState(false)
@@ -176,7 +179,7 @@ function AdminFinancesInner() {
 
   const handleResolveDispute = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!disputeTarget) return
+    if (!disputeTarget || !decision) return
     if (!disputeKeyRef.current) disputeKeyRef.current = createIdempotencyKey()
     const key = disputeKeyRef.current
     setBusyDispute(true)
@@ -190,13 +193,13 @@ function AdminFinancesInner() {
         },
         key,
       )
-      toast.success(`Litige arbitré pour ${disputeTarget.order_reference}.`)
+      toast.success(`Litige tranché pour ${disputeTarget.order_reference}.`)
       setDisputeTarget(null)
       setDisputeNote('')
       disputeKeyRef.current = null
       await refreshAll(disputeFilter, payoutFilter, filterAction, filterResourceType)
     } catch (err) {
-      toast.error(getErrorMessage(err, "Échec de l'arbitrage."))
+      toast.error(getErrorMessage(err, "La décision n'a pas pu être enregistrée."))
     } finally {
       setBusyDispute(false)
     }
@@ -261,7 +264,7 @@ function AdminFinancesInner() {
         <TabsList className="mb-5 w-full justify-start overflow-x-auto sm:w-fit">
           <TabsTrigger value="disputes" className="gap-1.5">
             <Scale className="h-4 w-4" aria-hidden="true" />
-            Litiges & Séquestres ({disputes.length})
+            Litiges ({disputes.length})
           </TabsTrigger>
           <TabsTrigger value="payouts" className="gap-1.5">
             <Banknote className="h-4 w-4" aria-hidden="true" />
@@ -273,7 +276,7 @@ function AdminFinancesInner() {
           </TabsTrigger>
           <TabsTrigger value="audit" className="gap-1.5">
             <ScrollText className="h-4 w-4" aria-hidden="true" />
-            Journal d'audit ({logs.length})
+            Journal ({logs.length})
           </TabsTrigger>
         </TabsList>
 
@@ -291,11 +294,11 @@ function AdminFinancesInner() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="frozen_dispute">Litiges gelés</SelectItem>
-                <SelectItem value="held">En séquestre</SelectItem>
+                <SelectItem value="held">Argent bloqué</SelectItem>
                 <SelectItem value="releasable">Libérables</SelectItem>
                 <SelectItem value="refunded">Remboursés</SelectItem>
                 <SelectItem value="paid_out">Versés</SelectItem>
-                <SelectItem value="all">Tous les séquestres</SelectItem>
+                <SelectItem value="all">Toutes les ventes</SelectItem>
               </SelectContent>
             </UiSelect>
           </div>
@@ -304,18 +307,18 @@ function AdminFinancesInner() {
             <LoadingRows rows={5} />
           ) : disputes.length === 0 ? (
             <EmptyState
-              title="Aucun dossier séquestre"
-              hint="Aucun litige ou séquestre ne correspond à ce filtre."
+              title="Aucun dossier"
+              hint="Rien ne correspond à ce filtre."
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Commande</th>
                     <th className="px-4 py-3 font-medium">Acheteur / Vendeur</th>
                     <th className="px-4 py-3 font-medium">Montant</th>
-                    <th className="px-4 py-3 font-medium">Séquestre</th>
+                    <th className="px-4 py-3 font-medium">Argent</th>
                     <th className="px-4 py-3 font-medium">Mis à jour</th>
                     <th className="px-4 py-3 text-right font-medium">Action</th>
                   </tr>
@@ -332,15 +335,16 @@ function AdminFinancesInner() {
                       <td className="px-4 py-3 text-xs">
                         <p className="font-medium text-foreground">{d.buyer_name}</p>
                         <p className="text-muted-foreground">
-                          vs {d.seller_name} ({d.store_name})
+                          chez {d.seller_name} ({d.store_name})
                         </p>
+                        {d.reason && <p className="mt-1 line-clamp-2 max-w-xs">« {d.reason} »</p>}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs tabular-nums">
                         <p className="font-semibold text-foreground">
                           {formatMoney(d.gross_minor, d.currency)}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          Net: {formatMoney(d.seller_net_minor, d.currency)}
+                          Part du vendeur : {formatMoney(d.seller_net_minor, d.currency)}
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -355,12 +359,12 @@ function AdminFinancesInner() {
                             size="sm"
                             onClick={() => {
                               setDisputeTarget(d)
-                              setDecision('release_to_seller')
+                              setDecision('')
                               setDisputeNote('')
                               disputeKeyRef.current = null
                             }}
                           >
-                            Arbitrer
+                            Trancher
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">-</span>
@@ -404,7 +408,7 @@ function AdminFinancesInner() {
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Vendeur</th>
@@ -420,7 +424,7 @@ function AdminFinancesInner() {
                     <tr key={p.id} className="hover:bg-[#F6F7F5]/60 dark:hover:bg-secondary/30">
                       <td className="px-4 py-3 text-xs">
                         <p className="font-medium text-foreground">{p.seller_name}</p>
-                        <p className="text-muted-foreground">Palier {p.seller_tier}</p>
+                        <p className="text-muted-foreground">{getSellerLevelLabel(p.seller_tier)}</p>
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <p className="font-medium text-foreground">
@@ -498,7 +502,7 @@ function AdminFinancesInner() {
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Acheteur</th>
@@ -572,14 +576,14 @@ function AdminFinancesInner() {
                 aria-hidden="true"
               />
               <Input
-                placeholder="Action (ex: user.roles_updated)"
+                placeholder="Action, par exemple payout.confirmed"
                 value={filterAction}
                 onChange={(e) => setFilterAction(e.target.value)}
                 className="bg-[#F6F7F5] pl-9 text-xs dark:bg-secondary/60"
               />
             </div>
             <Input
-              placeholder="Type ressource (ex: user, order)"
+              placeholder="Type, par exemple order"
               value={filterResourceType}
               onChange={(e) => setFilterResourceType(e.target.value)}
               className="bg-[#F6F7F5] text-xs dark:bg-secondary/60"
@@ -592,10 +596,10 @@ function AdminFinancesInner() {
           {loading ? (
             <LoadingRows rows={6} />
           ) : logs.length === 0 ? (
-            <EmptyState title="Aucune entrée d'audit" hint="Modifiez les filtres ou actualisez." />
+            <EmptyState title="Rien dans le journal" hint="Modifiez les filtres ou actualisez." />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">ID</th>
@@ -615,15 +619,15 @@ function AdminFinancesInner() {
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         {formatDate(entry.created_at)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">
-                        {entry.action}
+                      <td className="px-4 py-3 text-xs font-medium text-foreground">
+                        {getAuditActionLabel(entry.action)}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {entry.actor_role || 'system'}
+                        {getActorLabel(entry.actor_role)}
                         {entry.actor_id ? ` (${shortId(entry.actor_id)})` : ''}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {entry.resource_type}
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {getResourceLabel(entry.resource_type)}
                         {entry.resource_id ? `: ${shortId(entry.resource_id, 12)}` : ''}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -632,8 +636,8 @@ function AdminFinancesInner() {
                           size="icon"
                           className="h-8 w-8"
                           onClick={() => setSelectedLog(entry)}
-                          aria-label="Inspecter les métadonnées"
-                          title="Inspecter les métadonnées"
+                          aria-label="Voir le détail"
+                          title="Voir le détail"
                         >
                           <Eye className="h-4 w-4" aria-hidden="true" />
                         </Button>
@@ -651,15 +655,23 @@ function AdminFinancesInner() {
       <Dialog open={Boolean(disputeTarget)} onOpenChange={(o) => !o && setDisputeTarget(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-sans">Arbitrer le litige séquestre</DialogTitle>
+            <DialogTitle className="font-sans">Trancher le litige</DialogTitle>
             <DialogDescription>
               Commande {disputeTarget?.order_reference} |{' '}
               {disputeTarget ? formatMoney(disputeTarget.gross_minor, disputeTarget.currency) : ''}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleResolveDispute} className="space-y-4">
+            {disputeTarget?.reason && (
+              <div className="text-sm">
+                <p className="text-muted-foreground">{disputeTarget.buyer_name} écrit :</p>
+                <p className="mt-1 max-h-40 overflow-y-auto break-words whitespace-pre-wrap">
+                  {disputeTarget.reason}
+                </p>
+              </div>
+            )}
             <div className="space-y-1.5">
-              <Label>Décision irréversible *</Label>
+              <Label htmlFor="dispute-decision">Décision (définitive)</Label>
               <UiSelect
                 value={decision}
                 onValueChange={(v) => {
@@ -667,32 +679,32 @@ function AdminFinancesInner() {
                   disputeKeyRef.current = null
                 }}
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
+                <SelectTrigger id="dispute-decision" className="w-full">
+                  <SelectValue placeholder="Choisir" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="release_to_seller">Libérer les fonds au vendeur</SelectItem>
-                  <SelectItem value="refund_buyer">Rembourser intégralement l'acheteur</SelectItem>
+                  <SelectItem value="release_to_seller">Payer le vendeur</SelectItem>
+                  <SelectItem value="refund_buyer">Rembourser l'acheteur</SelectItem>
                 </SelectContent>
               </UiSelect>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="modal-dispute-note">Note interne d'arbitrage</Label>
+              <Label htmlFor="modal-dispute-note">Raison (facultatif)</Label>
               <Textarea
                 id="modal-dispute-note"
                 rows={3}
                 value={disputeNote}
                 onChange={(e) => setDisputeNote(e.target.value)}
-                placeholder="Preuves vérifiées et justification..."
+                placeholder="Ce que vous avez vérifié"
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDisputeTarget(null)}>
                 Annuler
               </Button>
-              <Button type="submit" disabled={busyDispute} className="gap-1.5">
+              <Button type="submit" disabled={busyDispute || !decision} className="gap-1.5">
                 {busyDispute && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                Confirmer l'arbitrage
+                Enregistrer la décision
               </Button>
             </DialogFooter>
           </form>
@@ -823,7 +835,9 @@ function AdminFinancesInner() {
       <Dialog open={Boolean(selectedLog)} onOpenChange={(open) => !open && setSelectedLog(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-mono text-base">{selectedLog?.action}</DialogTitle>
+            <DialogTitle className="text-base">
+              {selectedLog && getAuditActionLabel(selectedLog.action)}
+            </DialogTitle>
             <DialogDescription>
               Entrée #{selectedLog?.id} | {formatDate(selectedLog?.created_at)}
             </DialogDescription>

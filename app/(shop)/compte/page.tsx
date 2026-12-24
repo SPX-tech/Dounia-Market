@@ -53,52 +53,52 @@ export default function ComptePage() {
       href: '/compte/commandes',
       icon: Package,
       title: 'Mes commandes',
-      desc: 'Suivi, code PIN de remise, litiges et avis',
+      desc: 'Suivi, code PIN, litiges et avis',
     },
     {
       href: '/messages',
       icon: MessageSquare,
       title: 'Messages et offres',
-      desc: 'Discussions en direct et négociation de prix',
+      desc: 'Vos discussions et les prix proposés',
     },
     {
       href: '/favoris',
       icon: Heart,
       title: 'Mes favoris',
-      desc: 'Annonces sauvegardées pour plus tard',
+      desc: 'Les annonces mises de côté',
     },
     {
       href: '/compte/profil',
       icon: User2,
-      title: 'Profil et sessions',
-      desc: 'Informations personnelles et appareils connectés',
+      title: 'Profil et sécurité',
+      desc: 'Nom, mot de passe et appareils connectés',
     },
     {
       href: '/compte/adresses',
       icon: MapPin,
       title: 'Mes adresses',
-      desc: 'Gérez vos adresses de livraison',
+      desc: 'Où recevoir vos commandes',
     },
     sellerFlag
       ? {
           href: '/vendeur',
           icon: Store,
-          title: 'Espace Vendeur',
-          desc: 'Annonces, commandes, portefeuille et versements',
+          title: 'Espace vendeur',
+          desc: 'Annonces, ventes et retraits',
         }
       : {
           href: '/devenir-vendeur',
           icon: Store,
-          title: 'Vendre sur Dounia',
-          desc: 'Activez votre espace vendeur en un clic',
+          title: 'Vendre un article',
+          desc: 'Gratuit et immédiat',
         },
     ...(adminFlag
       ? [
           {
             href: '/admin',
             icon: Shield,
-            title: 'Back-office',
-            desc: 'Clients, vendeurs, KYC, litiges et paiements',
+            title: 'Administration',
+            desc: 'Clients, vendeurs, litiges et paiements',
           },
         ]
       : []),
@@ -126,7 +126,7 @@ export default function ComptePage() {
             </Badge>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
-            Gérez vos commandes, vos messages, votre profil et vos sessions actives.
+            Vos achats, vos messages et vos réglages.
           </p>
         </div>
         <Button variant="outline" onClick={handleLogout} className="gap-2 rounded-full">
@@ -142,9 +142,7 @@ export default function ComptePage() {
             href={href}
             className="group flex items-center gap-4 rounded-2xl bg-[#F6F7F5] p-5 transition-colors hover:bg-[#EEF0EC] dark:bg-secondary/60 dark:hover:bg-secondary"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-              <Icon className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <Icon className="h-6 w-6 shrink-0 text-accent" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-foreground">{title}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{desc}</p>

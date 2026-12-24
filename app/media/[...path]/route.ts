@@ -63,14 +63,14 @@ async function handleMediaProxy(
     if (req.signal.aborted) {
       return new Response(null, { status: 499 })
     }
-    return problemResponse(502, 'Bad Gateway', 'Impossible de recuperer le fichier media.')
+    return problemResponse(502, 'Bad Gateway', 'Impossible de récupérer la photo.')
   }
 
   if (!upstream.ok && upstream.status !== 304) {
     return problemResponse(
       upstream.status,
       upstream.statusText || 'Media Error',
-      upstream.status === 404 ? 'Media introuvable.' : `Erreur media HTTP ${upstream.status}.`,
+      upstream.status === 404 ? 'Photo introuvable.' : `Erreur media HTTP ${upstream.status}.`,
     )
   }
 

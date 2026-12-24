@@ -13,8 +13,10 @@ import {
   StatusBadge,
   formatDate,
   getErrorMessage,
+  getResourceLabel,
   shortId,
 } from '@/components/admin/admin-kit'
+import { REPORT_REASON_LABELS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -185,7 +187,7 @@ export default function AdminReportsPage() {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
               <tr>
                 <th className="px-4 py-3 font-medium">Cible</th>
@@ -200,14 +202,14 @@ export default function AdminReportsPage() {
               {reports.map((report) => (
                 <tr key={report.id} className="hover:bg-[#F6F7F5]/60 dark:hover:bg-secondary/30">
                   <td className="px-4 py-3">
-                    <p className="text-xs font-semibold uppercase text-foreground">
-                      {report.target_type}
+                    <p className="text-xs font-semibold text-foreground">
+                      {getResourceLabel(report.target_type)}
                     </p>
                     <p className="font-mono text-[11px] text-muted-foreground">
                       {shortId(report.target_id, 12)}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-xs font-medium text-foreground">{report.reason}</td>
+                  <td className="px-4 py-3 text-xs font-medium text-foreground">{REPORT_REASON_LABELS[report.reason] ?? report.reason}</td>
                   <td className="max-w-xs px-4 py-3 text-xs text-muted-foreground">
                     <p className="line-clamp-2">{report.details || '-'}</p>
                   </td>
@@ -234,7 +236,7 @@ export default function AdminReportsPage() {
           <DialogHeader>
             <DialogTitle className="font-sans">Traiter le signalement</DialogTitle>
             <DialogDescription>
-              Cible: {resolving?.target_type} ({resolving?.target_id})
+              {getResourceLabel(resolving?.target_type)} {resolving?.target_id}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleResolve} className="space-y-4">

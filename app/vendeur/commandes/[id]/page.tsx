@@ -96,7 +96,7 @@ export default function MerchantOrderDetailPage() {
             setTrackingCode(found.tracking_code)
           }
         } else {
-          toast.error(getErrorMessage(ordersRes.reason, 'Impossible de charger la sous-commande.'))
+          toast.error(getErrorMessage(ordersRes.reason, 'Impossible de charger la commande.'))
         }
         if (escrowRes.status === 'fulfilled') {
           setEscrow(escrowRes.value)
@@ -179,7 +179,7 @@ export default function MerchantOrderDetailPage() {
           : prev,
       )
       if (nextStatus === 'shipped') await refreshAfterChange(updated)
-      toast.success('Statut de la sous-commande mis à jour.')
+      toast.success('Commande mise à jour.')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Erreur lors de la mise à jour du statut.'))
     } finally {
@@ -198,9 +198,9 @@ export default function MerchantOrderDetailPage() {
   if (!suborder) {
     return (
       <div className="mx-auto max-w-4xl space-y-4 py-12 text-center">
-        <h2 className="font-display text-xl font-bold text-foreground">Sous-commande introuvable</h2>
+        <h2 className="font-display text-xl font-bold text-foreground">Commande introuvable</h2>
         <p className="text-sm text-muted-foreground">
-          Cette sous-commande n'existe pas ou n'est pas rattachée à votre compte vendeur.
+          Cette commande n'existe pas ou ne vous est pas destinée.
         </p>
         <Button asChild variant="outline">
           <Link href="/vendeur/commandes">Retour aux commandes</Link>

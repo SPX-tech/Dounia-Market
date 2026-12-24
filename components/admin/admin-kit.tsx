@@ -45,6 +45,57 @@ export function getInitials(displayName?: string | null, fallback = 'A'): string
   return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase() || fallback
 }
 
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'dispute.resolved': 'Litige tranché',
+  'escrow.dispute_opened': 'Litige ouvert',
+  'listing.moderated': 'Annonce contrôlée',
+  'order.payment_confirmed': 'Paiement confirmé',
+  'payment.received_for_closed_order': 'Argent reçu pour une commande annulée',
+  'payment.refund_unmatched': 'Remboursement sans commande correspondante',
+  'payout.confirmed': 'Retrait versé',
+  'payout.rejected': 'Retrait refusé',
+  'refund.sent': 'Remboursement envoyé',
+  'report.triaged': 'Signalement traité',
+  'seller.tier_reviewed': 'Demande de vérification traitée',
+  'seller.upgrade_requested': 'Vérification demandée',
+  'suborder.cancelled_by_seller': 'Vente annulée par le vendeur',
+  'user.roles_updated': 'Rôles modifiés',
+  'user.status_updated': 'Compte suspendu ou réactivé',
+}
+
+export function getAuditActionLabel(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: 'Direction',
+  admin: 'Admin',
+  seller: 'Vendeur',
+  buyer: 'Acheteur',
+}
+
+const RESOURCE_LABELS: Record<string, string> = {
+  escrow_hold: 'Vente',
+  listing: 'Annonce',
+  message: 'Message',
+  order: 'Commande',
+  payout: 'Retrait',
+  refund: 'Remboursement',
+  report: 'Signalement',
+  seller_profile: 'Vendeur',
+  suborder: 'Vente',
+  user: 'Compte',
+}
+
+/** Who did it: a role, or the site itself. */
+export function getActorLabel(role?: string | null): string {
+  return role ? (ROLE_LABELS[role] ?? role) : 'Automatique'
+}
+
+export function getResourceLabel(type?: string | null): string {
+  return type ? (RESOURCE_LABELS[type] ?? type) : '-'
+}
+
 export function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof V2ApiError) return err.message || fallback
   if (err instanceof Error && err.message) return err.message
@@ -170,7 +221,6 @@ const STATUS_STYLES: Record<string, string> = {
   draft: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
   dismissed: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
   unverified: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
-  none: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
   sold: 'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20',
   banned: 'bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-500/20',
   rejected: 'bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-500/20',
@@ -210,13 +260,12 @@ const STATUS_LABELS: Record<string, string> = {
   processing: 'Traitement',
   ready_for_pickup: 'Prête au retrait',
   shipped: 'Expédiée',
-  held: 'En séquestre',
+  held: 'Argent bloqué',
   suspended: 'Suspendu',
   paused: 'En pause',
   draft: 'Brouillon',
   dismissed: 'Classé sans suite',
   unverified: 'Non vérifié',
-  none: 'Non vérifié',
   sold: 'Vendue',
   banned: 'Banni',
   rejected: 'Rejeté',
@@ -243,36 +292,19 @@ export function StatusBadge({ status, label }: { status?: string | null; label?:
 }
 
 export function RoleBadge({ role }: { role: string }) {
-  const map: Record<string, { label: string; style: string }> = {
-    super_admin: {
-      label: 'Direction',
-      style: 'border-[#C9872B]/30 bg-[#C9872B]/10 text-[#96611A] dark:text-[#E5B05C]',
-    },
-    admin: {
-      label: 'Admin',
-      style: 'border-accent/25 bg-accent/10 text-accent',
-    },
-    seller: {
-      label: 'Vendeur',
-      style: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-300',
-    },
-    buyer: {
-      label: 'Acheteur',
-      style: 'border-border bg-secondary text-secondary-foreground',
-    },
-  }
-  const info = map[role] ?? {
-    label: role,
-    style: 'border-border bg-secondary text-secondary-foreground',
+  const styles: Record<string, string> = {
+    super_admin: 'border-[#C9872B]/30 bg-[#C9872B]/10 text-[#96611A] dark:text-[#E5B05C]',
+    admin: 'border-accent/25 bg-accent/10 text-accent',
+    seller: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-300',
   }
   return (
     <span
       className={cn(
         'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide',
-        info.style,
+        styles[role] ?? 'border-border bg-secondary text-secondary-foreground',
       )}
     >
-      {info.label}
+      {getActorLabel(role)}
     </span>
   )
 }

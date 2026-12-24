@@ -318,7 +318,7 @@ function MessagesContent() {
       setMessages((prev) => dedupeMessages([...prev, msg]))
       setComposerText('')
       if (msg.redacted) {
-        toast.info('Certaines coordonnees externes ont ete masquees pour votre securite.')
+        toast.info('Nous avons masqué des coordonnées : avant le paiement, échangez seulement ici.')
       }
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40)
       void loadConversations()
@@ -337,7 +337,7 @@ function MessagesContent() {
     try {
       amountMinor = parseMajorToMinor(offerAmount, currency)
       if (amountMinor <= 0) {
-        toast.error("Le montant de l'offre doit etre superieur a 0.")
+        toast.error("Le montant de l'offre doit être supérieur à 0.")
         return
       }
     } catch (err) {
@@ -355,7 +355,7 @@ function MessagesContent() {
       setOffersById((prev) => ({ ...prev, [res.offer.id]: res.offer }))
       setMessages((prev) => dedupeMessages([...prev, res.message]))
       setOfferAmount('')
-      toast.success('Offre envoyee')
+      toast.success('Offre envoyée')
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40)
       void loadConversations()
     } catch (err) {
@@ -371,7 +371,7 @@ function MessagesContent() {
       const res = await v2Chat.acceptOffer(offerId)
       setOffersById((prev) => ({ ...prev, [res.offer.id]: res.offer }))
       setMessages((prev) => dedupeMessages([...prev, res.message]))
-      toast.success('Offre acceptee ! Le prix negocie est applique au panier.')
+      toast.success("Offre acceptée. L'article est dans votre panier au prix négocié.")
       void refreshCart()
       void loadConversations()
     } catch (err) {
@@ -387,7 +387,7 @@ function MessagesContent() {
       const res = await v2Chat.declineOffer(offerId)
       setOffersById((prev) => ({ ...prev, [res.offer.id]: res.offer }))
       setMessages((prev) => dedupeMessages([...prev, res.message]))
-      toast.success('Offre refusee')
+      toast.success('Offre refusée')
       void loadConversations()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Impossible de refuser.')
@@ -424,7 +424,7 @@ function MessagesContent() {
       setMessages((prev) => dedupeMessages([...prev, res.message]))
       setCounterTargetOfferId(null)
       setCounterAmount('')
-      toast.success('Contre-offre envoyee')
+      toast.success('Contre-offre envoyée')
       void loadConversations()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Contre-offre impossible.')
@@ -530,7 +530,7 @@ function MessagesContent() {
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight">Messages et offres</h1>
             <p className="text-xs text-muted-foreground">
-              Negociez directement avec les vendeurs et acheteurs sous protection Dounia Market.
+              Posez vos questions et négociez le prix avec le vendeur ou l'acheteur.
             </p>
           </div>
           <span
@@ -546,7 +546,7 @@ function MessagesContent() {
             ) : (
               <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            {sseConnected ? 'Temps reel actif' : 'Synchronisation...'}
+            {sseConnected ? 'En direct' : 'Synchronisation...'}
           </span>
         </div>
 
@@ -633,7 +633,7 @@ function MessagesContent() {
             {!activeConv ? (
               <div className="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
                 <MessageSquare className="h-9 w-9 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-                <p className="mt-3 font-semibold">Selectionnez une conversation</p>
+                <p className="mt-3 font-semibold">Choisissez une conversation</p>
               </div>
             ) : (
               <>
@@ -765,11 +765,11 @@ function MessagesContent() {
                                     )}
                                   >
                                     {status === 'accepted'
-                                      ? 'Acceptee'
+                                      ? 'Acceptée'
                                       : status === 'declined'
-                                        ? 'Refusee'
+                                        ? 'Refusée'
                                         : status === 'superseded'
-                                          ? 'Cloturee'
+                                          ? 'Remplacée'
                                           : 'En attente'}
                                   </Badge>
                                 </div>
@@ -824,7 +824,7 @@ function MessagesContent() {
                                     className="bg-accent text-accent-foreground hover:bg-accent/90"
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                    Passer commande au prix accepte
+                                    Commander à ce prix
                                   </Button>
                                 )}
                               </div>
@@ -918,7 +918,7 @@ function MessagesContent() {
                   <Input
                     value={composerText}
                     onChange={(e) => setComposerText(e.target.value)}
-                    placeholder="Ecrire un message securise..."
+                    placeholder="Écrire un message"
                     aria-label="Message"
                     className="h-10 flex-1"
                   />
@@ -963,7 +963,7 @@ function MessagesContent() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="counter-qty">Quantite</Label>
+                <Label htmlFor="counter-qty">Quantité</Label>
                 <Input
                   id="counter-qty"
                   type="number"
@@ -998,7 +998,7 @@ function MessagesContent() {
           <DialogHeader>
             <DialogTitle>Signaler ce message</DialogTitle>
             <DialogDescription>
-              Notre equipe de moderation examinera cet echange rapidement.
+              Notre équipe examinera cet échange.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleReportMessage} className="space-y-4">
@@ -1006,7 +1006,7 @@ function MessagesContent() {
               rows={3}
               value={reportDetails}
               onChange={(e) => setReportDetails(e.target.value)}
-              placeholder="Precisez pourquoi ce message pose probleme."
+              placeholder="Précisez pourquoi ce message pose problème."
             />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setReportTargetMsg(null)}>

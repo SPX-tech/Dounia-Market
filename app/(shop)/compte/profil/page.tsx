@@ -9,7 +9,6 @@ import {
   Laptop,
   Loader2,
   LogOut,
-  ShieldCheck,
   Trash2,
 } from '@/components/icons'
 import { toast } from 'sonner'
@@ -26,7 +25,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 type FormValues = {
   display_name: string
-  avatar_url: string
 }
 
 export default function ProfilPage() {
@@ -47,14 +45,13 @@ export default function ProfilPage() {
     reset,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
-    defaultValues: { display_name: '', avatar_url: '' },
+    defaultValues: { display_name: '' },
   })
 
   useEffect(() => {
     if (user) {
       reset({
         display_name: user.display_name || '',
-        avatar_url: user.avatar_url || '',
       })
     }
   }, [user, reset])
@@ -82,7 +79,6 @@ export default function ProfilPage() {
     setSaving(true)
     const res = await updateProfile({
       display_name: values.display_name.trim(),
-      avatar_url: values.avatar_url.trim() || undefined,
     })
     setSaving(false)
     if (res.success) {
@@ -98,9 +94,9 @@ export default function ProfilPage() {
     try {
       await v2Auth.revokeSession(sessionId)
       setSessions((prev) => prev.filter((s) => s.id !== sessionId))
-      toast.success('Session révoquée')
+      toast.success('Appareil déconnecté')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Révocation impossible')
+      toast.error(err instanceof Error ? err.message : "L'appareil n'a pas pu être déconnecté.")
     } finally {
       setRevokingId(null)
     }
@@ -111,10 +107,10 @@ export default function ProfilPage() {
     const res = await logoutAll()
     setLoggingOutAll(false)
     if (res.success) {
-      toast.success(`Toutes les sessions ont été fermées (${res.revokedCount ?? 0}).`)
+      toast.success('Tous les appareils sont déconnectés.')
       window.location.assign('/auth/login')
     } else {
-      toast.error(res.error || 'Déconnexion globale impossible.')
+      toast.error(res.error || 'Déconnexion impossible.')
     }
   }
 
@@ -135,7 +131,7 @@ export default function ProfilPage() {
             Profil et sécurité
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Modifiez vos informations et gérez vos appareils connectés.
+            Votre nom, votre mot de passe et vos appareils.
           </p>
         </div>
 
@@ -167,19 +163,9 @@ export default function ProfilPage() {
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="avatar_url">URL de photo de profil (optionnel)</Label>
-                <Input
-                  id="avatar_url"
-                  type="url"
-                  {...register('avatar_url')}
-                  placeholder="https://..."
-                />
-              </div>
-
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex h-6 items-center justify-between">
                     <Label htmlFor="email">E-mail</Label>
                     {user.email_verified_at && (
                       <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400">
@@ -197,7 +183,7 @@ export default function ProfilPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex h-6 items-center justify-between">
                     <Label htmlFor="phone">Téléphone</Label>
                     {user.phone_verified_at && (
                       <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400">
@@ -235,16 +221,11 @@ export default function ProfilPage() {
             {/* Active Sessions */}
             <section className="rounded-2xl border border-border bg-card p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h2 className="font-sans text-lg font-semibold">Sessions actives</h2>
-                    <p className="text-xs text-muted-foreground">
-                      Révoquez tout appareil que vous ne reconnaissez pas.
-                    </p>
-                  </div>
+                <div>
+                  <h2 className="font-sans text-lg font-semibold">Appareils connectés</h2>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Déconnectez ceux que vous ne reconnaissez pas.
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -269,7 +250,7 @@ export default function ProfilPage() {
                     <Skeleton className="h-16 rounded-xl" />
                   </div>
                 ) : sessions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucune session active trouvée.</p>
+                  <p className="text-sm text-muted-foreground">Aucun appareil trouvé.</p>
                 ) : (
                   sessions.map((session) => (
                     <div
@@ -287,14 +268,14 @@ export default function ProfilPage() {
                             </p>
                             {session.is_current && (
                               <Badge variant="secondary" className="text-[10px]">
-                                Session actuelle
+                                Cet appareil
                               </Badge>
                             )}
                           </div>
                           <p className="mt-0.5 truncate text-xs text-muted-foreground">
                             {[
                               session.ip_address,
-                              `Dernière activité: ${formatDateFr(session.last_used_at, true)}`,
+                              `Vu le ${formatDateFr(session.last_used_at, true)}`,
                             ]
                               .filter(Boolean)
                               .join(' - ')}
@@ -315,7 +296,7 @@ export default function ProfilPage() {
                           ) : (
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           )}
-                          Révoquer
+                          Déconnecter
                         </Button>
                       )}
                     </div>

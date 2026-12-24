@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { v2Cart, V2ApiError } from '@/lib/v2/client'
-import { DEFAULT_CURRENCY, formatMinor, multiplyMinor, sumMinor } from '@/lib/v2/money'
+import { DEFAULT_CURRENCY, multiplyMinor, sumMinor } from '@/lib/v2/money'
 import type { CartView, CurrencyCode } from '@/lib/v2/types'
 
 export interface CartLineItem {
@@ -54,11 +54,9 @@ interface CartState {
   decrement: (listingId: string) => Promise<void>
   removeItem: (listingId: string) => Promise<void>
   clear: () => Promise<void>
-  setCurrency: (currency: CurrencyCode) => void
   open: () => void
   close: () => void
   toggle: () => void
-  format: (amountMinor: number, currency?: CurrencyCode) => string
 }
 
 function mapServerCart(view: CartView, fallbackMeta: Map<string, Partial<CartLineItem>>) {
@@ -253,7 +251,7 @@ export const useCart = create<CartState>()(
             const view = await v2Cart.updateItem(listingId, { qty: safeQty })
             set({ ...mapServerCart(view, metaMap), loading: false, error: null })
           } catch (err) {
-            const message = err instanceof V2ApiError ? err.message : 'Mise a jour du panier impossible.'
+            const message = err instanceof V2ApiError ? err.message : 'Mise à jour du panier impossible.'
             set({ loading: false, error: message })
             throw err
           }
@@ -334,11 +332,9 @@ export const useCart = create<CartState>()(
         set({ items: [], subtotalMinor: 0, error: null })
       },
 
-      setCurrency: (currency) => set({ currency }),
       open: () => set({ isOpen: true }),
       close: () => set({ isOpen: false }),
       toggle: () => set({ isOpen: !get().isOpen }),
-      format: (amountMinor, currency) => formatMinor(amountMinor, currency ?? get().currency),
     }),
     {
       name: 'dounia_market_cart_v2',

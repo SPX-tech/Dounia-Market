@@ -36,7 +36,7 @@ export async function POST(req: Request) {
 
     const data = await res.json().catch(() => null)
     if (!data || typeof data !== 'object') {
-      return problemResponse(502, 'Bad Gateway', 'Reponse OTP invalide.')
+      return problemResponse(502, 'Bad Gateway', 'Le service de codes a mal répondu. Réessayez.')
     }
 
     const response = NextResponse.json(data, {
@@ -47,6 +47,6 @@ export async function POST(req: Request) {
     if (upstreamReqId) response.headers.set('X-Request-ID', upstreamReqId)
     return response
   } catch {
-    return problemResponse(502, 'Bad Gateway', 'Impossible de joindre le service OTP.')
+    return problemResponse(502, 'Bad Gateway', 'Le service de codes ne répond pas. Réessayez dans un instant.')
   }
 }

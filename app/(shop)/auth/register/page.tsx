@@ -130,7 +130,7 @@ function RegisterInner() {
             {channels.length > 0 && (
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="password">Mot de passe</TabsTrigger>
-                <TabsTrigger value="otp">Code OTP</TabsTrigger>
+                <TabsTrigger value="otp">Code par e-mail</TabsTrigger>
               </TabsList>
             )}
 

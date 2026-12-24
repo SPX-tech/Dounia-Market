@@ -113,8 +113,12 @@ import type {
   User,
   UserSummary,
   WalletEntriesOutputBody,
+  SupportMessage,
+  SupportMessageInput,
 } from './types'
+import { NETWORK_ERROR, errorMessage } from './error-messages'
 
+/** `message` is written for the person using the site, `problem` keeps the answer of the API. */
 export class V2ApiError extends Error {
   readonly status: number
   readonly problem: ProblemDetails
@@ -122,12 +126,7 @@ export class V2ApiError extends Error {
   readonly requestId?: string
 
   constructor(status: number, problem: ProblemDetails, requestId?: string) {
-    const detail =
-      problem.detail ||
-      problem.errors?.[0]?.message ||
-      problem.title ||
-      `Erreur ${status}`
-    super(detail)
+    super(errorMessage(status, problem))
     this.name = 'V2ApiError'
     this.status = status
     this.problem = problem
@@ -216,7 +215,6 @@ async function parseProblemResponse(res: Response): Promise<ProblemDetails> {
     type: 'about:blank',
     title: res.statusText || 'Error',
     status: res.status,
-    detail: `Erreur ${res.status}`,
   }
 }
 
@@ -255,7 +253,10 @@ async function bffFetch<T>(
     init.body = isForm ? (opts.body as FormData) : JSON.stringify(opts.body)
   }
 
-  const res = await fetch(buildApiPath(basePrefix, path, opts.query), init)
+  const res = await fetch(buildApiPath(basePrefix, path, opts.query), init).catch((err: unknown) => {
+    if (opts.signal?.aborted) throw err
+    throw new Error(NETWORK_ERROR, { cause: err })
+  })
 
   if (!res.ok) {
     const problem = await parseProblemResponse(res)
@@ -371,6 +372,10 @@ export const v2Auth = {
     v2Fetch<RevokeSessionOutputBody>(`auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }
 
+export const v2Support = {
+  send: (body: SupportMessageInput) => v2Fetch<void>('support/messages', { method: 'POST', body }),
+}
+
 export const v2Notifications = {
   list: () => v2Fetch<{ notifications: AppNotification[] | null; unread_count: number }>('notifications'),
   /** An empty list marks every notification as read. */
@@ -474,6 +479,11 @@ export const v2Orders = {
     v2Fetch<ListOrdersOutputBody>('orders', { query: params }),
   get: (id: string) => v2Fetch<Order>(`orders/${encodeURIComponent(id)}`),
   cancel: (id: string) => v2Fetch<Order>(`orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  declarePayment: (id: string, reference: string) =>
+    v2Fetch<Order>(`orders/${encodeURIComponent(id)}/payment-reference`, {
+      method: 'POST',
+      body: { reference },
+    }),
   handoffPin: (suborderId: string) =>
     v2Fetch<HandoffPINInfo>(`orders/${encodeURIComponent(suborderId)}/handoff-pin`),
   confirmDelivery: (suborderId: string, body: ConfirmDeliveryInputBody) =>
@@ -593,6 +603,15 @@ export const v2Trust = {
 
 export const v2Admin = {
   dashboard: () => v2Fetch<DashboardStats>('admin/dashboard'),
+  listSupportMessages: (params: { status: 'open' | 'closed'; limit?: number; offset?: number }) =>
+    v2Fetch<{ messages: SupportMessage[] | null; open_count: number }>('admin/support/messages', {
+      query: params,
+    }),
+  setSupportMessageClosed: (id: string, closed: boolean) =>
+    v2Fetch<void>(`admin/support/messages/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: { closed },
+    }),
   listUsers: (params?: { status?: string; q?: string; limit?: number; offset?: number }) =>
     v2Fetch<ListUsersOutputBody>('admin/users', { query: params }),
   updateUserStatus: (id: string, body: UpdateUserStatusInputBody) =>

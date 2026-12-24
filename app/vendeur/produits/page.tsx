@@ -19,7 +19,7 @@ import {
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { V2ApiError, v2Catalog, v2UploadListingMedia } from '@/lib/v2/client'
+import { v2Catalog, v2UploadListingMedia } from '@/lib/v2/client'
 import {
   formatMinor,
   minorToMajorInput,
@@ -97,14 +97,6 @@ interface EditFormState {
   delivery_fees: DeliveryFeeInputs
   city: string
   district: string
-}
-
-/** The team can hold a listing back: only the team can put it on sale again. */
-function saleError(err: unknown, fallback: string) {
-  if (err instanceof V2ApiError && err.status === 403 && err.message.includes('moderation')) {
-    return "Notre équipe a retiré cette annonce de la vente. Écrivez au support si vous pensez que c'est une erreur."
-  }
-  return getErrorMessage(err, fallback)
 }
 
 export default function MerchantProductsPage() {
@@ -197,7 +189,7 @@ export default function MerchantProductsPage() {
       setListings((prev) => prev.map((l) => (l.id === listing.id ? { ...l, ...updated } : l)))
       toast.success('Annonce publiée.')
     } catch (err) {
-      toast.error(saleError(err, 'Impossible de publier cette annonce.'))
+      toast.error(getErrorMessage(err, 'Impossible de publier cette annonce.'))
     } finally {
       setBusyId(null)
     }
@@ -236,7 +228,7 @@ export default function MerchantProductsPage() {
       toast.success('Annonce remise en vente.')
       setRelisting(null)
     } catch (err) {
-      toast.error(saleError(err, 'Impossible de remettre en vente cette annonce.'))
+      toast.error(getErrorMessage(err, 'Impossible de remettre en vente cette annonce.'))
     } finally {
       setConfirmingRelist(false)
     }
@@ -401,7 +393,7 @@ export default function MerchantProductsPage() {
             : l,
         ),
       )
-      toast.success(`${uploaded.length} photo(s) ajoutée(s).`)
+      toast.success(uploaded.length > 1 ? `${uploaded.length} photos ajoutées.` : 'Photo ajoutée.')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Erreur lors du téléversement des photos.'))
     } finally {
@@ -460,7 +452,7 @@ export default function MerchantProductsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Gestion de mes annonces"
-        subtitle="Publiez, modifiez, marquez comme vendues ou remettez en vente vos articles C2C et B2C."
+        subtitle="Modifiez vos annonces, marquez-les vendues ou remettez-les en vente."
         action={
           <div className="flex items-center gap-2">
             <Button
@@ -539,7 +531,7 @@ export default function MerchantProductsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Annonce</th>
@@ -577,7 +569,7 @@ export default function MerchantProductsPage() {
                             <p className="text-xs text-muted-foreground">
                               {CONDITION_LABELS[l.condition] || l.condition}
                               {l.is_negotiable ? ' | Négociable' : ''}
-                              {l.media_count > 0 ? ` | ${l.media_count} photo(s)` : ''}
+                              {l.media_count > 0 ? ` | ${l.media_count} photo${l.media_count > 1 ? 's' : ''}` : ''}
                             </p>
                           </div>
                         </div>

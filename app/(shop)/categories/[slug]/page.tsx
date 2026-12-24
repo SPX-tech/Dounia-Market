@@ -91,10 +91,10 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
           <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
             <h2 className="font-display text-xl font-bold tracking-tight">Chargement impossible</h2>
             <p className="mt-2 max-w-md text-sm text-muted-foreground">
-              Une erreur est survenue. Verifiez votre connexion et reessayez.
+              Une erreur est survenue. Vérifiez votre connexion et réessayez.
             </p>
             <Button className="mt-6" onClick={() => location.reload()}>
-              Reessayer
+              Réessayer
             </Button>
           </div>
         ) : listings.length === 0 ? (
@@ -104,7 +104,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
             </div>
             <h2 className="mt-5 font-display text-xl font-bold tracking-tight">Aucun produit ici</h2>
             <p className="mt-2 max-w-md text-sm text-muted-foreground">
-              Cette categorie ne contient pas encore d'annonces actives. Decouvrez le reste du catalogue.
+              Cette catégorie n'a pas encore d'annonce. Découvrez le reste du catalogue.
             </p>
             <Button asChild className="mt-6">
               <Link href="/catalogue">Voir tout le catalogue</Link>

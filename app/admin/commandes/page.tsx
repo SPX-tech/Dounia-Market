@@ -16,6 +16,7 @@ import {
   formatMoney,
   getErrorMessage,
 } from '@/components/admin/admin-kit'
+import { PAYMENT_PROVIDER_LABELS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -108,7 +109,7 @@ export default function AdminOrders() {
 
   const openConfirmModal = (order: AdminOrderSummary) => {
     setConfirmTarget(order)
-    setPayRef(order.payment_ref || '')
+    setPayRef('')
     idemKeyRef.current = null
   }
 
@@ -227,7 +228,7 @@ export default function AdminOrders() {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
               <tr>
                 <th className="px-4 py-3 font-medium">Référence</th>
@@ -250,7 +251,7 @@ export default function AdminOrders() {
                       {ord.reference}
                     </Link>
                     <p className="text-[11px] text-muted-foreground">
-                      {ord.suborders_count} sous-commande{ord.suborders_count > 1 ? 's' : ''}
+                      {ord.suborders_count} vendeur{ord.suborders_count > 1 ? 's' : ''}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-xs">
@@ -262,10 +263,16 @@ export default function AdminOrders() {
                   </td>
                   <td className="px-4 py-3 text-xs">
                     <div className="flex flex-col items-start gap-1">
-                      <span className="font-medium uppercase text-muted-foreground">
-                        {ord.payment_provider || 'manual'}
+                      <span className="font-medium text-muted-foreground">
+                        {PAYMENT_PROVIDER_LABELS[ord.payment_provider || 'manual'] ??
+                          ord.payment_provider}
                       </span>
                       {ord.payment_status && <StatusBadge status={ord.payment_status} />}
+                      {ord.buyer_reference && ord.status === 'pending_payment' && (
+                        <span className="max-w-40 truncate font-mono" title={ord.buyer_reference}>
+                          {ord.buyer_reference}
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3">
@@ -276,7 +283,7 @@ export default function AdminOrders() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
-                      {ord.status === 'pending_payment' && ord.payment_provider !== 'cod' && (
+                      {ord.status === 'pending_payment' && ord.payment_provider === 'manual' && (
                         <Button
                           size="sm"
                           className="h-8 gap-1.5 text-xs"
@@ -316,7 +323,13 @@ export default function AdminOrders() {
           </DialogHeader>
           <form onSubmit={handleConfirmPayment} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="modal-pay-ref">Référence de reçu / transaction *</Label>
+              {confirmTarget?.buyer_reference && (
+                <p className="pb-2 text-sm">
+                  Référence donnée par l'acheteur :{' '}
+                  <span className="font-mono font-semibold break-all">{confirmTarget.buyer_reference}</span>
+                </p>
+              )}
+              <Label htmlFor="modal-pay-ref">Référence lue sur le compte</Label>
               <Input
                 id="modal-pay-ref"
                 value={payRef}
@@ -324,12 +337,11 @@ export default function AdminOrders() {
                   setPayRef(e.target.value)
                   idemKeyRef.current = null
                 }}
-                placeholder="Ex : MM-TXN-2026-9812"
-                className="font-mono text-xs"
+                className="font-mono"
                 required
               />
               <p className="text-[11px] text-muted-foreground">
-                Une clé d'idempotence est générée automatiquement pour sécuriser la capture.
+                Vérifiez le montant et la référence sur le compte Airtel, Moov ou bancaire avant de confirmer.
               </p>
             </div>
             <DialogFooter>

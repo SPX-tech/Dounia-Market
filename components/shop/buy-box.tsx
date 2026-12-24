@@ -56,16 +56,9 @@ import {
   getFulfillmentLabel,
   getListingStatusLabel,
   getListingTypeLabel,
-  getVerificationLabel,
+  getSellerLevelLabel,
+  REPORT_REASONS,
 } from './v2-labels'
-
-const REPORT_REASONS = [
-  { value: 'fraud', label: 'Fraude ou arnaque suspectée' },
-  { value: 'counterfeit', label: 'Produit contrefait ou non conforme' },
-  { value: 'prohibited', label: 'Article interdit' },
-  { value: 'spam', label: 'Spam ou doublon' },
-  { value: 'other', label: 'Autre motif' },
-] as const
 
 export function BuyBox({ listing }: { listing: ListingDetail }) {
   const router = useRouter()
@@ -193,7 +186,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
       try {
         parsedOfferMinor = parseMajorToMinor(offerAmountInput, listing.currency)
         if (parsedOfferMinor <= 0) {
-          toast.error("Le montant de l'offre doit etre superieur a 0.")
+          toast.error("Le montant de l'offre doit être supérieur à 0.")
           return
         }
       } catch (err) {
@@ -222,7 +215,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
       setInitialMessage('')
       setOfferAmountInput('')
       toast.success(
-        parsedOfferMinor !== null ? 'Message et offre envoyes' : 'Conversation ouverte',
+        parsedOfferMinor !== null ? 'Message et offre envoyés' : 'Conversation ouverte',
       )
       router.push(`/messages?conversation=${encodeURIComponent(conv.id)}`)
     } catch (err) {
@@ -248,7 +241,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
       })
       setReportOpen(false)
       setReportDetails('')
-      toast.success('Signalement envoye. Merci pour votre vigilance.')
+      toast.success('Signalement envoyé. Merci de votre vigilance.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Signalement impossible.')
     } finally {
@@ -415,7 +408,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
         <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-white/80 p-3.5 text-xs text-muted-foreground">
           <ShieldCheck size={16} accent="var(--accent)" className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            Paiement protégé par séquestre Dounia Market et remise sécurisée par code PIN à 6 chiffres.
+            Le vendeur reçoit l'argent seulement après la remise, confirmée par votre code PIN.
           </span>
         </div>
       </div>
@@ -436,14 +429,16 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
                     ? `${formatRatingFromBp(sellerRatingBp)} (${sellerRatingCount} avis)`
                     : 'Nouveau vendeur'}
                 </span>
-                <span>· Tier {sellerTier}</span>
+                {sellerVerification !== 'verified' && (
+                  <span>· {getSellerLevelLabel(sellerTier)}</span>
+                )}
               </div>
             </div>
           </div>
           {sellerVerification === 'verified' && (
             <Badge className="border-0 bg-accent/12 text-xs text-accent hover:bg-accent/12">
               <ShieldCheck size={12} className="mr-1" aria-hidden="true" />
-              {getVerificationLabel(sellerVerification)}
+              {getSellerLevelLabel(sellerTier)}
             </Badge>
           )}
         </div>
@@ -502,8 +497,8 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
           <DialogHeader>
             <DialogTitle>Contacter le vendeur</DialogTitle>
             <DialogDescription>
-              Envoyez un message securise ou proposez un prix pour {listing.title}. Les numeros et
-              liens externes sont automatiquement masques avant commande.
+              Posez une question ou proposez un prix pour {listing.title}. Les numéros et les liens
+              sont masqués avant le paiement.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleContactSubmit} className="space-y-4">
@@ -532,7 +527,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="offer-qty">Quantite</Label>
+                <Label htmlFor="offer-qty">Quantité</Label>
                 <Input
                   id="offer-qty"
                   type="number"
@@ -579,7 +574,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
           <DialogHeader>
             <DialogTitle>Signaler cette annonce</DialogTitle>
             <DialogDescription>
-              Notre equipe de moderation examinera votre signalement rapidement.
+              Notre équipe examinera votre signalement.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleReportSubmit} className="space-y-4">
@@ -605,7 +600,7 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
                 rows={3}
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
-                placeholder="Decrivez le probleme constate."
+                placeholder="Décrivez le problème."
               />
             </div>
             <DialogFooter>

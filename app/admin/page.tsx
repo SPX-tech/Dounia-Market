@@ -24,6 +24,9 @@ import {
   PageHeader,
   StatCard,
   formatDate,
+  getActorLabel,
+  getAuditActionLabel,
+  getResourceLabel,
   shortId,
 } from '@/components/admin/admin-kit'
 import { Button } from '@/components/ui/button'
@@ -76,7 +79,7 @@ export default function AdminOverview() {
     <div className="space-y-8">
       <PageHeader
         title="Vue d'ensemble"
-        subtitle="Pilotage en temps réel des clients, vendeurs, annonces et opérations de séquestre."
+        subtitle="Ce qui attend une action, puis l'activité du site."
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
@@ -84,7 +87,7 @@ export default function AdminOverview() {
               Actualiser
             </Button>
             <Button asChild size="sm">
-              <Link href="/admin/vendeurs">File KYC vendeurs</Link>
+              <Link href="/admin/vendeurs">Vendeurs à vérifier</Link>
             </Button>
           </div>
         }
@@ -102,58 +105,55 @@ export default function AdminOverview() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               href="/admin/clients"
-              label="Clients & comptes"
+              label="Comptes"
               value={stats?.users_count ?? 0}
-              hint="Voir l'annuaire complet"
+              hint="Acheteurs et vendeurs"
               icon={<Users className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/stocks"
               label="Annonces actives"
               value={stats?.active_listings_count ?? 0}
-              hint="Modérer le catalogue"
+              hint="Voir les annonces"
               icon={<Package className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/signalements"
               label="Signalements ouverts"
               value={stats?.open_reports_count ?? 0}
-              hint="Ouvrir la file de triage"
+              hint="À examiner"
               tone={(stats?.open_reports_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<Flag className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/finances"
-              label="Litiges séquestre"
+              label="Litiges ouverts"
               value={stats?.disputed_escrows_count ?? 0}
-              hint="En attente d'arbitrage"
+              hint="À trancher"
               tone={(stats?.disputed_escrows_count ?? 0) > 0 ? 'danger' : 'default'}
               icon={<Scale className="h-4 w-4" aria-hidden="true" />}
             />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
               href="/admin/vendeurs"
-              label="Dossiers KYC en attente"
+              label="Vendeurs à vérifier"
               value={stats?.pending_seller_upgrades_count ?? 0}
-              hint="Passages Palier 1 et Palier 2"
+              hint="Demandes de vérification"
               tone={(stats?.pending_seller_upgrades_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<BadgeCheck className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/commandes"
-              label="Paiements manuels"
+              label="Paiements à vérifier"
               value={stats?.pending_manual_payments_count ?? 0}
-              hint="Commandes à valider"
+              hint="Transferts à retrouver sur vos comptes"
               tone={(stats?.pending_manual_payments_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<CreditCard className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/finances?tab=payouts"
-              label="Retraits vendeurs"
+              label="Retraits"
               value={stats?.pending_manual_payouts_count ?? 0}
-              hint="Versements à confirmer"
+              hint="À envoyer aux vendeurs"
               tone={(stats?.pending_manual_payouts_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
             />
@@ -170,9 +170,9 @@ export default function AdminOverview() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { href: '/admin/clients', title: 'Clients', desc: 'Fiche 360, statuts et rôles' },
-              { href: '/admin/vendeurs', title: 'Vendeurs & KYC', desc: 'Validation Paliers 1 et 2' },
-              { href: '/admin/commandes', title: 'Commandes & Paiements', desc: 'File manuelle en un clic' },
-              { href: '/admin/finances', title: 'Litiges & Retraits', desc: 'Arbitrage séquestre et versements' },
+              { href: '/admin/vendeurs', title: 'Vendeurs', desc: 'Demandes de vérification' },
+              { href: '/admin/commandes', title: 'Commandes et paiements', desc: 'File manuelle en un clic' },
+              { href: '/admin/finances', title: 'Litiges et retraits', desc: 'Litiges à trancher, retraits à verser' },
             ].map((card) => (
               <Link
                 key={card.href}
@@ -199,10 +199,10 @@ export default function AdminOverview() {
                 </span>
                 <div>
                   <h2 className="font-sans text-[15px] font-semibold text-foreground">
-                    Journal d'audit récent
+                    Dernières décisions
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    15 dernières actions sensibles enregistrées
+                    Paiements, litiges, retraits et comptes
                   </p>
                 </div>
               </div>
@@ -210,20 +210,20 @@ export default function AdminOverview() {
                 href="/admin/finances?tab=audit"
                 className="text-xs font-semibold text-accent hover:underline"
               >
-                Journal complet
+                Tout voir
               </Link>
             </div>
 
             {logs.length === 0 ? (
               <div className="p-6">
                 <EmptyState
-                  title="Aucune entrée d'audit"
-                  hint="Les validations KYC, confirmations de paiement, arbitrages et modérations apparaîtront ici."
+                  title="Aucune décision pour le moment"
+                  hint="Les décisions de l'équipe apparaîtront ici."
                 />
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                     <tr>
                       <th className="px-4 py-3 font-medium">Date</th>
@@ -238,17 +238,17 @@ export default function AdminOverview() {
                         <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                           {formatDate(entry.created_at)}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">
-                          {entry.action}
+                        <td className="px-4 py-3 text-xs font-medium text-foreground">
+                          {getAuditActionLabel(entry.action)}
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">
-                            {entry.actor_role || 'system'}
+                            {getActorLabel(entry.actor_role)}
                           </span>
                           {entry.actor_id ? ` (${shortId(entry.actor_id)})` : ''}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                          {entry.resource_type}
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {getResourceLabel(entry.resource_type)}
                           {entry.resource_id ? `: ${shortId(entry.resource_id)}` : ''}
                         </td>
                       </tr>

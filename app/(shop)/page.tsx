@@ -16,24 +16,24 @@ export const revalidate = 60
 export const metadata: Metadata = {
   title: 'Dounia Market - Achetez et vendez partout au Tchad',
   description:
-    "Marketplace d'achat et de vente entre particuliers et boutiques au Tchad. N'Djamena, Moundou, Sarh, Abéché. Prix négociables et paiement protégé par code PIN.",
+    "Achetez et vendez à N'Djamena, Moundou, Sarh ou Abéché. Négociez le prix, et le vendeur est payé quand vous avez reçu l'article.",
 }
 
 const PROTECTION_ITEMS = [
   {
     icon: KeyEscrowIcon,
-    title: 'Séquestre intégré',
-    desc: 'Les fonds restent bloqués jusqu’à la confirmation de la remise de l’article.',
+    title: "Nous gardons l'argent",
+    desc: "Si vous payez d'avance, le vendeur attend que vous ayez reçu l'article.",
   },
   {
     icon: PasswordPinIcon,
-    title: 'Validation par code PIN',
-    desc: 'Un code unique à 6 chiffres libère le paiement uniquement après vérification.',
+    title: 'Vous vérifiez, puis vous validez',
+    desc: "Donnez votre code PIN seulement si l'article vous convient.",
   },
   {
     icon: SmsMessageIcon,
-    title: 'Offres directes',
-    desc: 'Discutez avec le vendeur et négociez le prix dans la messagerie intégrée.',
+    title: 'Le prix se discute',
+    desc: 'Proposez votre prix au vendeur dans la messagerie.',
   },
 ]
 
@@ -121,7 +121,7 @@ export default async function HomePage() {
             Achetez et vendez librement au Tchad
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-white/75 sm:mt-1.5 sm:text-sm">
-            N&apos;Djamena, Moundou, Sarh, Abéché · Négociation directe et remise par code PIN.
+            Négociez le prix. Le vendeur est payé quand vous avez reçu l&apos;article.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -171,12 +171,12 @@ export default async function HomePage() {
           ))}
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-foreground/8 pt-4 text-xs text-muted-foreground">
-          <span>Paiement manuel et à la livraison disponibles sur tout le Tchad.</span>
+          <span>Un problème avec une commande ? Notre équipe tranche.</span>
           <Link
             href="/comment-ca-marche"
             className="inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-accent"
           >
-            Voir comment fonctionne la protection
+            Comment ça marche
             <ArrowRightIcon size={13} aria-hidden="true" />
           </Link>
         </div>

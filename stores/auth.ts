@@ -79,7 +79,7 @@ const VERIFY_ERRORS: Record<number, string> = {
 }
 
 function authErrorMessage(err: unknown, messages: Record<number, string>, fallback: string): string {
-  if (!(err instanceof V2ApiError)) return fallback
+  if (!(err instanceof V2ApiError)) return err instanceof Error ? err.message : fallback
   return messages[err.status] ?? err.message
 }
 
@@ -232,21 +232,21 @@ export const useAuth = create<AuthState>((set, get) => ({
       set({ user: null, seller: null, status: 'guest', error: null })
       return { success: true, revokedCount: res.revoked_count }
     } catch (err) {
-      const message = err instanceof V2ApiError ? err.message : 'Deconnexion globale impossible.'
+      const message = err instanceof V2ApiError ? err.message : 'Déconnexion des autres appareils impossible.'
       set({ error: message })
       return { success: false, error: message }
     }
   },
 
   updateProfile: async (input) => {
-    if (!get().user) return { success: false, error: 'Non connecte.' }
+    if (!get().user) return { success: false, error: "Vous n'êtes pas connecté." }
     set({ error: null })
     try {
       const user = await v2Auth.updateMe(input)
       set({ user, error: null })
       return { success: true, user }
     } catch (err) {
-      const message = err instanceof V2ApiError ? err.message : 'Mise a jour impossible.'
+      const message = err instanceof V2ApiError ? err.message : 'Mise à jour impossible.'
       set({ error: message })
       return { success: false, error: message }
     }

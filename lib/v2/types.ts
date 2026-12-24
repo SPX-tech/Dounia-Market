@@ -7,7 +7,7 @@ export type UserRole = 'buyer' | 'seller' | 'admin' | 'super_admin' | (string & 
 
 export type UserStatus = 'active' | 'suspended' | 'banned' | (string & {})
 
-export type SellerVerificationStatus = 'none' | 'pending' | 'verified' | 'rejected' | (string & {})
+export type SellerVerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'suspended'
 
 export type StoreType = 'personal' | 'business' | (string & {})
 
@@ -711,6 +711,16 @@ export interface PaymentIntentSummary {
   amount_minor: number
   status: string
   settled_at?: string
+  checkout_url?: string
+  received_at?: string
+  pay_to?: ManualAccount[] | null
+  buyer_reference?: string
+}
+
+export interface ManualAccount {
+  name: string
+  number: string
+  holder: string
 }
 
 export interface OrderItem {
@@ -994,6 +1004,20 @@ export interface AppNotification {
   body: string
   href: string
   read: boolean
+  created_at: string
+}
+
+export interface SupportMessageInput {
+  name: string
+  contact: string
+  subject: string
+  body: string
+}
+
+export interface SupportMessage extends SupportMessageInput {
+  id: string
+  user_id?: string
+  closed_at?: string
   created_at: string
 }
 
@@ -1295,6 +1319,7 @@ export interface AdminOrderSummary {
   payment_provider?: string
   payment_status?: string
   payment_ref?: string
+  buyer_reference?: string
   suborders_count: number
   created_at: string
   updated_at: string
@@ -1320,6 +1345,7 @@ export interface AdminDisputeSummary {
   seller_net_minor: number
   escrow_status: string
   suborder_status: SuborderStatus
+  reason?: string
   disputed_at?: string
   created_at: string
   updated_at: string
@@ -1402,6 +1428,7 @@ export interface PaymentMethodInfo {
   label: string
   type: string
   supports_payout: boolean
+  currencies?: CurrencyCode[] | null
 }
 
 export interface PaymentMethodsOutputBody {

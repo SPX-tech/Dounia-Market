@@ -85,21 +85,6 @@ const FULFILLMENT_OPTIONS: Array<{ value: FulfillmentMode; label: string; desc: 
   },
 ]
 
-const FALLBACK_PAYMENT_METHODS: PaymentMethodInfo[] = [
-  {
-    code: 'manual',
-    label: 'Virement / Mobile Money (manuel)',
-    type: 'manual',
-    supports_payout: true,
-  },
-  {
-    code: 'cod',
-    label: 'Paiement à la livraison (COD)',
-    type: 'cash_on_delivery',
-    supports_payout: false,
-  },
-]
-
 function paymentMethodMeta(method: PaymentMethodInfo) {
   if (method.code === 'cod' || method.type === 'cash_on_delivery') {
     return {
@@ -110,10 +95,10 @@ function paymentMethodMeta(method: PaymentMethodInfo) {
   if (method.code === 'sandbox') {
     return { icon: CreditCard, desc: 'Réservé aux essais : aucun argent n\'est prélevé.' }
   }
-  if (method.code === 'mobile_money') {
+  if (method.code === 'kadryza' || method.code === 'mobile_money') {
     return {
       icon: Smartphone,
-      desc: 'Validation rapide via votre compte Mobile Money.',
+      desc: 'Vous payez tout de suite depuis votre téléphone.',
     }
   }
   if (method.code === 'paystack' || method.type === 'card' || method.type === 'gateway') {
@@ -124,7 +109,7 @@ function paymentMethodMeta(method: PaymentMethodInfo) {
   }
   return {
     icon: Building2,
-    desc: 'Vous avez 48 heures pour payer. Notre équipe confirme ensuite la réception.',
+    desc: "Vous envoyez l'argent vous-même sous 48 heures, puis notre équipe vérifie sa réception.",
   }
 }
 
@@ -137,7 +122,7 @@ export default function CheckoutPage() {
 
   const [addresses, setAddresses] = useState<DeliveryAddress[]>([])
   const [selectedAddressId, setSelectedAddressId] = useState<string>('')
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodInfo[]>(FALLBACK_PAYMENT_METHODS)
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodInfo[]>([])
   const [preview, setPreview] = useState<CheckoutPreview | null>(null)
   const [loading, setLoading] = useState(true)
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -145,13 +130,19 @@ export default function CheckoutPage() {
   const previewRequestRef = useRef(0)
 
   const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode | ''>('')
-  const [provider, setProvider] = useState<string>('manual')
+  const [chosenProvider, setChosenProvider] = useState('')
   const [customerEmail, setCustomerEmail] = useState<string | null>(null)
   const [customerPhone, setCustomerPhone] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const emailValue = customerEmail ?? user?.email ?? ''
   const phoneValue = customerPhone ?? user?.phone ?? ''
+
+  const currency = preview?.currency
+  const usableMethods = paymentMethods.filter(
+    (m) => !m.currencies?.length || (currency !== undefined && m.currencies.includes(currency)),
+  )
+  const provider = (usableMethods.find((m) => m.code === chosenProvider) ?? usableMethods[0])?.code ?? ''
 
   // Stable idempotency key for this checkout submission attempt.
   const idempotencyKeyRef = useRef<string>(createIdempotencyKey())
@@ -174,7 +165,7 @@ export default function CheckoutPage() {
     Promise.all([
       v2Addresses.list(),
       v2Checkout.preview(),
-      v2PaymentMethods.list().catch(() => null),
+      v2PaymentMethods.list(),
     ])
       .then(async ([addrRes, itemsOnly, pmRes]) => {
         const firstMode = FULFILLMENT_OPTIONS.find((opt) =>
@@ -190,20 +181,14 @@ export default function CheckoutPage() {
           const def = list.find((a) => a.is_default) ?? list[0]
           return def?.id ?? ''
         })
-        const methods = (pmRes?.methods ?? []).filter((m) => m && m.code)
-        if (methods.length > 0) {
-          setPaymentMethods(methods)
-          setProvider((current) =>
-            methods.some((m) => m.code === current) ? current : methods[0].code,
-          )
-        }
+        setPaymentMethods(pmRes.methods ?? [])
         setPreview(prevRes)
         setPreviewError(null)
       })
       .catch((err) => {
         if (!active) return
         setPreviewError(
-          err instanceof Error ? err.message : 'Impossible de preparer votre commande.',
+          err instanceof Error ? err.message : 'Impossible de préparer votre commande.',
         )
       })
       .finally(() => {
@@ -271,7 +256,7 @@ export default function CheckoutPage() {
       toast.error('Votre panier est vide.')
       return
     }
-    if (!fulfillmentMode || repricing) return
+    if (!fulfillmentMode || !provider || repricing) return
     if (fulfillmentMode !== 'pickup' && !selectedAddressId) {
       toast.error('Sélectionnez ou ajoutez une adresse de livraison.')
       return
@@ -318,9 +303,7 @@ export default function CheckoutPage() {
       )
     } catch (err) {
       if (err instanceof V2ApiError && err.status === 409) {
-        toast.error(
-          'Un prix ou un stock a changé. Vérifiez le nouveau total avant de confirmer.',
-        )
+        toast.error(err.message)
         await reprice(fulfillmentMode)
       } else {
         toast.error(err instanceof Error ? err.message : "La commande n'a pas pu être créée.")
@@ -354,10 +337,10 @@ export default function CheckoutPage() {
             <ShoppingBag className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <h2 className="mt-5 font-display text-xl font-bold tracking-tight">
-            {previewError ? 'Verification du panier impossible' : 'Aucun article a commander'}
+            {previewError ? 'Impossible de vérifier le panier' : 'Aucun article à commander'}
           </h2>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            {previewError || 'Ajoutez des articles a votre panier avant de valider votre commande.'}
+            {previewError || 'Ajoutez des articles à votre panier avant de commander.'}
           </p>
           <Button asChild className="mt-6">
             <Link href="/catalogue">Explorer le catalogue</Link>
@@ -496,7 +479,7 @@ export default function CheckoutPage() {
                           <span className="font-semibold">{addr.label}</span>
                           {addr.is_default && (
                             <Badge variant="secondary" className="text-[10px]">
-                              Par defaut
+                              Par défaut
                             </Badge>
                           )}
                         </div>
@@ -546,12 +529,18 @@ export default function CheckoutPage() {
               <h2 className="font-display text-lg font-bold tracking-tight">Mode de paiement</h2>
             </div>
 
+            {usableMethods.length === 0 && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                Aucun mode de paiement n'est disponible pour ce panier. Écrivez-nous à
+                support@douniamarket.com.
+              </p>
+            )}
             <RadioGroup
               value={provider}
-              onValueChange={setProvider}
+              onValueChange={setChosenProvider}
               className="mt-4 space-y-3"
             >
-              {paymentMethods.map((method) => {
+              {usableMethods.map((method) => {
                 const { icon: Icon, desc } = paymentMethodMeta(method)
                 const selected = provider === method.code
                 return (
@@ -655,7 +644,7 @@ export default function CheckoutPage() {
             <Button
               type="submit"
               size="lg"
-              disabled={submitting || repricing || !fulfillmentMode}
+              disabled={submitting || repricing || !fulfillmentMode || !provider}
               className="mt-6 w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
             >
               {submitting ? (
@@ -694,7 +683,7 @@ export default function CheckoutPage() {
           <form onSubmit={handleCreateAddress} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="quick-label">Libelle</Label>
+                <Label htmlFor="quick-label">Nom de l'adresse</Label>
                 <Input
                   id="quick-label"
                   value={addrLabel}
@@ -714,7 +703,7 @@ export default function CheckoutPage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="quick-phone">Telephone</Label>
+                <Label htmlFor="quick-phone">Téléphone</Label>
                 <Input
                   id="quick-phone"
                   type="tel"

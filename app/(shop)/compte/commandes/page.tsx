@@ -95,7 +95,7 @@ export default function CommandesPage() {
                       <p className="font-mono text-sm font-semibold">Commande {o.reference}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {formatDateFr(o.created_at, true)}
-                        {subCount > 0 ? ` - ${subCount} sous-commande${subCount > 1 ? 's' : ''}` : ''}
+                        {subCount > 0 ? ` - ${subCount} vendeur${subCount > 1 ? 's' : ''}` : ''}
                       </p>
                       <OrderStatusBadge status={o.status} size="sm" className="mt-2" />
                     </div>
