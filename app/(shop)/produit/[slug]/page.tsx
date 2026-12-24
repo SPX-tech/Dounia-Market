@@ -13,16 +13,14 @@ interface PageProps {
   params: Promise<{ slug: string }>
 }
 
+/** Null only when the listing does not exist. Any other failure is an error: a 404 would tell search engines to drop the page. */
 const fetchListingSSR = cache(async (slug: string): Promise<ListingDetail | null> => {
-  try {
-    const res = await fetch(buildUpstreamV2Url(`listings/${encodeURIComponent(slug)}`), {
-      cache: 'no-store',
-    })
-    if (!res.ok) return null
-    return (await res.json()) as ListingDetail
-  } catch {
-    return null
-  }
+  const res = await fetch(buildUpstreamV2Url(`listings/${encodeURIComponent(slug)}`), {
+    cache: 'no-store',
+  })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`listing ${slug}: the API answered ${res.status}`)
+  return (await res.json()) as ListingDetail
 })
 
 /** Prices by city are extra information: the page still works without them, the checkout has the exact price. */
