@@ -102,6 +102,7 @@ import {
   TrendUpIcon,
   TrophyIcon,
   TruckIcon,
+  UndoIcon,
   UploadImportIcon,
   UserInviteIcon,
   UserProfileIcon,
@@ -180,6 +181,7 @@ export const Loader2 = wrapIcon(LoadingSpinnerIcon)
 export const Loader2Icon = Loader2
 export const RefreshCw = wrapIcon(RefreshSyncIcon)
 export const RotateCcw = wrapIcon(RefreshSyncCcwIcon)
+export const Undo2 = wrapIcon(UndoIcon)
 export const Copy = wrapIcon(CopyIcon)
 export const Save = wrapIcon(SaveIcon)
 export const Pencil = wrapIcon(EditPencilIcon)

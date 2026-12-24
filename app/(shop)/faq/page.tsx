@@ -26,6 +26,10 @@ const FAQ = [
     a: "Oui, tant que le vendeur ne l'a pas envoyée. Si vous aviez déjà payé, nous vous remboursons.",
   },
   {
+    q: 'Puis-je rendre un article déjà reçu ?',
+    a: "Oui, pendant 7 jours après la remise. Demandez le retour depuis la page de la commande et expliquez pourquoi. Si le vendeur accepte, rendez-lui l'article : vous êtes remboursé dès qu'il l'a récupéré. S'il refuse et que vous n'êtes pas d'accord, écrivez-nous.",
+  },
+  {
     q: 'Comment négocier le prix ?',
     a: "Sur l'annonce, choisissez Contacter le vendeur et proposez votre prix. S'il accepte, l'article se met dans votre panier à ce prix.",
   },

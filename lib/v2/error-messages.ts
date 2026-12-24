@@ -27,6 +27,7 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   [/cannot buy your own listing/, 'Vous ne pouvez pas acheter votre propre annonce.'],
   [/local delivery stays inside/, "Un vendeur ne livre pas lui-même dans cette ville. Choisissez l'expédition ou une autre adresse."],
   [/delivery address has no city/, 'Ajoutez une ville à votre adresse de livraison.'],
+  [/option .* is listed twice/, 'Deux options portent le même nom.'],
   [/is listed twice/, 'Une ville apparaît deux fois.'],
   [/invalid city/, 'Une ville est mal écrite.'],
   [/delivery method is not offered/, "Ce mode de remise n'est pas proposé pour tous les articles."],
@@ -39,12 +40,24 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   [/before reviewing/, 'Vous pourrez donner votre avis après la remise.'],
   [/invalid order or suborder|order is in status|already in status|cannot cancel|cannot confirm delivery/, "Cette commande a changé d'étape. Rechargez la page."],
 
+  // Returns
+  [/time to return this order has passed/, 'Le délai de 7 jours pour demander un retour est passé.'],
+  [/return was already asked/, 'Un retour a déjà été demandé pour ce colis. Rechargez la page.'],
+  [/provider already returned money on this order/, 'Le prestataire a déjà rendu de l\'argent sur cette commande. Vérifiez avant de confirmer.'],
+  [/refund was already sent with another reference/, "Ce remboursement était déjà noté comme envoyé, avec une autre référence. Si vous venez d'envoyer l'argent, l'acheteur l'a peut-être reçu deux fois."],
+  [/this order was already refunded/, 'Cette commande a déjà été remboursée.'],
+  [/only the seller can confirm a refund given in cash/, "Commande payée en espèces : seul le vendeur peut confirmer qu'il a rendu l'argent."],
+  [/these items were free/, "Ces articles étaient gratuits : il n'y a rien à rembourser."],
+  [/return can no longer be changed/, "Ce retour a changé d'étape. Rechargez la page."],
+  [/seller's available balance does not cover/, "Le solde disponible du vendeur ne couvre pas ce remboursement. Il faut attendre de nouvelles ventes."],
+
   // Contact page
   [/too many messages were sent/, 'Vous avez déjà envoyé plusieurs messages. Réessayez dans une heure.'],
   [/support message not found/, "Ce message n'existe plus."],
   [/name, contact, subject and message are required/, 'Remplissez tous les champs.'],
 
   // Withdrawals
+  [/payout provider failed/, "L'envoi a échoué. L'argent est de nouveau sur votre solde."],
   [/insufficient available balance/, 'Votre solde disponible est insuffisant.'],
   [/full account number/, 'Écrivez le numéro complet, sans chiffre masqué.'],
   [/destination_type and destination_masked/, "Indiquez où recevoir l'argent."],
@@ -66,7 +79,6 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   [/choose an option of this listing/, 'Choisissez une option de cet article.'],
   [/option is no longer sold/, "Cette option n'est plus vendue. Retirez-la du panier."],
   [/at most 50 options/, 'Une annonce peut avoir 50 options au plus.'],
-  [/is listed twice/, 'Deux options portent le même nom.'],
   [/option needs a name/, "Le nom d'une option contient 1 à 60 caractères."],
   [/option .* does not exist any more|has options, set the stock/, "Les options de l'annonce ont changé. Rechargez la page."],
   [/stock_qty|quantity must be/, 'La quantité doit être au moins 1.'],

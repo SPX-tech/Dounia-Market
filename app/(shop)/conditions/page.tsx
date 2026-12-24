@@ -56,7 +56,8 @@ const SECTIONS: LegalSection[] = [
     body: [
       "Vous pouvez annuler tant que la commande n'est pas partie. Si vous aviez déjà payé, nous vous remboursons.",
       "Article abîmé, différent de l'annonce ou jamais reçu : ne donnez pas votre code et ouvrez un litige depuis la commande. L'argent reste bloqué pendant que notre équipe examine la situation. Elle paie ensuite le vendeur ou rembourse l'acheteur.",
-      "Une fois le vendeur payé, ou si vous avez payé en espèces, nous ne pouvons plus bloquer l'argent. Écrivez-nous quand même : nous contacterons le vendeur.",
+      "Pendant 7 jours après la remise, vous pouvez aussi demander un retour depuis la commande. Le vendeur accepte, ou refuse en expliquant pourquoi. S'il accepte, il vous rembourse quand il a récupéré l'article : le prix des articles rendus, plus la livraison si vous rendez tout et que le problème vient de lui.",
+      "Si vous avez payé en ligne ou par transfert, l'argent du retour est mis de côté dès que le vendeur accepte. Si vous avez payé en espèces, il vous le rend en main propre et nous ne pouvons pas le bloquer. En cas de désaccord, écrivez-nous.",
       'Ces règles ne retirent aucun des droits que la loi vous donne.',
     ],
   },

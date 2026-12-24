@@ -6,6 +6,8 @@ import type {
   AddCartItemInputBody,
   AddressesOutputBody,
   AdminRefund,
+  AdminReturn,
+  AdminReturnFilter,
   AdminReport,
   AdminUserDetail,
   BalancesOutputBody,
@@ -80,7 +82,9 @@ import type {
   PublicSellerProfile,
   PublicStoreView,
   RealtimeEvent,
+  OrderReturn,
   RegisterRequestBody,
+  ReturnRequestBody,
   RelistListingInputBody,
   Report,
   ReportStatus,
@@ -524,6 +528,18 @@ export const v2SellerOrders = {
     }),
 }
 
+export const v2Returns = {
+  request: (body: ReturnRequestBody) => v2Fetch<OrderReturn>('returns', { method: 'POST', body }),
+  cancel: (id: string) =>
+    v2Fetch<OrderReturn>(`returns/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  accept: (id: string) =>
+    v2Fetch<OrderReturn>(`seller/returns/${encodeURIComponent(id)}/accept`, { method: 'POST' }),
+  refuse: (id: string, note: string) =>
+    v2Fetch<OrderReturn>(`seller/returns/${encodeURIComponent(id)}/refuse`, { method: 'POST', body: { note } }),
+  received: (id: string) =>
+    v2Fetch<OrderReturn>(`seller/returns/${encodeURIComponent(id)}/received`, { method: 'POST' }),
+}
+
 export const v2Escrow = {
   get: (suborderId: string) => v2Fetch<EscrowHold>(`escrow/${encodeURIComponent(suborderId)}`),
   openDispute: (suborderId: string, body: DisputeInputBody) =>
@@ -710,10 +726,15 @@ export const v2Admin = {
   }) => v2Fetch<ListAdminDisputesOutputBody>('admin/disputes', { query: params }),
   listRefunds: (params?: { status?: 'due' | 'sent' | 'all'; limit?: number; offset?: number }) =>
     v2Fetch<{ refunds: AdminRefund[] | null }>('admin/refunds', { query: params }),
-  confirmRefund: (refundId: string, providerRef: string) =>
+  listReturns: (params?: { status?: AdminReturnFilter; limit?: number; offset?: number }) =>
+    v2Fetch<{ returns: AdminReturn[] | null }>('admin/returns', { query: params }),
+  resolveReturn: (id: string, body: { decision: 'refund' | 'close'; note: string }) =>
+    v2Fetch<ActionConfirmation>(`admin/returns/${encodeURIComponent(id)}/resolve`, { method: 'POST', body }),
+  /** providerChecked: the administrator made sure the provider had not already returned this money. */
+  confirmRefund: (refundId: string, providerRef: string, providerChecked: boolean) =>
     v2Fetch<ActionConfirmation>(`admin/refunds/${encodeURIComponent(refundId)}/confirm`, {
       method: 'POST',
-      body: { provider_ref: providerRef },
+      body: { provider_ref: providerRef, provider_checked: providerChecked },
     }),
   listPayouts: (params?: {
     status?: string

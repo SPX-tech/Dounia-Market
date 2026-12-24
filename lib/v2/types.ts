@@ -784,8 +784,35 @@ export interface Suborder {
   delivered_at?: string
   completed_at?: string
   items: OrderItem[] | null
+  return?: OrderReturn
+  /** Until when the buyer can ask for a return. Absent when they cannot. */
+  returnable_until?: string
   created_at: string
   updated_at: string
+}
+
+export type ReturnReason = 'damaged' | 'not_as_described' | 'wrong_item' | 'changed_mind'
+
+/** A buyer's request to send items of a completed sale back. */
+export interface OrderReturn {
+  id: string
+  suborder_id: string
+  reason: ReturnReason
+  details: string
+  status: 'requested' | 'accepted' | 'refused' | 'cancelled' | 'refunded'
+  amount_minor: number
+  note?: string
+  decided_at?: string
+  closed_at?: string
+  created_at: string
+  items: Array<{ order_item_id: string; title_snapshot: string; qty: number }> | null
+}
+
+export interface ReturnRequestBody {
+  suborder_id: string
+  reason: ReturnReason
+  details: string
+  items: Array<{ order_item_id: string; qty: number }>
 }
 
 export interface SellerSuborderView extends Suborder {
@@ -1187,6 +1214,31 @@ export interface DashboardStats {
   pending_manual_payments_count: number
   pending_manual_payouts_count: number
   refunds_due_count: number
+  open_returns_count: number
+}
+
+export type AdminReturnFilter = 'open' | 'refused' | 'closed' | 'all'
+
+export interface AdminReturn {
+  id: string
+  order_id: string
+  suborder_id: string
+  order_reference: string
+  buyer_id: string
+  buyer_name: string
+  seller_id: string
+  store_name: string
+  items: string
+  reason: string
+  details: string
+  status: string
+  currency: CurrencyCode
+  amount_minor: number
+  cash: boolean
+  note?: string
+  created_at: string
+  decided_at?: string
+  closed_at?: string
 }
 
 export interface AdminRefund {
@@ -1206,6 +1258,8 @@ export interface AdminRefund {
   provider_ref?: string
   sent_at?: string
   created_at: string
+  /** What the provider says it already returned on this order for something else. 0 when it gave no amount. */
+  provider_returned_minor?: number
 }
 
 export type AdminDashboard = DashboardStats
