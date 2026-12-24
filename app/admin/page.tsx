@@ -10,8 +10,6 @@ import {
   BadgeCheck,
   CreditCard,
   Banknote,
-  ArrowRight,
-  ScrollText,
   RefreshCw,
   RotateCcw,
   Undo2,
@@ -103,7 +101,62 @@ export default function AdminOverview() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <StatCard
+              href="/admin/commandes"
+              label="Paiements à vérifier"
+              value={stats?.pending_manual_payments_count ?? 0}
+              hint="Transferts à retrouver sur vos comptes"
+              tone={(stats?.pending_manual_payments_count ?? 0) > 0 ? 'warn' : 'default'}
+              icon={<CreditCard className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/finances?tab=refunds"
+              label="Remboursements"
+              value={stats?.refunds_due_count ?? 0}
+              hint="À envoyer aux acheteurs"
+              tone={(stats?.refunds_due_count ?? 0) > 0 ? 'warn' : 'default'}
+              icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/finances?tab=payouts"
+              label="Retraits"
+              value={stats?.pending_manual_payouts_count ?? 0}
+              hint="À envoyer aux vendeurs"
+              tone={(stats?.pending_manual_payouts_count ?? 0) > 0 ? 'warn' : 'default'}
+              icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/finances"
+              label="Litiges ouverts"
+              value={stats?.disputed_escrows_count ?? 0}
+              hint="À trancher"
+              tone={(stats?.disputed_escrows_count ?? 0) > 0 ? 'danger' : 'default'}
+              icon={<Scale className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/finances?tab=returns"
+              label="Retours en cours"
+              value={stats?.open_returns_count ?? 0}
+              hint="À suivre entre acheteur et vendeur"
+              icon={<Undo2 className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/vendeurs"
+              label="Vendeurs à vérifier"
+              value={stats?.pending_seller_upgrades_count ?? 0}
+              hint="Demandes de vérification"
+              tone={(stats?.pending_seller_upgrades_count ?? 0) > 0 ? 'warn' : 'default'}
+              icon={<BadgeCheck className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/signalements"
+              label="Signalements ouverts"
+              value={stats?.open_reports_count ?? 0}
+              hint="À examiner"
+              tone={(stats?.open_reports_count ?? 0) > 0 ? 'warn' : 'default'}
+              icon={<Flag className="h-4 w-4" aria-hidden="true" />}
+            />
             <StatCard
               href="/admin/clients"
               label="Comptes"
@@ -118,101 +171,17 @@ export default function AdminOverview() {
               hint="Voir les annonces"
               icon={<Package className="h-4 w-4" aria-hidden="true" />}
             />
-            <StatCard
-              href="/admin/signalements"
-              label="Signalements ouverts"
-              value={stats?.open_reports_count ?? 0}
-              hint="À examiner"
-              tone={(stats?.open_reports_count ?? 0) > 0 ? 'warn' : 'default'}
-              icon={<Flag className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              href="/admin/finances"
-              label="Litiges ouverts"
-              value={stats?.disputed_escrows_count ?? 0}
-              hint="À trancher"
-              tone={(stats?.disputed_escrows_count ?? 0) > 0 ? 'danger' : 'default'}
-              icon={<Scale className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              href="/admin/vendeurs"
-              label="Vendeurs à vérifier"
-              value={stats?.pending_seller_upgrades_count ?? 0}
-              hint="Demandes de vérification"
-              tone={(stats?.pending_seller_upgrades_count ?? 0) > 0 ? 'warn' : 'default'}
-              icon={<BadgeCheck className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              href="/admin/commandes"
-              label="Paiements à vérifier"
-              value={stats?.pending_manual_payments_count ?? 0}
-              hint="Transferts à retrouver sur vos comptes"
-              tone={(stats?.pending_manual_payments_count ?? 0) > 0 ? 'warn' : 'default'}
-              icon={<CreditCard className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              href="/admin/finances?tab=payouts"
-              label="Retraits"
-              value={stats?.pending_manual_payouts_count ?? 0}
-              hint="À envoyer aux vendeurs"
-              tone={(stats?.pending_manual_payouts_count ?? 0) > 0 ? 'warn' : 'default'}
-              icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              href="/admin/finances?tab=returns"
-              label="Retours en cours"
-              value={stats?.open_returns_count ?? 0}
-              hint="À suivre entre acheteur et vendeur"
-              icon={<Undo2 className="h-4 w-4" aria-hidden="true" />}
-            />
-            <StatCard
-              href="/admin/finances?tab=refunds"
-              label="Remboursements"
-              value={stats?.refunds_due_count ?? 0}
-              hint="À envoyer aux acheteurs"
-              tone={(stats?.refunds_due_count ?? 0) > 0 ? 'warn' : 'default'}
-              icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { href: '/admin/clients', title: 'Clients', desc: 'Fiche 360, statuts et rôles' },
-              { href: '/admin/vendeurs', title: 'Vendeurs', desc: 'Demandes de vérification' },
-              { href: '/admin/commandes', title: 'Commandes et paiements', desc: 'File manuelle en un clic' },
-              { href: '/admin/finances', title: 'Litiges et retraits', desc: 'Litiges à trancher, retraits à verser' },
-            ].map((card) => (
-              <Link
-                key={card.href}
-                href={card.href}
-                className="group flex items-center justify-between rounded-2xl border border-border/70 bg-card px-4 py-4 transition-colors hover:bg-[#F6F7F5] dark:hover:bg-secondary/50"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">{card.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{card.desc}</p>
-                </div>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
-                  aria-hidden="true"
-                />
-              </Link>
-            ))}
           </div>
 
           <section className="overflow-hidden rounded-2xl border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-                  <ScrollText className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="font-sans text-[15px] font-semibold text-foreground">
-                    Dernières décisions
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Paiements, litiges, retraits et comptes
-                  </p>
-                </div>
+              <div>
+                <h2 className="font-sans text-[15px] font-semibold text-foreground">
+                  Dernières décisions
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Paiements, litiges, retraits et comptes
+                </p>
               </div>
               <Link
                 href="/admin/finances?tab=audit"

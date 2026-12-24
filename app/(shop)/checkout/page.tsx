@@ -576,9 +576,7 @@ export default function CheckoutPage() {
                     )}
                   >
                     <RadioGroupItem value={method.code} className="mt-1" />
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
-                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-foreground">
                         {PAYMENT_PROVIDER_LABELS[method.code] ?? method.label}

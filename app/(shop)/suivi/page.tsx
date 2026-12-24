@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { AlertCircle, ArrowRight, Loader2, Lock, Package, Search } from '@/components/icons'
+import { AlertCircle, ArrowRight, Loader2, Package, Search } from '@/components/icons'
 import { v2Orders } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
 import type { Order } from '@/lib/v2/types'
@@ -109,10 +109,7 @@ function SuiviContent() {
 
         {authStatus === 'guest' ? (
           <div className="mt-8 flex flex-col items-center rounded-2xl border border-border bg-card p-8 text-center shadow-soft">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Lock className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 font-display text-lg font-semibold">
+            <h2 className="font-display text-lg font-semibold">
               Connectez-vous pour suivre vos commandes
             </h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">

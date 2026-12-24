@@ -15,7 +15,6 @@ import {
   Send,
   ShieldAlert,
   ShoppingCart,
-  Store,
   Wifi,
   WifiOff,
   X,
@@ -655,9 +654,6 @@ function MessagesContent() {
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     </Button>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Store className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
                     <div className="min-w-0">
                       <Link
                         href={`/produit/${encodeURIComponent(listing?.slug || activeConv.listing_id)}`}

@@ -157,12 +157,12 @@ export function StatCard({
   href?: string
   tone?: 'default' | 'warn' | 'danger'
 }) {
-  const iconBox =
+  const iconTone =
     tone === 'danger'
-      ? 'bg-rose-500/10 text-rose-700 border-rose-500/20'
+      ? 'text-rose-700 dark:text-rose-400'
       : tone === 'warn'
-        ? 'bg-amber-500/10 text-amber-700 border-amber-500/20'
-        : 'bg-accent/10 text-accent border-accent/20'
+        ? 'text-amber-700 dark:text-amber-400'
+        : 'text-muted-foreground'
 
   const inner = (
     <div
@@ -173,16 +173,7 @@ export function StatCard({
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-        {icon && (
-          <span
-            className={cn(
-              'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border',
-              iconBox,
-            )}
-          >
-            {icon}
-          </span>
-        )}
+        {icon && <span className={cn('shrink-0', iconTone)}>{icon}</span>}
       </div>
       <p className="mt-3 font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
         {value}

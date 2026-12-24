@@ -13,7 +13,6 @@ import {
   LogOut,
   Menu,
   X,
-  Store,
   Loader2,
   ArrowRight,
 } from '@/components/icons'
@@ -102,18 +101,13 @@ export function SellerShell({ children }: { children: React.ReactNode }) {
           <div className="mb-6">
             <BrandMark />
           </div>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-              <Store className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="font-sans text-xl font-semibold tracking-tight text-foreground">
-                Activer mon espace vendeur
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                C'est immédiat et gratuit. Vous pourrez publier tout de suite.
-              </p>
-            </div>
+          <div>
+            <h1 className="font-sans text-xl font-semibold tracking-tight text-foreground">
+              Activer mon espace vendeur
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              C'est immédiat et gratuit. Vous pourrez publier tout de suite.
+            </p>
           </div>
 
           <form onSubmit={handleActivateSeller} className="mt-6 space-y-4">
