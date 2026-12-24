@@ -2,12 +2,12 @@
 
 import { use, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   AlertTriangle,
   ArrowLeft,
   Ban,
   CheckCircle2,
-  Clock,
   Loader2,
   MapPin,
   Package,
@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner'
 import { v2Escrow, v2Orders, v2Trust } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
+import { usePendingOrder } from '@/lib/v2/use-pending-order'
 import type { EscrowHold, Order, Suborder } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import {
@@ -30,6 +31,7 @@ import {
   getFulfillmentLabel,
 } from '@/components/shop/v2-labels'
 import { HandoffPin } from '@/components/shop/handoff-pin'
+import { OrderPayment } from '@/components/shop/order-payment'
 import { OrderStatusBadge } from '@/components/shop/order-status-badge'
 import { OrderTimeline } from '@/components/shop/order-timeline'
 import { Badge } from '@/components/ui/badge'
@@ -70,6 +72,8 @@ const CAN_REVIEW_STATUSES = new Set(['delivered', 'completed'])
 export default function CommandeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const authStatus = useAuth((s) => s.status)
+  // Set by the payment page. It only chooses the message: the server decides whether the order is paid.
+  const justPaid = ['succeeded', 'under_review'].includes(useSearchParams().get('kadryza_status') ?? '')
 
   const [order, setOrder] = useState<Order | null>(null)
   const [escrows, setEscrows] = useState<Record<string, EscrowHold>>({})
@@ -151,6 +155,11 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
       active = false
     }
   }, [authStatus, id])
+
+  usePendingOrder(order, (next) => {
+    if (next.status === 'pending_payment') setOrder(next)
+    else void loadOrder()
+  })
 
   async function handleCancelOrder() {
     if (!order) return
@@ -298,16 +307,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
               </div>
             </div>
 
-            {order.status === 'pending_payment' && order.payment_expires_at && (
-              <div className="flex items-start gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-                <Clock className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <p>
-                  Payez {formatMinor(order.total_minor, order.currency)} avant le{' '}
-                  {formatDateFr(order.payment_expires_at, true)}. Passé ce délai, la commande est
-                  annulée et les articles sont remis en vente.
-                </p>
-              </div>
-            )}
+            <OrderPayment order={order} justPaid={justPaid} onChange={setOrder} />
             {order.cancel_reason && CANCEL_REASON_LABELS[order.cancel_reason] && (
               <div className="flex items-start gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
                 <Ban className="mt-0.5 h-5 w-5 shrink-0 text-destructive" strokeWidth={1.75} aria-hidden="true" />

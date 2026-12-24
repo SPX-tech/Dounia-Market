@@ -89,6 +89,7 @@ export const ESCROW_STATUS_META: Record<
 }
 
 export const PAYMENT_PROVIDER_LABELS: Record<string, string> = {
+  kadryza: 'Airtel Money ou Moov Money',
   manual: 'Virement ou Mobile Money',
   cod: 'Espèces à la remise',
   mobile_money: 'Mobile Money',

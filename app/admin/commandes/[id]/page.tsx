@@ -255,8 +255,16 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
                 </h2>
               </div>
               <div className="space-y-1.5">
+                {order?.payment_intent?.buyer_reference && (
+                  <p className="pb-2 text-sm">
+                    Référence donnée par l'acheteur :{' '}
+                    <span className="font-mono font-semibold break-all">
+                      {order.payment_intent.buyer_reference}
+                    </span>
+                  </p>
+                )}
                 <Label htmlFor="detail-pay-ref" className="text-xs">
-                  Référence prestataire
+                  Référence lue sur le compte
                 </Label>
                 <Input
                   id="detail-pay-ref"
@@ -265,7 +273,6 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
                     setPayRef(e.target.value)
                     payIdemKeyRef.current = null
                   }}
-                  placeholder="Ex : MM-TXN-..."
                   className="font-mono text-xs"
                   required
                 />

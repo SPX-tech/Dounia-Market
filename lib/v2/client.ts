@@ -474,6 +474,11 @@ export const v2Orders = {
     v2Fetch<ListOrdersOutputBody>('orders', { query: params }),
   get: (id: string) => v2Fetch<Order>(`orders/${encodeURIComponent(id)}`),
   cancel: (id: string) => v2Fetch<Order>(`orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  declarePayment: (id: string, reference: string) =>
+    v2Fetch<Order>(`orders/${encodeURIComponent(id)}/payment-reference`, {
+      method: 'POST',
+      body: { reference },
+    }),
   handoffPin: (suborderId: string) =>
     v2Fetch<HandoffPINInfo>(`orders/${encodeURIComponent(suborderId)}/handoff-pin`),
   confirmDelivery: (suborderId: string, body: ConfirmDeliveryInputBody) =>

@@ -15,9 +15,10 @@ import {
 import { toast } from 'sonner'
 import { v2Orders } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
-import { formatDateFr } from '@/components/shop/v2-labels'
+import { usePendingOrder } from '@/lib/v2/use-pending-order'
 import type { HandoffPINInfo, Order } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
+import { OrderPayment } from '@/components/shop/order-payment'
 import { OrderStatusBadge } from '@/components/shop/order-status-badge'
 import { Button } from '@/components/ui/button'
 
@@ -67,6 +68,8 @@ function ConfirmationContent() {
       active = false
     }
   }, [orderId, authStatus])
+
+  usePendingOrder(order, setOrder)
 
   async function copyPin(pin: string) {
     try {
@@ -133,8 +136,8 @@ function ConfirmationContent() {
         {order?.status === 'pending_payment' ? 'Commande enregistrée' : 'Commande confirmée'}
       </h1>
       <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        {order?.status === 'pending_payment' && order.payment_expires_at
-          ? `Payez avant le ${formatDateFr(order.payment_expires_at, true)}. Passé ce délai, les articles seront remis en vente.`
+        {order?.status === 'pending_payment'
+          ? 'Les vendeurs préparent vos articles dès que le paiement est vérifié.'
           : order?.status === 'confirmed'
             ? `Préparez ${formatMinor(order.total_minor, order.currency)} en espèces pour la remise.`
             : 'Suivez son avancement depuis votre espace client.'}
@@ -154,6 +157,12 @@ function ConfirmationContent() {
               </span>
             </div>
           )}
+        </div>
+      )}
+
+      {order?.status === 'pending_payment' && (
+        <div className="mt-6 w-full">
+          <OrderPayment order={order} onChange={setOrder} />
         </div>
       )}
 
