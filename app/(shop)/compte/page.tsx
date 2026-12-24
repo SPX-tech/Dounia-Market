@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
   ChevronRight,
@@ -10,9 +11,11 @@ import {
   Package,
   Shield,
   Store,
+  Truck,
   User2,
 } from '@/components/icons'
 import { toast } from 'sonner'
+import { v2Deliveries } from '@/lib/v2/client'
 import { useAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +28,20 @@ export default function ComptePage() {
   const adminFlag = useAuth((s) => s.isAdmin())
   const primaryRole = useAuth((s) => s.primaryRole())
   const logout = useAuth((s) => s.logout)
+
+  const [isCourier, setIsCourier] = useState(false)
+
+  useEffect(() => {
+    if (status !== 'authenticated') return
+    let active = true
+    v2Deliveries
+      .list()
+      .then((list) => active && setIsCourier(list.length > 0))
+      .catch((err) => console.error('deliveries', err))
+    return () => {
+      active = false
+    }
+  }, [status])
 
   async function handleLogout() {
     await logout()
@@ -92,6 +109,16 @@ export default function ComptePage() {
           title: 'Vendre un article',
           desc: 'Gratuit et immédiat',
         },
+    ...(isCourier
+      ? [
+          {
+            href: '/livreur',
+            icon: Truck,
+            title: 'Mes livraisons',
+            desc: 'Les colis que des vendeurs vous confient',
+          },
+        ]
+      : []),
     ...(adminFlag
       ? [
           {

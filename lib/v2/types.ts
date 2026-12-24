@@ -784,11 +784,44 @@ export interface Suborder {
   delivered_at?: string
   completed_at?: string
   items: OrderItem[] | null
+  courier?: Courier
   return?: OrderReturn
   /** Until when the buyer can ask for a return. Absent when they cannot. */
   returnable_until?: string
   created_at: string
   updated_at: string
+}
+
+/** Who brings a parcel, once somebody has opened the seller's link. */
+export interface Courier {
+  name: string
+  phone?: string
+  claimed_at: string
+}
+
+export interface DeliveryLink {
+  /** Secret part of the link: whoever has it can take the delivery. */
+  code: string
+  expires_at: string
+  courier?: Courier
+}
+
+/** A parcel as its courier sees it. */
+export interface Delivery {
+  id: string
+  order_reference: string
+  status: SuborderStatus
+  store_name: string
+  seller_phone?: string
+  city: string
+  /** Absent once the sale is over. */
+  address?: unknown
+  items: string[]
+  currency: CurrencyCode
+  /** Cash to collect from the buyer. 0 when the order is already paid. */
+  collect_minor: number
+  claimed_at: string
+  completed_at?: string
 }
 
 export type ReturnReason = 'damaged' | 'not_as_described' | 'wrong_item' | 'changed_mind'

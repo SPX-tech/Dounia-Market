@@ -40,6 +40,11 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   [/before reviewing/, 'Vous pourrez donner votre avis après la remise.'],
   [/invalid order or suborder|order is in status|already in status|cannot cancel|cannot confirm delivery/, "Cette commande a changé d'étape. Rechargez la page."],
 
+  // Couriers
+  [/delivery link is no longer valid/, "Ce lien n'est plus valable. Demandez-en un nouveau au vendeur."],
+  [/another courier has already taken/, 'Un autre livreur a déjà pris cette livraison.'],
+  [/cannot be its courier/, "L'acheteur et le vendeur ne peuvent pas être le livreur de la commande."],
+
   // Returns
   [/time to return this order has passed/, 'Le délai de 7 jours pour demander un retour est passé.'],
   [/return was already asked/, 'Un retour a déjà été demandé pour ce colis. Rechargez la page.'],

@@ -46,6 +46,9 @@ export function getInitials(displayName?: string | null, fallback = 'A'): string
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'delivery.claimed': 'Livraison acceptée par un livreur',
+  'delivery.pin_entered': 'Code de remise saisi par le livreur',
+  'delivery.withdrawn': 'Livraison reprise par le vendeur',
   'dispute.resolved': 'Litige tranché',
   'escrow.dispute_opened': 'Litige ouvert',
   'listing.moderated': 'Annonce contrôlée',
@@ -75,6 +78,7 @@ export function getAuditActionLabel(action: string): string {
 }
 
 const ROLE_LABELS: Record<string, string> = {
+  courier: 'Livreur',
   super_admin: 'Direction',
   admin: 'Admin',
   seller: 'Vendeur',

@@ -31,7 +31,9 @@ import type {
   CreateStoreRequestBody,
   CurrencyCode,
   DashboardStats,
+  Delivery,
   DeliveryAddress,
+  DeliveryLink,
   DeliveryRate,
   DisputeInputBody,
   EscrowHold,
@@ -525,6 +527,22 @@ export const v2SellerOrders = {
     v2Fetch<Suborder>(`seller/orders/${encodeURIComponent(suborderId)}/cancel`, {
       method: 'POST',
       body,
+    }),
+}
+
+export const v2Deliveries = {
+  share: (suborderId: string) =>
+    v2Fetch<DeliveryLink>(`seller/orders/${encodeURIComponent(suborderId)}/courier`, { method: 'POST' }),
+  withdraw: (suborderId: string) =>
+    v2Fetch<void>(`seller/orders/${encodeURIComponent(suborderId)}/courier`, { method: 'DELETE' }),
+  claim: (code: string) => v2Fetch<Delivery>('deliveries/claim', { method: 'POST', body: { code } }),
+  /** Those in progress first. */
+  list: async () => (await v2Fetch<{ deliveries: Delivery[] | null }>('deliveries')).deliveries ?? [],
+  get: (id: string) => v2Fetch<Delivery>(`deliveries/${encodeURIComponent(id)}`),
+  confirm: (id: string, pin: string) =>
+    v2Fetch<Delivery>(`deliveries/${encodeURIComponent(id)}/confirm`, {
+      method: 'POST',
+      body: { handoff_pin: pin },
     }),
 }
 
