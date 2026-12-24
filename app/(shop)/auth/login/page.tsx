@@ -48,6 +48,7 @@ function LoginInner() {
   const codeChannel = channels.includes(otpChannel) ? otpChannel : (channels[0] ?? 'email')
   const [otpStep, setOtpStep] = useState<'destination' | 'code'>('destination')
   const [destination, setDestination] = useState('')
+  const [challengeId, setChallengeId] = useState('')
   const [code, setCode] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [otpLoading, setOtpLoading] = useState(false)
@@ -86,10 +87,11 @@ function LoginInner() {
       purpose: 'login',
     })
     setOtpLoading(false)
-    if (res.success) {
+    if (res.success && res.data) {
+      setChallengeId(res.data.challenge_id)
       setOtpStep('code')
       toast.success('Code envoyé', {
-        description: `Vérifiez ${res.data?.destination_masked || clean}.`,
+        description: `Vérifiez ${res.data.destination_masked || clean}.`,
       })
     } else {
       setOtpError(res.error || "Impossible d'envoyer le code.")
@@ -105,6 +107,7 @@ function LoginInner() {
       channel: codeChannel,
       destination: destination.trim(),
       purpose: 'login',
+      challenge_id: challengeId,
       code: code.trim(),
       display_name: displayName.trim() || undefined,
       device_label: 'Web',
