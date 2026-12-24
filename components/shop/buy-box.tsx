@@ -22,7 +22,7 @@ import {
 import { toast } from 'sonner'
 import { v2Chat, v2Sellers, v2Trust } from '@/lib/v2/client'
 import { formatMinor, formatRatingFromBp, parseMajorToMinor } from '@/lib/v2/money'
-import type { ListingDetail, PublicSellerProfile, Review } from '@/lib/v2/types'
+import type { DeliveryRate, ListingDetail, PublicSellerProfile, Review } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import { useCart } from '@/stores/cart'
 import { useFavorites } from '@/stores/favorites'
@@ -60,7 +60,16 @@ import {
   REPORT_REASONS,
 } from './v2-labels'
 
-export function BuyBox({ listing }: { listing: ListingDetail }) {
+const MAX_RATES_SHOWN = 6
+
+export function BuyBox({
+  listing,
+  deliveryRates = [],
+}: {
+  listing: ListingDetail
+  /** What the store charges to send a parcel, by city. */
+  deliveryRates?: DeliveryRate[]
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const user = useAuth((s) => s.user)
@@ -83,6 +92,9 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
   const [reportReason, setReportReason] = useState<string>('fraud')
   const [reportDetails, setReportDetails] = useState('')
   const [reportSending, setReportSending] = useState(false)
+
+  const ratesByCity =
+    listing.currency === 'XAF' && listing.fulfillment_modes?.includes('shipping') ? deliveryRates : []
 
   const isOwner = Boolean(user && user.id === listing.seller_id)
   const available = listing.status === 'active' && listing.stock_qty > 0
@@ -315,13 +327,39 @@ export function BuyBox({ listing }: { listing: ListingDetail }) {
                     {formatDeliveryFee(listing.local_delivery_fee_minor, listing.currency)}
                   </span>
                 )}
-                {mode === 'shipping' && (
+                {mode === 'shipping' && ratesByCity.length === 0 && (
                   <span className="text-muted-foreground tabular-nums">
                     {formatDeliveryFee(listing.shipping_fee_minor, listing.currency)}
                   </span>
                 )}
               </span>
             ))}
+          </div>
+        )}
+
+        {ratesByCity.length > 0 && (
+          <div className="mt-4 text-sm">
+            <p className="font-medium">Frais d'expédition</p>
+            <dl className="mt-1.5 space-y-1 text-muted-foreground">
+              {ratesByCity.slice(0, MAX_RATES_SHOWN).map((r) => (
+                <div key={r.city} className="flex justify-between gap-4">
+                  <dt>{r.city}</dt>
+                  <dd className="tabular-nums">{formatDeliveryFee(r.fee_minor, 'XAF')}</dd>
+                </div>
+              ))}
+              {ratesByCity.length > MAX_RATES_SHOWN && (
+                <div className="flex justify-between gap-4">
+                  <dt>{ratesByCity.length - MAX_RATES_SHOWN} autres villes</dt>
+                  <dd>Prix à la commande</dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-4">
+                <dt>Ailleurs</dt>
+                <dd className="tabular-nums">
+                  {formatDeliveryFee(listing.shipping_fee_minor, listing.currency)}
+                </dd>
+              </div>
+            </dl>
           </div>
         )}
 

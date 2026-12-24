@@ -16,6 +16,7 @@ import {
 import { v2Sellers } from '@/lib/v2/client'
 import { useAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
+import { CityField } from '@/components/ui/city-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -176,11 +177,11 @@ export default function DevenirVendeurPage() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="tier0-city">Ville</Label>
-                <Input
+                <CityField
                   id="tier0-city"
+                  country={countryCode}
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="N'Djamena"
+                  onChange={(city) => setCity(city)}
                 />
               </div>
               <div className="space-y-1.5">
@@ -298,11 +299,11 @@ export default function DevenirVendeurPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="upgrade-city">Ville</Label>
-                <Input
+                <CityField
                   id="upgrade-city"
+                  country={upgradeCountry}
                   value={upgradeCity}
-                  onChange={(e) => setUpgradeCity(e.target.value)}
-                  placeholder="N'Djamena"
+                  onChange={(city) => setUpgradeCity(city)}
                 />
               </div>
               <div className="space-y-1.5">

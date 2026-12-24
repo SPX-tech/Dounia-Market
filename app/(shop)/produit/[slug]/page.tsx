@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buildUpstreamV2Url } from '@/lib/v2/server'
-import type { ListingDetail, ListingPage } from '@/lib/v2/types'
+import type { DeliveryRate, ListingDetail, ListingPage } from '@/lib/v2/types'
 import { ProductGallery } from '@/components/shop/product-gallery'
 import { BuyBox } from '@/components/shop/buy-box'
 import { ProductCard } from '@/components/shop/product-card'
@@ -24,6 +24,20 @@ const fetchListingSSR = cache(async (slug: string): Promise<ListingDetail | null
     return null
   }
 })
+
+/** Prices by city are extra information: the page still works without them, the checkout has the exact price. */
+async function fetchDeliveryRatesSSR(storeId: string): Promise<DeliveryRate[]> {
+  try {
+    const res = await fetch(
+      buildUpstreamV2Url(`stores/${encodeURIComponent(storeId)}/delivery-rates`),
+      { cache: 'no-store' },
+    )
+    if (!res.ok) return []
+    return ((await res.json()) as { rates: DeliveryRate[] | null }).rates ?? []
+  } catch {
+    return []
+  }
+}
 
 async function fetchRelatedSSR(categoryId: string, excludeId: string) {
   try {
@@ -78,9 +92,10 @@ export default async function ProductPage({ params }: PageProps) {
     .map((m) => m.public_url)
     .filter(Boolean)
 
-  const related = listing.category_id
-    ? await fetchRelatedSSR(listing.category_id, listing.id)
-    : []
+  const [related, deliveryRates] = await Promise.all([
+    listing.category_id ? fetchRelatedSSR(listing.category_id, listing.id) : [],
+    fetchDeliveryRatesSSR(listing.store_id),
+  ])
 
   return (
     <div className="container-page py-6 md:py-10">
@@ -103,7 +118,7 @@ export default async function ProductPage({ params }: PageProps) {
 
       <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:gap-12">
         <ProductGallery images={images} title={listing.title} />
-        <BuyBox listing={listing} />
+        <BuyBox listing={listing} deliveryRates={deliveryRates} />
       </div>
 
       {listing.description && (

@@ -30,6 +30,7 @@ import type {
   CurrencyCode,
   DashboardStats,
   DeliveryAddress,
+  DeliveryRate,
   DisputeInputBody,
   EscrowHold,
   FulfillmentMode,
@@ -400,6 +401,13 @@ export const v2Stores = {
   getPublicBySlug: (slug: string) => v2Fetch<PublicStoreView>(`stores/${encodeURIComponent(slug)}`),
   update: (id: string, body: UpdateStoreRequestBody) =>
     v2Fetch<Store>(`stores/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  deliveryRates: (id: string) =>
+    v2Fetch<{ rates: DeliveryRate[] | null }>(`stores/${encodeURIComponent(id)}/delivery-rates`),
+  setDeliveryRates: (id: string, rates: DeliveryRate[]) =>
+    v2Fetch<{ rates: DeliveryRate[] | null }>(`stores/${encodeURIComponent(id)}/delivery-rates`, {
+      method: 'PUT',
+      body: { rates },
+    }),
 }
 
 export const v2Catalog = {
@@ -461,10 +469,10 @@ export const v2PaymentMethods = {
 }
 
 export const v2Checkout = {
-  preview: (fulfillmentMode?: FulfillmentMode) =>
+  preview: (fulfillmentMode?: FulfillmentMode, addressId?: string) =>
     v2Fetch<CheckoutPreview>('checkout/preview', {
       method: 'POST',
-      query: { fulfillment_mode: fulfillmentMode },
+      query: { fulfillment_mode: fulfillmentMode, delivery_address_id: addressId || undefined },
     }),
   createOrder: (body: CreateOrderInputBody, idempotencyKey?: string) =>
     v2Fetch<CheckoutResult>('checkout/orders', {

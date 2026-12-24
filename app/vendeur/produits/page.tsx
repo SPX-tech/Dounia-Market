@@ -53,6 +53,7 @@ import {
   type DeliveryFeeInputs,
 } from '@/components/merchant/fulfillment-fields'
 import { Button } from '@/components/ui/button'
+import { CityField } from '@/components/ui/city-field'
 import {
   Dialog,
   DialogContent,
@@ -837,10 +838,10 @@ export default function MerchantProductsPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-city">Ville *</Label>
-                  <Input
+                  <CityField
                     id="edit-city"
                     value={editForm.city}
-                    onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
+                    onChange={(city) => setEditForm({ ...editForm, city: city })}
                     required
                   />
                 </div>

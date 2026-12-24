@@ -24,6 +24,7 @@ import { v2Sellers } from '@/lib/v2/client'
 import { BrandMark } from '@/components/shop/brand-mark'
 import { NotificationsCenter } from '@/components/shop/notifications-center'
 import { Button } from '@/components/ui/button'
+import { CityField } from '@/components/ui/city-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage, getInitials } from '@/components/merchant/merchant-kit'
@@ -130,11 +131,10 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
 
             <div className="space-y-1.5">
               <Label htmlFor="activate-city">Ville principale</Label>
-              <Input
+              <CityField
                 id="activate-city"
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Ex : N'Djamena, Moundou, Sarh..."
+                onChange={(city) => setCity(city)}
               />
             </div>
 

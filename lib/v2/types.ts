@@ -673,9 +673,17 @@ export interface PreviewSuborder {
   items: PreviewItem[] | null
 }
 
+/** What a store charges to send a parcel to a city, in XAF. */
+export interface DeliveryRate {
+  city: string
+  fee_minor: number
+}
+
 export interface FulfillmentOption {
   mode: FulfillmentMode
   available: boolean
+  /** other_city: a seller does not deliver by hand in the city of the address. */
+  unavailable?: 'not_offered' | 'other_city'
   shipping_minor: number
 }
 
