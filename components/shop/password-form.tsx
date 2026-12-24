@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { KeyRound, Loader2 } from '@/components/icons'
 import { toast } from 'sonner'
 import { V2ApiError, v2Auth } from '@/lib/v2/client'
+import { useCodeChannels } from '@/lib/v2/use-code-channels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,6 +14,7 @@ export function PasswordForm({ onChanged }: { onChanged: () => void }) {
   const [next, setNext] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const codeChannels = useCodeChannels()
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -35,7 +37,9 @@ export function PasswordForm({ onChanged }: { onChanged: () => void }) {
         status === 403
           ? current
             ? 'Le mot de passe actuel est incorrect.'
-            : 'Saisissez votre mot de passe actuel, ou reconnectez-vous avec un code.'
+            : codeChannels.length > 0
+              ? 'Saisissez votre mot de passe actuel, ou reconnectez-vous avec un code.'
+              : 'Saisissez votre mot de passe actuel.'
           : status === 429
             ? "Trop d'essais. Réessayez dans 15 minutes."
             : "Le mot de passe n'a pas pu être modifié.",
