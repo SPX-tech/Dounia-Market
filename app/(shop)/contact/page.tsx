@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ContactForm } from '@/components/shop/contact-form'
 
 export const metadata: Metadata = {
-  title: 'Contact - Dounia Market',
+  title: 'Contact',
   description: "Une question sur une commande, une annonce ou votre compte ? Écrivez à l'équipe.",
 }
 

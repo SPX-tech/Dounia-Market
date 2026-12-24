@@ -4,7 +4,7 @@ import { ShieldAlert } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
-  title: 'Accès refusé - Dounia Market',
+  title: 'Accès refusé',
   description: "Vous n'avez pas les droits nécessaires pour accéder à cette page.",
 }
 

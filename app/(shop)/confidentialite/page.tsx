@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { LegalPage, type LegalSection } from '@/components/shop/legal-page'
 
 export const metadata: Metadata = {
-  title: 'Confidentialité - Dounia Market',
+  title: 'Confidentialité',
   description: 'Quelles informations Dounia Market garde, pourquoi, et qui peut les voir.',
 }
 

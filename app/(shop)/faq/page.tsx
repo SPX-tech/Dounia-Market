@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 
 export const metadata: Metadata = {
-  title: 'FAQ - Dounia Market',
+  title: 'FAQ',
   description:
     "Payer, être livré, annuler, négocier ou vendre sur Dounia Market : les réponses aux questions fréquentes.",
 }

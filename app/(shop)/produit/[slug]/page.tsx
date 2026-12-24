@@ -62,7 +62,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params
   const listing = await fetchListingSSR(slug)
   if (!listing) {
-    return { title: 'Annonce introuvable - Dounia Market' }
+    return { title: 'Annonce introuvable' }
   }
   const description =
     listing.description?.slice(0, 160) ||
@@ -71,7 +71,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     listing.media?.find((m) => m.is_primary)?.public_url || listing.media?.[0]?.public_url
 
   return {
-    title: `${listing.title} - Dounia Market`,
+    title: listing.title,
     description,
     openGraph: {
       title: listing.title,
