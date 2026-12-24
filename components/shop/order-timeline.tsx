@@ -1,7 +1,9 @@
 import {
   Ban,
+  Banknote,
   CheckCircle2,
   CreditCard,
+  MapPin,
   Package,
   PackageCheck,
   ShieldAlert,
@@ -11,18 +13,25 @@ import type { SuborderStatus } from '@/lib/v2/types'
 import { formatDateFr } from './v2-labels'
 import { cn } from '@/lib/utils'
 
-const SUBORDER_FLOW = [
-  { key: 'pending_payment', label: 'Commande enregistree', icon: Package },
-  { key: 'paid', label: 'Paiement confirme', icon: CreditCard },
-  { key: 'preparing', label: 'Preparation en cours', icon: PackageCheck },
-  { key: 'shipped', label: 'En cours de livraison / Pret au retrait', icon: Truck },
-  { key: 'delivered', label: 'Remis au destinataire', icon: CheckCircle2 },
-] as const
+function orderSteps(cash: boolean, pickup: boolean) {
+  return [
+    { key: 'pending_payment', label: 'Commande enregistrée', icon: Package },
+    cash
+      ? { key: 'confirmed', label: 'Confirmée, à payer à la remise', icon: Banknote }
+      : { key: 'paid', label: 'Paiement confirmé', icon: CreditCard },
+    { key: 'preparing', label: 'Préparation en cours', icon: PackageCheck },
+    pickup
+      ? { key: 'ready_for_pickup', label: 'Prête au retrait', icon: MapPin }
+      : { key: 'shipped', label: 'En cours de livraison', icon: Truck },
+    { key: 'delivered', label: 'Remise au destinataire', icon: CheckCircle2 },
+  ]
+}
 
 function stageIndex(status: SuborderStatus): number {
   switch (status) {
     case 'pending_payment':
       return 0
+    case 'confirmed':
     case 'paid':
       return 1
     case 'preparing':
@@ -43,11 +52,17 @@ export function OrderTimeline({
   createdAt,
   deliveredAt,
   completedAt,
+  cancelNote,
+  cash = false,
+  pickup = false,
 }: {
   status: SuborderStatus | string
   createdAt?: string
   deliveredAt?: string
   completedAt?: string
+  cancelNote?: string
+  cash?: boolean
+  pickup?: boolean
 }) {
   if (status === 'cancelled' || status === 'refunded') {
     return (
@@ -55,10 +70,12 @@ export function OrderTimeline({
         <Ban className="mt-0.5 h-5 w-5 shrink-0 text-destructive" strokeWidth={1.75} aria-hidden="true" />
         <div>
           <p className="text-sm font-semibold text-destructive">
-            {status === 'refunded' ? 'Sous-commande remboursee' : 'Sous-commande annulee'}
+            {status === 'refunded' ? 'Colis annulé et remboursé' : 'Colis annulé'}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Contactez notre support si vous avez une question sur cette commande.
+            {cancelNote
+              ? `Motif du vendeur : ${cancelNote}`
+              : 'Contactez notre support si vous avez une question sur cette commande.'}
           </p>
         </div>
       </div>
@@ -80,10 +97,11 @@ export function OrderTimeline({
   }
 
   const currentIdx = stageIndex(status)
+  const steps = orderSteps(cash, pickup)
 
   return (
     <ol className="space-y-0">
-      {SUBORDER_FLOW.map((step, i) => {
+      {steps.map((step, i) => {
         const Icon = step.icon
         const done = i < currentIdx || status === 'completed'
         const active = i === currentIdx && status !== 'completed'
@@ -96,7 +114,7 @@ export function OrderTimeline({
 
         return (
           <li key={step.key} className="relative flex gap-4 pb-5 last:pb-0">
-            {i < SUBORDER_FLOW.length - 1 && (
+            {i < steps.length - 1 && (
               <span
                 className={cn(
                   'absolute left-[15px] top-8 h-[calc(100%-1rem)] w-0.5',

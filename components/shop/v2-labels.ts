@@ -1,4 +1,5 @@
 import type {
+  CurrencyCode,
   EscrowStatus,
   FulfillmentMode,
   ListingCondition,
@@ -8,6 +9,7 @@ import type {
   SellerVerificationStatus,
   SuborderStatus,
 } from '@/lib/v2/types'
+import { formatMinor } from '@/lib/v2/money'
 
 export const CONDITION_LABELS: Record<string, string> = {
   new: 'Neuf',
@@ -49,6 +51,7 @@ export const ORDER_STATUS_META: Record<
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
   pending_payment: { label: 'En attente de paiement', tone: 'warning' },
+  confirmed: { label: 'Confirmée', tone: 'info' },
   paid: { label: 'Payée', tone: 'info' },
   partially_fulfilled: { label: 'Partiellement livrée', tone: 'info' },
   fulfilled: { label: 'Expédiée / Livrée', tone: 'info' },
@@ -62,6 +65,7 @@ export const SUBORDER_STATUS_META: Record<
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
   pending_payment: { label: 'En attente de paiement', tone: 'warning' },
+  confirmed: { label: 'Confirmée', tone: 'info' },
   paid: { label: 'Payée', tone: 'info' },
   preparing: { label: 'En préparation', tone: 'info' },
   ready_for_pickup: { label: 'Prête au retrait', tone: 'info' },
@@ -78,9 +82,45 @@ export const ESCROW_STATUS_META: Record<
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
   held: { label: 'Fonds bloqués (séquestre)', tone: 'warning' },
-  released: { label: 'Fonds libérés', tone: 'success' },
+  releasable: { label: 'Vendeur payé', tone: 'success' },
+  paid_out: { label: 'Vendeur payé', tone: 'success' },
+  frozen_dispute: { label: 'Litige ouvert', tone: 'danger' },
   refunded: { label: 'Remboursé', tone: 'danger' },
-  disputed: { label: 'Litige ouvert', tone: 'danger' },
+}
+
+export const PAYMENT_PROVIDER_LABELS: Record<string, string> = {
+  manual: 'Virement ou Mobile Money',
+  cod: 'Espèces à la remise',
+  mobile_money: 'Mobile Money',
+  paystack: 'Paiement en ligne',
+  sandbox: 'Paiement de test',
+}
+
+export const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  initiated: 'en attente',
+  pending_provider: 'en attente',
+  settled: 'reçu',
+  failed: 'échoué',
+  expired: 'annulé',
+  refunded: 'remboursé',
+}
+
+export const LEDGER_LABELS: Record<string, string> = {
+  escrow_capture: 'Paiement placé en séquestre',
+  escrow_release: 'Vente versée',
+  escrow_refund: "Remboursement de l'acheteur",
+  cod_commission: 'Commission sur vente en espèces',
+  payout_request: 'Demande de retrait',
+  payout_settlement: 'Retrait versé',
+  payout_reversal: 'Retrait annulé',
+}
+
+export const CANCEL_REASON_LABELS: Record<string, string> = {
+  payment_expired: "Le paiement n'est pas arrivé à temps. Les articles ont été remis en vente.",
+  payment_failed: 'Le paiement a échoué.',
+  buyer: 'Vous avez annulé cette commande.',
+  seller: 'Le vendeur a annulé cette commande.',
+  admin: "L'équipe Dounia Market a annulé cette commande.",
 }
 
 export const COUNTRY_OPTIONS = [
@@ -110,6 +150,10 @@ export function getListingStatusLabel(status: ListingStatus | string): string {
 
 export function getFulfillmentLabel(mode: FulfillmentMode | string): string {
   return FULFILLMENT_LABELS[mode] ?? mode
+}
+
+export function formatDeliveryFee(feeMinor: number, currency: CurrencyCode): string {
+  return feeMinor > 0 ? formatMinor(feeMinor, currency) : 'Gratuit'
 }
 
 export function getVerificationLabel(status: SellerVerificationStatus | string): string {

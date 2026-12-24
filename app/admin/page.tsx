@@ -13,6 +13,7 @@ import {
   ArrowRight,
   ScrollText,
   RefreshCw,
+  RotateCcw,
 } from '@/components/icons'
 import { useAuth } from '@/stores/auth'
 import { v2Admin } from '@/lib/v2/client'
@@ -155,6 +156,14 @@ export default function AdminOverview() {
               hint="Versements à confirmer"
               tone={(stats?.pending_manual_payouts_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/finances?tab=refunds"
+              label="Remboursements"
+              value={stats?.refunds_due_count ?? 0}
+              hint="À envoyer aux acheteurs"
+              tone={(stats?.refunds_due_count ?? 0) > 0 ? 'warn' : 'default'}
+              icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
             />
           </div>
 

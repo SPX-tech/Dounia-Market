@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 
 const STATUS_TABS = [
   { id: 'all', label: 'Toutes' },
+  { id: 'confirmed', label: 'À préparer (espèces)' },
   { id: 'paid', label: 'Payées' },
   { id: 'preparing', label: 'En préparation' },
   { id: 'ready_for_pickup', label: 'Prêtes' },
@@ -222,7 +223,7 @@ export default function MerchantOrdersPage() {
                           {formatCurrency(sub.seller_net_minor, sub.currency)}
                         </p>
                         <p className="text-[11px] text-muted-foreground tabular-nums">
-                          Brut: {formatCurrency(sub.subtotal_minor, sub.currency)}
+                          Total client : {formatCurrency(sub.subtotal_minor + sub.shipping_minor, sub.currency)}
                         </p>
                       </td>
                       <td className="px-5 py-3.5">
@@ -230,7 +231,7 @@ export default function MerchantOrdersPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          {sub.status === 'paid' && (
+                          {(sub.status === 'paid' || sub.status === 'confirmed') && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -242,7 +243,7 @@ export default function MerchantOrdersPage() {
                               Préparer
                             </Button>
                           )}
-                          {sub.status === 'preparing' && (
+                          {sub.status === 'preparing' && sub.fulfillment_mode === 'pickup' && (
                             <Button
                               size="sm"
                               variant="outline"

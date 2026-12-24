@@ -4,6 +4,7 @@ import type {
   ActivateResponse,
   AddCartItemInputBody,
   AddressesOutputBody,
+  AdminRefund,
   AdminReport,
   AdminUserDetail,
   BalancesOutputBody,
@@ -30,6 +31,8 @@ import type {
   DeliveryAddress,
   DisputeInputBody,
   EscrowHold,
+  FulfillmentMode,
+  HandoffPINInfo,
   ListAdminDisputesOutputBody,
   ListAdminListingsOutputBody,
   ListAdminOrdersOutputBody,
@@ -86,6 +89,7 @@ import type {
   RevokeSessionOutputBody,
   SanitizedAuthResult,
   SavedSearch,
+  SellerCancelInputBody,
   SellerMeResponse,
   SellerOrdersOutputBody,
   SellerReviewResult,
@@ -441,7 +445,11 @@ export const v2PaymentMethods = {
 }
 
 export const v2Checkout = {
-  preview: () => v2Fetch<CheckoutPreview>('checkout/preview', { method: 'POST' }),
+  preview: (fulfillmentMode?: FulfillmentMode) =>
+    v2Fetch<CheckoutPreview>('checkout/preview', {
+      method: 'POST',
+      query: { fulfillment_mode: fulfillmentMode },
+    }),
   createOrder: (body: CreateOrderInputBody, idempotencyKey?: string) =>
     v2Fetch<CheckoutResult>('checkout/orders', {
       method: 'POST',
@@ -455,6 +463,8 @@ export const v2Orders = {
     v2Fetch<ListOrdersOutputBody>('orders', { query: params }),
   get: (id: string) => v2Fetch<Order>(`orders/${encodeURIComponent(id)}`),
   cancel: (id: string) => v2Fetch<Order>(`orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  handoffPin: (suborderId: string) =>
+    v2Fetch<HandoffPINInfo>(`orders/${encodeURIComponent(suborderId)}/handoff-pin`),
   confirmDelivery: (suborderId: string, body: ConfirmDeliveryInputBody) =>
     v2Fetch<Suborder>(`orders/${encodeURIComponent(suborderId)}/confirm-delivery`, {
       method: 'POST',
@@ -467,6 +477,16 @@ export const v2SellerOrders = {
     v2Fetch<SellerOrdersOutputBody>('seller/orders', { query: params }),
   updateStatus: (suborderId: string, body: SellerSuborderStatusInputBody) =>
     v2Fetch<Suborder>(`seller/orders/${encodeURIComponent(suborderId)}/status`, {
+      method: 'POST',
+      body,
+    }),
+  confirmHandoff: (suborderId: string, handoffPin: string) =>
+    v2Fetch<Suborder>(`seller/orders/${encodeURIComponent(suborderId)}/confirm-handoff`, {
+      method: 'POST',
+      body: { handoff_pin: handoffPin },
+    }),
+  cancel: (suborderId: string, body: SellerCancelInputBody) =>
+    v2Fetch<Suborder>(`seller/orders/${encodeURIComponent(suborderId)}/cancel`, {
       method: 'POST',
       body,
     }),
@@ -641,6 +661,13 @@ export const v2Admin = {
     limit?: number
     offset?: number
   }) => v2Fetch<ListAdminDisputesOutputBody>('admin/disputes', { query: params }),
+  listRefunds: (params?: { status?: 'due' | 'sent' | 'all'; limit?: number; offset?: number }) =>
+    v2Fetch<{ refunds: AdminRefund[] | null }>('admin/refunds', { query: params }),
+  confirmRefund: (refundId: string, providerRef: string) =>
+    v2Fetch<ActionConfirmation>(`admin/refunds/${encodeURIComponent(refundId)}/confirm`, {
+      method: 'POST',
+      body: { provider_ref: providerRef },
+    }),
   listPayouts: (params?: {
     status?: string
     provider?: string

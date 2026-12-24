@@ -45,6 +45,7 @@ export type OfferStatus = 'pending' | 'accepted' | 'declined' | 'countered' | 'e
 
 export type OrderStatus =
   | 'pending_payment'
+  | 'confirmed'
   | 'paid'
   | 'partially_fulfilled'
   | 'fulfilled'
@@ -55,6 +56,7 @@ export type OrderStatus =
 
 export type SuborderStatus =
   | 'pending_payment'
+  | 'confirmed'
   | 'paid'
   | 'preparing'
   | 'ready_for_pickup'
@@ -66,11 +68,17 @@ export type SuborderStatus =
   | 'refunded'
   | (string & {})
 
-export type EscrowStatus = 'held' | 'released' | 'refunded' | 'disputed' | (string & {})
+export type EscrowStatus =
+  | 'held'
+  | 'releasable'
+  | 'paid_out'
+  | 'frozen_dispute'
+  | 'refunded'
+  | (string & {})
 
 export type PayoutStatus = 'pending' | 'processing' | 'paid' | 'failed' | 'cancelled' | (string & {})
 
-export type WalletEntryDirection = 'credit' | 'debit' | (string & {})
+export type WalletEntryDirection = 'CREDIT' | 'DEBIT'
 
 // ---------------------------------------------------------------------------
 // RFC 9457 Problem Details
@@ -448,6 +456,8 @@ export interface Listing {
   stock_qty: number
   is_negotiable: boolean
   fulfillment_modes: FulfillmentMode[] | null
+  local_delivery_fee_minor: number
+  shipping_fee_minor: number
   city: string
   district?: string
   lat?: number
@@ -510,6 +520,8 @@ export interface CreateListingInputBody {
   stock_qty?: number
   is_negotiable?: boolean
   fulfillment_modes?: FulfillmentMode[]
+  local_delivery_fee_minor?: number
+  shipping_fee_minor?: number
   city: string
   district?: string
   lat?: number
@@ -528,6 +540,8 @@ export interface UpdateListingInputBody {
   stock_qty?: number
   is_negotiable?: boolean
   fulfillment_modes?: FulfillmentMode[]
+  local_delivery_fee_minor?: number
+  shipping_fee_minor?: number
   city?: string
   district?: string
   clear_district?: boolean
@@ -652,12 +666,19 @@ export interface PreviewSuborder {
   items: PreviewItem[] | null
 }
 
+export interface FulfillmentOption {
+  mode: FulfillmentMode
+  available: boolean
+  shipping_minor: number
+}
+
 export interface CheckoutPreview {
   currency: CurrencyCode
   subtotal_minor: number
   shipping_minor: number
   total_minor: number
   suborders: PreviewSuborder[] | null
+  fulfillment_options: FulfillmentOption[] | null
 }
 
 export interface CreateOrderInputBody {
@@ -667,6 +688,7 @@ export interface CreateOrderInputBody {
   provider?: string
   customer_email?: string
   customer_phone?: string
+  expected_total_minor?: number
 }
 
 export interface HandoffPINInfo {
@@ -708,6 +730,8 @@ export interface Suborder {
   seller_net_minor: number
   status: SuborderStatus
   tracking_code?: string
+  cancel_note?: string
+  shipped_at?: string
   delivered_at?: string
   completed_at?: string
   items: OrderItem[] | null
@@ -719,6 +743,7 @@ export interface SellerSuborderView extends Suborder {
   order_reference: string
   buyer_id: string
   fulfillment_mode: FulfillmentMode
+  payment_provider: string
   delivery_address: unknown
 }
 
@@ -733,6 +758,8 @@ export interface Order {
   status: OrderStatus
   fulfillment_mode: FulfillmentMode
   delivery_address: unknown
+  payment_expires_at?: string
+  cancel_reason?: string
   payment_intent?: PaymentIntentSummary
   suborders: Suborder[] | null
   created_at: string
@@ -757,6 +784,11 @@ export interface SellerOrdersOutputBody {
   total: number
   limit: number
   offset: number
+}
+
+export interface SellerCancelInputBody {
+  reason: string
+  restock?: boolean
 }
 
 export interface SellerSuborderStatusInputBody {
@@ -1081,6 +1113,26 @@ export interface DashboardStats {
   pending_seller_upgrades_count: number
   pending_manual_payments_count: number
   pending_manual_payouts_count: number
+  refunds_due_count: number
+}
+
+export interface AdminRefund {
+  id: string
+  order_id: string
+  suborder_id?: string
+  order_reference: string
+  buyer_id: string
+  buyer_name: string
+  buyer_email?: string
+  buyer_phone?: string
+  currency: CurrencyCode
+  amount_minor: number
+  reason: string
+  status: 'due' | 'sent' | (string & {})
+  payment_ref?: string
+  provider_ref?: string
+  sent_at?: string
+  created_at: string
 }
 
 export type AdminDashboard = DashboardStats

@@ -38,6 +38,7 @@ import {
 const ORDER_TABS = [
   { id: 'all', label: 'Toutes' },
   { id: 'pending_payment', label: 'Paiement attendu' },
+  { id: 'confirmed', label: 'Paiement à la remise' },
   { id: 'paid', label: 'Payées' },
   { id: 'partially_fulfilled', label: 'Partielles' },
   { id: 'completed', label: 'Terminées' },
@@ -275,7 +276,7 @@ export default function AdminOrders() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
-                      {ord.status === 'pending_payment' && (
+                      {ord.status === 'pending_payment' && ord.payment_provider !== 'cod' && (
                         <Button
                           size="sm"
                           className="h-8 gap-1.5 text-xs"

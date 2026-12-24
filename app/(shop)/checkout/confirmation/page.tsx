@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner'
 import { v2Orders } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
+import { formatDateFr } from '@/components/shop/v2-labels'
 import type { HandoffPINInfo, Order } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import { OrderStatusBadge } from '@/components/shop/order-status-badge'
@@ -70,7 +71,7 @@ function ConfirmationContent() {
   async function copyPin(pin: string) {
     try {
       await navigator.clipboard.writeText(pin)
-      toast.success('Code PIN copie')
+      toast.success('Code PIN copié')
     } catch {
       toast.error('Copie manuelle requise.')
     }
@@ -85,7 +86,7 @@ function ConfirmationContent() {
       }
     }
     setPins([])
-    toast.success('Codes PIN effaces de cet ecran')
+    toast.success('Codes masqués')
   }
 
   if (loading && !order && !orderRefParam) {
@@ -129,16 +130,20 @@ function ConfirmationContent() {
         <CheckCircle2 className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
       </div>
       <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">
-        Commande confirmee !
+        {order?.status === 'pending_payment' ? 'Commande enregistrée' : 'Commande confirmée'}
       </h1>
       <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Votre commande est enregistree. Suivez son avancement depuis votre espace client.
+        {order?.status === 'pending_payment' && order.payment_expires_at
+          ? `Payez avant le ${formatDateFr(order.payment_expires_at, true)}. Passé ce délai, les articles seront remis en vente.`
+          : order?.status === 'confirmed'
+            ? `Préparez ${formatMinor(order.total_minor, order.currency)} en espèces pour la remise.`
+            : 'Suivez son avancement depuis votre espace client.'}
       </p>
 
       {displayRef && (
         <div className="mt-5 w-full rounded-xl border border-border bg-secondary/30 p-4 text-center">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
-            Reference de commande
+            Référence de commande
           </span>
           <div className="mt-1 font-mono text-lg font-bold text-foreground">{displayRef}</div>
           {order && (
@@ -159,14 +164,15 @@ function ConfirmationContent() {
             <div className="flex items-center gap-2">
               <KeyRound className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
               <h2 className="font-display text-base font-bold text-foreground">
-                Vos codes PIN de remise (affichage unique)
+                {pins.length > 1 ? 'Vos codes PIN de remise' : 'Votre code PIN de remise'}
               </h2>
             </div>
           </div>
 
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Conservez precieusement ces codes secrets. Ne communiquez chaque code PIN au vendeur ou
-            au livreur qu'au moment de la remise effective et apres verification de votre article.
+            Donnez ce code au vendeur ou au livreur seulement au moment de la remise, après avoir
+            vérifié votre article. Vous le retrouverez dans le détail de la commande
+            {order?.status === 'pending_payment' ? ' une fois le paiement confirmé.' : '.'}
           </p>
 
           <ul className="mt-4 space-y-2.5">
@@ -177,7 +183,7 @@ function ConfirmationContent() {
               >
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">
-                    Colis #{idx + 1} ({item.suborder_id.slice(0, 8)})
+                    Colis {idx + 1}
                   </p>
                   <p className="mt-0.5 font-mono text-2xl font-bold tracking-[0.3em] text-primary tabular-nums">
                     {item.pin}
@@ -199,15 +205,15 @@ function ConfirmationContent() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              Stockes temporairement dans cet onglet uniquement.
+              Ne partagez jamais ce code par message.
             </span>
             <button
               type="button"
               onClick={clearStoredPins}
-              className="inline-flex items-center gap-1 font-medium text-destructive hover:underline"
+              className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground hover:underline"
             >
               <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              Masquer et effacer
+              Masquer
             </button>
           </div>
         </div>
@@ -217,7 +223,7 @@ function ConfirmationContent() {
         {orderId && (
           <Button asChild className="bg-accent text-accent-foreground hover:bg-accent/90">
             <Link href={`/compte/commandes/${encodeURIComponent(orderId)}`}>
-              Voir le detail de la commande
+              Voir le détail de la commande
             </Link>
           </Button>
         )}

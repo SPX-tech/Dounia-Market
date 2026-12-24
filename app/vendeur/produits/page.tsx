@@ -37,11 +37,9 @@ import type {
 } from '@/lib/v2/types'
 import {
   ALL_CONDITIONS,
-  ALL_FULFILLMENT_MODES,
   ALL_LISTING_TYPES,
   CONDITION_LABELS,
   EmptyState,
-  FULFILLMENT_LABELS,
   LISTING_TYPE_LABELS,
   LoadingRows,
   PageHeader,
@@ -49,8 +47,12 @@ import {
   formatCurrency,
   getErrorMessage,
 } from '@/components/merchant/merchant-kit'
+import {
+  FulfillmentFields,
+  parseDeliveryFees,
+  type DeliveryFeeInputs,
+} from '@/components/merchant/fulfillment-fields'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -92,6 +94,7 @@ interface EditFormState {
   stockQty: string
   is_negotiable: boolean
   fulfillment_modes: FulfillmentMode[]
+  delivery_fees: DeliveryFeeInputs
   city: string
   district: string
 }
@@ -247,6 +250,14 @@ export default function MerchantProductsPage() {
         listing.fulfillment_modes && listing.fulfillment_modes.length > 0
           ? [...listing.fulfillment_modes]
           : ['pickup'],
+      delivery_fees: {
+        local_delivery: listing.local_delivery_fee_minor
+          ? minorToMajorInput(listing.local_delivery_fee_minor, listing.currency)
+          : '',
+        shipping: listing.shipping_fee_minor
+          ? minorToMajorInput(listing.shipping_fee_minor, listing.currency)
+          : '',
+      },
       city: listing.city,
       district: listing.district || '',
     })
@@ -290,6 +301,17 @@ export default function MerchantProductsPage() {
     }
 
     let priceMinor: number
+    let feeFields: ReturnType<typeof parseDeliveryFees>
+    try {
+      feeFields = parseDeliveryFees(
+        editForm.fulfillment_modes,
+        editForm.delivery_fees,
+        editForm.currency,
+      )
+    } catch {
+      toast.error('Frais de livraison invalides.')
+      return
+    }
     try {
       priceMinor = parseMajorToMinor(editForm.priceMajor, editForm.currency)
       if (priceMinor <= 0) {
@@ -320,6 +342,7 @@ export default function MerchantProductsPage() {
         stock_qty: stockQty,
         is_negotiable: editForm.is_negotiable,
         fulfillment_modes: editForm.fulfillment_modes,
+        ...feeFields,
         city: editForm.city.trim(),
         district: editForm.district.trim() || undefined,
         clear_district: !editForm.district.trim() && Boolean(editing.district),
@@ -860,25 +883,14 @@ export default function MerchantProductsPage() {
                   />
                 </div>
 
-                <div className="space-y-2 sm:col-span-2">
-                  <Label>Modes de remise *</Label>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {ALL_FULFILLMENT_MODES.map((mode) => {
-                      const checked = editForm.fulfillment_modes.includes(mode)
-                      return (
-                        <label
-                          key={mode}
-                          className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-2.5 text-xs font-medium hover:bg-secondary/30"
-                        >
-                          <Checkbox
-                            checked={checked}
-                            onCheckedChange={(val) => toggleEditFulfillment(mode, val === true)}
-                          />
-                          <span>{FULFILLMENT_LABELS[mode]}</span>
-                        </label>
-                      )
-                    })}
-                  </div>
+                <div className="sm:col-span-2">
+                  <FulfillmentFields
+                    modes={editForm.fulfillment_modes}
+                    fees={editForm.delivery_fees}
+                    currency={editForm.currency}
+                    onToggleMode={toggleEditFulfillment}
+                    onFeesChange={(delivery_fees) => setEditForm({ ...editForm, delivery_fees })}
+                  />
                 </div>
 
                 <div className="space-y-2 sm:col-span-2">

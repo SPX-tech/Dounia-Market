@@ -7,7 +7,7 @@ import {
   ArrowLeft,
   Ban,
   CheckCircle2,
-  KeyRound,
+  Clock,
   Loader2,
   MapPin,
   Package,
@@ -21,10 +21,15 @@ import { formatMinor } from '@/lib/v2/money'
 import type { EscrowHold, Order, Suborder } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import {
+  CANCEL_REASON_LABELS,
+  PAYMENT_PROVIDER_LABELS,
+  PAYMENT_STATUS_LABELS,
   formatDateFr,
+  formatDeliveryFee,
   formatDeliveryAddressSummary,
   getFulfillmentLabel,
 } from '@/components/shop/v2-labels'
+import { HandoffPin } from '@/components/shop/handoff-pin'
 import { OrderStatusBadge } from '@/components/shop/order-status-badge'
 import { OrderTimeline } from '@/components/shop/order-timeline'
 import { Badge } from '@/components/ui/badge'
@@ -38,15 +43,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 
-const CAN_CONFIRM_STATUSES = new Set(['paid', 'preparing', 'ready_for_pickup', 'shipped'])
-const CAN_DISPUTE_STATUSES = new Set(['paid', 'preparing', 'ready_for_pickup', 'shipped', 'delivered'])
+const CAN_CONFIRM_STATUSES = new Set([
+  'confirmed',
+  'paid',
+  'preparing',
+  'ready_for_pickup',
+  'shipped',
+  'delivered',
+])
+const CAN_CANCEL_STATUSES = new Set([
+  'pending_payment',
+  'confirmed',
+  'paid',
+  'preparing',
+  'cancelled',
+  'refunded',
+])
 const CAN_REVIEW_STATUSES = new Set(['delivered', 'completed'])
 
 export default function CommandeDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -61,7 +79,6 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
   const [cancelling, setCancelling] = useState(false)
 
   const [confirmSub, setConfirmSub] = useState<Suborder | null>(null)
-  const [pinInput, setPinInput] = useState('')
   const [explicitConfirm, setExplicitConfirm] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
@@ -153,20 +170,12 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
   async function handleConfirmDelivery(e: React.FormEvent) {
     e.preventDefault()
     if (!confirmSub) return
-    const cleanPin = pinInput.trim()
-    if (!cleanPin && !explicitConfirm) {
-      toast.error('Saisissez le code PIN a 6 chiffres ou cochez la confirmation explicite.')
-      return
-    }
+    if (!explicitConfirm) return
     setConfirming(true)
     try {
-      await v2Orders.confirmDelivery(confirmSub.id, {
-        handoff_pin: cleanPin || undefined,
-        explicit_confirm: explicitConfirm || undefined,
-      })
-      toast.success('Livraison confirmee. Les fonds sequestres ont ete liberes.')
+      await v2Orders.confirmDelivery(confirmSub.id, { explicit_confirm: true })
+      toast.success('Réception confirmée. Merci !')
       setConfirmSub(null)
-      setPinInput('')
       setExplicitConfirm(false)
       await loadOrder()
     } catch (err) {
@@ -224,8 +233,12 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
         ? 'error'
         : fetchState
 
+  const cash = order?.payment_intent?.provider === 'cod'
+  const pickup = order?.fulfillment_mode === 'pickup'
   const canCancelOrder =
-    order && (order.status === 'pending_payment' || order.status === 'paid')
+    order &&
+    ['pending_payment', 'confirmed', 'paid'].includes(order.status) &&
+    (order.suborders ?? []).every((sub) => CAN_CANCEL_STATUSES.has(sub.status))
   const addressSummary = formatDeliveryAddressSummary(order?.delivery_address)
 
   return (
@@ -264,7 +277,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                   Commande {order.reference}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Passee le {formatDateFr(order.created_at, true)} -{' '}
+                  Passée le {formatDateFr(order.created_at, true)} -{' '}
                   {getFulfillmentLabel(order.fulfillment_mode)}
                 </p>
               </div>
@@ -285,9 +298,30 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
               </div>
             </div>
 
+            {order.status === 'pending_payment' && order.payment_expires_at && (
+              <div className="flex items-start gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
+                <Clock className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <p>
+                  Payez {formatMinor(order.total_minor, order.currency)} avant le{' '}
+                  {formatDateFr(order.payment_expires_at, true)}. Passé ce délai, la commande est
+                  annulée et les articles sont remis en vente.
+                </p>
+              </div>
+            )}
+            {order.cancel_reason && CANCEL_REASON_LABELS[order.cancel_reason] && (
+              <div className="flex items-start gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
+                <Ban className="mt-0.5 h-5 w-5 shrink-0 text-destructive" strokeWidth={1.75} aria-hidden="true" />
+                <p>
+                  {CANCEL_REASON_LABELS[order.cancel_reason]}
+                  {order.status === 'refunded' &&
+                    ' Votre remboursement est pris en charge par notre équipe.'}
+                </p>
+              </div>
+            )}
+
             {/* Order Totals */}
             <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-              <h2 className="font-display text-base font-semibold">Synthese financiere</h2>
+              <h2 className="font-display text-base font-semibold">Montant</h2>
               <dl className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Sous-total articles</dt>
@@ -295,7 +329,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Livraison</dt>
-                  <dd className="tabular-nums">{formatMinor(order.shipping_minor, order.currency)}</dd>
+                  <dd className="tabular-nums">{formatDeliveryFee(order.shipping_minor, order.currency)}</dd>
                 </div>
                 <Separator className="my-2" />
                 <div className="flex justify-between font-display text-base font-bold">
@@ -304,13 +338,15 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                 </div>
               </dl>
               {order.payment_intent && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
-                  <span>Mode de paiement:</span>
-                  <Badge variant="outline" className="uppercase">
-                    {order.payment_intent.provider}
-                  </Badge>
-                  <span>Statut: {order.payment_intent.status}</span>
-                </div>
+                <p className="mt-4 rounded-xl bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                  {PAYMENT_PROVIDER_LABELS[order.payment_intent.provider] ??
+                    order.payment_intent.provider}
+                  {' : '}
+                  {cash && order.status === 'confirmed'
+                    ? 'à payer au moment de la remise'
+                    : (PAYMENT_STATUS_LABELS[order.payment_intent.status] ??
+                      order.payment_intent.status)}
+                </p>
               )}
             </div>
 
@@ -337,17 +373,13 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
             {/* Suborders */}
             <div className="space-y-4">
               <h2 className="font-display text-lg font-bold tracking-tight">
-                Sous-commandes ({order.suborders?.length ?? 0})
+                {(order.suborders?.length ?? 0) > 1 ? 'Vos colis' : 'Votre colis'}
               </h2>
 
               {(order.suborders ?? []).map((sub, idx) => {
                 const escrow = escrows[sub.id]
                 const canConfirm = CAN_CONFIRM_STATUSES.has(sub.status)
-                const canDispute =
-                  CAN_DISPUTE_STATUSES.has(sub.status) &&
-                  escrow?.status !== 'disputed' &&
-                  escrow?.status !== 'released' &&
-                  escrow?.status !== 'refunded'
+                const canDispute = escrow?.status === 'held'
                 const canReview = CAN_REVIEW_STATUSES.has(sub.status) && !reviewedSubIds[sub.id]
 
                 return (
@@ -358,11 +390,12 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-display text-base font-semibold">
-                          Colis #{idx + 1}
+                          Colis {idx + 1}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          ID: <span className="font-mono">{sub.id.slice(0, 8)}</span>
-                          {sub.tracking_code ? ` - Suivi: ${sub.tracking_code}` : ''}
+                          {sub.tracking_code
+                            ? `Suivi : ${sub.tracking_code}`
+                            : getFulfillmentLabel(order.fulfillment_mode)}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -383,8 +416,13 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                         createdAt={sub.created_at}
                         deliveredAt={sub.delivered_at}
                         completedAt={sub.completed_at}
+                        cancelNote={sub.cancel_note}
+                        cash={cash}
+                        pickup={pickup}
                       />
                     </div>
+
+                    {canConfirm && <HandoffPin suborderId={sub.id} cash={cash} />}
 
                     <div>
                       <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -412,19 +450,18 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                       </ul>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                      {canConfirm && (
+                    <div className="flex flex-wrap gap-2 empty:hidden border-t border-border pt-4">
+                      {canConfirm && !cash && (
                         <Button
                           type="button"
                           size="sm"
                           onClick={() => {
                             setConfirmSub(sub)
-                            setPinInput('')
                             setExplicitConfirm(false)
                           }}
                         >
-                          <KeyRound className="h-4 w-4" aria-hidden="true" />
-                          Confirmer la livraison (PIN 6 chiffres)
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          J'ai reçu ce colis
                         </Button>
                       )}
                       {canDispute && (
@@ -478,8 +515,9 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
           <DialogHeader>
             <DialogTitle>Annuler cette commande ?</DialogTitle>
             <DialogDescription>
-              Cette action annulera la commande {order?.reference} si elle n'est pas encore en
-              cours de preparation ou expediee.
+              La commande {order?.reference} sera annulée.
+              {order?.payment_intent?.status === 'settled' &&
+                ' Notre équipe vous remboursera la somme payée.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -504,26 +542,14 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
       <Dialog open={confirmSub !== null} onOpenChange={(o) => !o && setConfirmSub(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirmer la livraison</DialogTitle>
+            <DialogTitle>Confirmer la réception</DialogTitle>
             <DialogDescription>
-              Saisissez votre code PIN a 6 chiffres communique lors de la commande apres avoir
-              verifie votre article. Cette action libere les fonds au vendeur.
+              {cash
+                ? 'À utiliser si vous avez reçu et payé votre colis sans donner votre code PIN.'
+                : "Le vendeur est payé dès que vous confirmez. Vous ne pourrez plus ouvrir de litige."}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleConfirmDelivery} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="handoff-pin">Code PIN 6 chiffres</Label>
-              <Input
-                id="handoff-pin"
-                inputMode="numeric"
-                maxLength={6}
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="123456"
-                className="font-mono text-lg tracking-[0.4em]"
-              />
-            </div>
-
             <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
               <Checkbox
                 checked={explicitConfirm}
@@ -531,8 +557,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                 className="mt-0.5"
               />
               <span>
-                Je confirme avoir bien recu et verifie mon article sans probleme (alternative si
-                le code PIN n'est plus disponible).
+                J'ai reçu mon article, je l'ai vérifié et il est conforme.
               </span>
             </label>
 
@@ -545,14 +570,14 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
               >
                 Annuler
               </Button>
-              <Button type="submit" disabled={confirming}>
+              <Button type="submit" disabled={confirming || !explicitConfirm}>
                 {confirming ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                     Validation
                   </>
                 ) : (
-                  'Confirmer la reception'
+                  'Confirmer la réception'
                 )}
               </Button>
             </DialogFooter>

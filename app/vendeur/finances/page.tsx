@@ -30,6 +30,7 @@ import {
   formatDate,
   getErrorMessage,
 } from '@/components/merchant/merchant-kit'
+import { LEDGER_LABELS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -458,7 +459,7 @@ export default function MerchantFinancesPage() {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {entries.map((entry) => {
-                      const isCredit = entry.direction === 'credit'
+                      const isCredit = entry.direction === 'CREDIT'
                       return (
                         <tr key={entry.id} className="hover:bg-secondary/20">
                           <td className="px-5 py-3 text-xs text-muted-foreground">
@@ -466,7 +467,7 @@ export default function MerchantFinancesPage() {
                           </td>
                           <td className="px-5 py-3">
                             <p className="text-xs font-medium text-foreground">
-                              {entry.reference_type}
+                              {LEDGER_LABELS[entry.reference_type] ?? entry.reference_type}
                             </p>
                             {entry.reference_id && (
                               <p className="font-mono text-[11px] text-muted-foreground">

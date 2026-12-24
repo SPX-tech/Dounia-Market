@@ -97,7 +97,7 @@ export default function MerchantDashboardPage() {
   const lowStockListings = listings.filter((l) => l.status === 'active' && l.stock_qty <= 2).length
 
   const ordersToPrepare = suborders.filter(
-    (s) => s.status === 'paid' || s.status === 'preparing',
+    (s) => ['confirmed', 'paid', 'preparing'].includes(s.status),
   ).length
   const disputedCount = suborders.filter((s) => s.status === 'disputed').length
 

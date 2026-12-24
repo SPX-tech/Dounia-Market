@@ -35,16 +35,14 @@ import type {
 } from '@/lib/v2/types'
 import {
   ALL_CONDITIONS,
-  ALL_FULFILLMENT_MODES,
   ALL_LISTING_TYPES,
   CONDITION_LABELS,
-  FULFILLMENT_LABELS,
   LISTING_TYPE_LABELS,
   PageHeader,
   getErrorMessage,
 } from '@/components/merchant/merchant-kit'
+import { FulfillmentFields, parseDeliveryFees } from '@/components/merchant/fulfillment-fields'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -86,6 +84,7 @@ export default function NewProductPage() {
     'pickup',
     'local_delivery',
   ])
+  const [deliveryFees, setDeliveryFees] = useState({ local_delivery: '', shipping: '' })
   const [city, setCity] = useState(seller?.profile.city || "N'Djamena")
   const [district, setDistrict] = useState('')
 
@@ -192,6 +191,13 @@ export default function NewProductPage() {
     }
 
     let priceMinor: number
+    let feeFields: ReturnType<typeof parseDeliveryFees>
+    try {
+      feeFields = parseDeliveryFees(fulfillmentModes, deliveryFees, currency)
+    } catch {
+      toast.error('Frais de livraison invalides.')
+      return
+    }
     try {
       priceMinor = parseMajorToMinor(priceInput, currency)
       if (priceMinor <= 0) {
@@ -223,6 +229,7 @@ export default function NewProductPage() {
         stock_qty: parsedStock,
         is_negotiable: isNegotiable,
         fulfillment_modes: fulfillmentModes,
+        ...feeFields,
         city: city.trim(),
         district: district.trim() || undefined,
         status: targetStatus,
@@ -503,30 +510,13 @@ export default function NewProductPage() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label>Modes de remise proposés *</Label>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {ALL_FULFILLMENT_MODES.map((mode) => {
-                  const checked = fulfillmentModes.includes(mode)
-                  return (
-                    <label
-                      key={mode}
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3.5 text-sm font-medium transition-colors ${
-                        checked
-                          ? 'border-accent bg-accent/5 text-foreground'
-                          : 'border-border bg-background text-muted-foreground hover:bg-secondary/30'
-                      }`}
-                    >
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={(val) => handleToggleFulfillment(mode, val === true)}
-                      />
-                      <span>{FULFILLMENT_LABELS[mode]}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            </div>
+            <FulfillmentFields
+              modes={fulfillmentModes}
+              fees={deliveryFees}
+              currency={currency}
+              onToggleMode={handleToggleFulfillment}
+              onFeesChange={setDeliveryFees}
+            />
           </section>
 
           <section className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-soft">
