@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { LegalPage, type LegalSection } from '@/components/shop/legal-page'
 
 export const metadata: Metadata = {
-  title: 'Mentions légales - Dounia Market',
+  title: 'Mentions légales',
   description: "Informations sur l'éditeur du site Dounia Market.",
 }
 

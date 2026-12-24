@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
-  title: 'Comment ça marche - Dounia Market',
+  title: 'Comment ça marche',
   description:
     "De l'annonce à la remise : comment acheter sur Dounia Market, et quand le vendeur est payé.",
 }

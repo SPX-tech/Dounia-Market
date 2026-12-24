@@ -1,10 +1,11 @@
 'use client'
 
+import Link from 'next/link'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ALL_FULFILLMENT_MODES, FULFILLMENT_LABELS } from '@/components/merchant/merchant-kit'
-import { isZeroDecimalCurrency, parseMajorToMinor } from '@/lib/v2/money'
+import { CURRENCY_META, isZeroDecimalCurrency, parseMajorToMinor } from '@/lib/v2/money'
 import type { CurrencyCode, FulfillmentMode } from '@/lib/v2/types'
 import { cn } from '@/lib/utils'
 
@@ -78,7 +79,7 @@ export function FulfillmentFields({
             {paidModes.map((f) => (
               <div key={f.mode} className="space-y-1.5">
                 <Label htmlFor={`fee-${f.mode}`}>
-                  {f.label} ({currency})
+                  {f.label} ({CURRENCY_META[currency].label})
                 </Label>
                 <Input
                   id={`fee-${f.mode}`}
@@ -93,6 +94,17 @@ export function FulfillmentFields({
           <p className="text-xs text-muted-foreground">
             Laissez vide pour offrir la livraison. Si un client commande plusieurs de vos articles,
             seul le montant le plus élevé est facturé. Ces frais vous reviennent en entier.
+            {modes.includes('local_delivery') && ' La livraison locale se limite à la ville de l\'annonce.'}
+            {modes.includes('shipping') && currency === 'XAF' && (
+              <>
+                {' '}
+                Pour un prix différent selon la ville, ouvrez « Frais par ville » dans{' '}
+                <Link href="/vendeur/parametres" className="font-medium text-foreground underline underline-offset-4">
+                  Ma boutique
+                </Link>
+                .
+              </>
+            )}
           </p>
         </div>
       )}

@@ -14,7 +14,6 @@ import type { Category, ListCategoriesOutputBody, ListingPage, ListingSummary } 
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: 'Dounia Market - Achetez et vendez partout au Tchad',
   description:
     "Achetez et vendez à N'Djamena, Moundou, Sarh ou Abéché. Négociez le prix, et le vendeur est payé quand vous avez reçu l'article.",
 }

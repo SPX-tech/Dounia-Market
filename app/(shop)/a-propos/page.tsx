@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
-  title: 'À propos - Dounia Market',
+  title: 'À propos',
   description:
     "Dounia Market permet d'acheter et de vendre au Tchad, entre particuliers et avec les boutiques.",
 }

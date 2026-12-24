@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { LegalPage, type LegalSection } from '@/components/shop/legal-page'
 
 export const metadata: Metadata = {
-  title: 'Cookies - Dounia Market',
+  title: 'Cookies',
   description: "Dounia Market utilise un seul cookie, pour vous garder connecté.",
 }
 

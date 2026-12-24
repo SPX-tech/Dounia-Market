@@ -11,7 +11,9 @@ import {
   Award,
   Loader2,
   Star,
+  Truck,
 } from '@/components/icons'
+import { DeliveryRatesDialog } from '@/components/merchant/delivery-rates-dialog'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { v2Sellers, v2Stores } from '@/lib/v2/client'
@@ -29,6 +31,7 @@ import {
   getVerificationSummary,
 } from '@/components/merchant/merchant-kit'
 import { Button } from '@/components/ui/button'
+import { CityField } from '@/components/ui/city-field'
 import {
   Dialog,
   DialogContent,
@@ -83,6 +86,7 @@ export default function MerchantSettingsPage() {
   const [storeType, setStoreType] = useState<StoreType>('business')
   const [storeStatus, setStoreStatus] = useState<StoreStatus>('active')
   const [savingStore, setSavingStore] = useState(false)
+  const [ratesStore, setRatesStore] = useState<Store | null>(null)
 
   useEffect(() => {
     if (authStatus !== 'authenticated') return
@@ -294,11 +298,11 @@ export default function MerchantSettingsPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="profile-city">Ville principale</Label>
-                <Input
+                <CityField
                   id="profile-city"
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="Ex : N'Djamena"
+                  onChange={(city) => setCity(city)}
+                  country={countryCode}
                 />
               </div>
 
@@ -417,10 +421,11 @@ export default function MerchantSettingsPage() {
 
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="upgrade-city">Ville</Label>
-                <Input
+                <CityField
                   id="upgrade-city"
                   value={upCity}
-                  onChange={(e) => setUpCity(e.target.value)}
+                  onChange={(city) => setUpCity(city)}
+                  country={upCountry}
                 />
               </div>
 
@@ -503,15 +508,26 @@ export default function MerchantSettingsPage() {
                         </p>
                       )}
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditStore(store)}
-                      className="shrink-0 gap-1.5 text-xs"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Modifier
-                    </Button>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setRatesStore(store)}
+                        className="gap-1.5 text-xs"
+                      >
+                        <Truck className="h-3.5 w-3.5" />
+                        Frais par ville
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditStore(store)}
+                        className="gap-1.5 text-xs"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Modifier
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -519,6 +535,8 @@ export default function MerchantSettingsPage() {
           </div>
         </>
       )}
+
+      {ratesStore && <DeliveryRatesDialog store={ratesStore} onClose={() => setRatesStore(null)} />}
 
       {/* Create / Edit Store Dialog */}
       <Dialog open={storeDialogOpen} onOpenChange={setStoreDialogOpen}>
@@ -596,10 +614,11 @@ export default function MerchantSettingsPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="store-city">Ville</Label>
-                <Input
+                <CityField
                   id="store-city"
                   value={storeCity}
-                  onChange={(e) => setStoreCity(e.target.value)}
+                  onChange={(city) => setStoreCity(city)}
+                  country={storeCountry}
                 />
               </div>
               <div className="space-y-1.5">

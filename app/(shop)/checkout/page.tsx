@@ -44,6 +44,7 @@ import {
 } from '@/components/shop/v2-labels'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CityField } from '@/components/ui/city-field'
 import {
   Dialog,
   DialogContent,
@@ -144,6 +145,11 @@ export default function CheckoutPage() {
   )
   const provider = (usableMethods.find((m) => m.code === chosenProvider) ?? usableMethods[0])?.code ?? ''
 
+  const optionFor = (mode: FulfillmentMode | '') =>
+    preview?.fulfillment_options?.find((o) => o.mode === mode)
+  const deliverable = optionFor(fulfillmentMode)?.available ?? false
+  const addressCity = addresses.find((a) => a.id === selectedAddressId)?.city
+
   // Stable idempotency key for this checkout submission attempt.
   const idempotencyKeyRef = useRef<string>(createIdempotencyKey())
 
@@ -162,25 +168,19 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (authStatus !== 'authenticated') return
     let active = true
-    Promise.all([
-      v2Addresses.list(),
-      v2Checkout.preview(),
-      v2PaymentMethods.list(),
-    ])
-      .then(async ([addrRes, itemsOnly, pmRes]) => {
+    Promise.all([v2Addresses.list(), v2PaymentMethods.list()])
+      .then(async ([addrRes, pmRes]) => {
+        const list = addrRes.addresses ?? []
+        const addressId = (list.find((a) => a.is_default) ?? list[0])?.id ?? ''
+        const itemsOnly = await v2Checkout.preview(undefined, addressId)
         const firstMode = FULFILLMENT_OPTIONS.find((opt) =>
           itemsOnly.fulfillment_options?.some((o) => o.mode === opt.value && o.available),
         )?.value
-        const prevRes = firstMode ? await v2Checkout.preview(firstMode) : itemsOnly
+        const prevRes = firstMode ? await v2Checkout.preview(firstMode, addressId) : itemsOnly
         if (!active) return
         setFulfillmentMode(firstMode ?? '')
-        const list = addrRes.addresses ?? []
         setAddresses(list)
-        setSelectedAddressId((current) => {
-          if (current && list.some((a) => a.id === current)) return current
-          const def = list.find((a) => a.is_default) ?? list[0]
-          return def?.id ?? ''
-        })
+        setSelectedAddressId(addressId)
         setPaymentMethods(pmRes.methods ?? [])
         setPreview(prevRes)
         setPreviewError(null)
@@ -199,14 +199,19 @@ export default function CheckoutPage() {
     }
   }, [authStatus])
 
-  async function reprice(mode: FulfillmentMode) {
+  /** Prices the cart again. A method that cannot reach the address stays selected, without a delivery price. */
+  async function reprice(mode: FulfillmentMode | '', addressId = selectedAddressId) {
     const request = ++previewRequestRef.current
     setRepricing(true)
     try {
-      const next = await v2Checkout.preview(mode)
+      let next = await v2Checkout.preview(undefined, addressId)
+      if (mode && next.fulfillment_options?.some((o) => o.mode === mode && o.available)) {
+        next = await v2Checkout.preview(mode, addressId)
+      }
       if (request !== previewRequestRef.current) return
       setPreview(next)
       setFulfillmentMode(mode)
+      setSelectedAddressId(addressId)
     } catch (err) {
       if (request !== previewRequestRef.current) return
       toast.error(err instanceof Error ? err.message : 'Impossible de calculer le total.')
@@ -235,7 +240,6 @@ export default function CheckoutPage() {
         is_default: addresses.length === 0,
       })
       setAddresses((prev) => [...prev, created])
-      setSelectedAddressId(created.id)
       setAddrOpen(false)
       setAddrRecipient('')
       setAddrPhone('')
@@ -243,6 +247,7 @@ export default function CheckoutPage() {
       setAddrDistrict('')
       setAddrNotes('')
       toast.success('Adresse ajoutée')
+      await reprice(fulfillmentMode, created.id)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Ajout de l'adresse impossible.")
     } finally {
@@ -256,7 +261,7 @@ export default function CheckoutPage() {
       toast.error('Votre panier est vide.')
       return
     }
-    if (!fulfillmentMode || !provider || repricing) return
+    if (!fulfillmentMode || !deliverable || !provider || repricing) return
     if (fulfillmentMode !== 'pickup' && !selectedAddressId) {
       toast.error('Sélectionnez ou ajoutez une adresse de livraison.')
       return
@@ -352,8 +357,6 @@ export default function CheckoutPage() {
 
   const cash = provider === 'cod'
   const pickup = fulfillmentMode === 'pickup'
-  const optionFor = (mode: FulfillmentMode) =>
-    preview.fulfillment_options?.find((o) => o.mode === mode)
 
   return (
     <div className="container-page py-8 md:py-12">
@@ -386,12 +389,14 @@ export default function CheckoutPage() {
                 const selected = fulfillmentMode === opt.value
                 const option = optionFor(opt.value)
                 const available = option?.available ?? false
+                const otherCity = option?.unavailable === 'other_city'
+                const selectable = available || otherCity
                 return (
                   <label
                     key={opt.value}
                     className={cn(
                       'flex flex-col gap-1.5 rounded-xl border p-4 transition-colors',
-                      !available
+                      !selectable
                         ? 'cursor-not-allowed border-border bg-secondary/30 text-muted-foreground'
                         : selected
                           ? 'cursor-pointer border-primary bg-primary/5 ring-1 ring-primary'
@@ -400,7 +405,7 @@ export default function CheckoutPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold">{opt.label}</span>
-                      <RadioGroupItem value={opt.value} disabled={!available} />
+                      <RadioGroupItem value={opt.value} disabled={!selectable} />
                     </div>
                     <span className="text-xs text-muted-foreground">{opt.desc}</span>
                     <span
@@ -411,7 +416,9 @@ export default function CheckoutPage() {
                     >
                       {available && option
                         ? formatDeliveryFee(option.shipping_minor, preview.currency)
-                        : 'Non proposé pour ce panier'}
+                        : otherCity
+                          ? `Pas à ${addressCity}`
+                          : 'Non proposé pour ce panier'}
                     </span>
                   </label>
                 )
@@ -447,6 +454,12 @@ export default function CheckoutPage() {
               )}
             </div>
 
+            {fulfillmentMode && !deliverable && (
+              <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+                La livraison locale se limite à la ville du vendeur, et votre adresse est à {addressCity}.
+                Choisissez une autre adresse ou un autre mode de remise.
+              </p>
+            )}
             {pickup ? (
               <p className="mt-2 text-sm text-muted-foreground">
                 Convenez du lieu et de l'heure avec le vendeur par la messagerie.
@@ -458,7 +471,7 @@ export default function CheckoutPage() {
             ) : (
               <RadioGroup
                 value={selectedAddressId}
-                onValueChange={setSelectedAddressId}
+                onValueChange={(id) => reprice(fulfillmentMode, id)}
                 className="mt-4 space-y-3"
               >
                 {addresses.map((addr) => {
@@ -627,7 +640,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-muted-foreground">
                 <dt>Livraison</dt>
                 <dd className="tabular-nums">
-                  {formatDeliveryFee(preview.shipping_minor, preview.currency)}
+                  {deliverable ? formatDeliveryFee(preview.shipping_minor, preview.currency) : '-'}
                 </dd>
               </div>
             </dl>
@@ -644,7 +657,7 @@ export default function CheckoutPage() {
             <Button
               type="submit"
               size="lg"
-              disabled={submitting || repricing || !fulfillmentMode || !provider}
+              disabled={submitting || repricing || !deliverable || !provider}
               className="mt-6 w-full bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
             >
               {submitting ? (
@@ -748,10 +761,11 @@ export default function CheckoutPage() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="quick-city">Ville</Label>
-                <Input
+                <CityField
                   id="quick-city"
                   value={addrCity}
-                  onChange={(e) => setAddrCity(e.target.value)}
+                  onChange={(city) => setAddrCity(city)}
+                  country={addrCountry}
                   required
                 />
               </div>

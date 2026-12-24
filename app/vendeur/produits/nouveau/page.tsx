@@ -43,6 +43,7 @@ import {
 } from '@/components/merchant/merchant-kit'
 import { FulfillmentFields, parseDeliveryFees } from '@/components/merchant/fulfillment-fields'
 import { Button } from '@/components/ui/button'
+import { CityField } from '@/components/ui/city-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -493,11 +494,10 @@ export default function NewProductPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="city">Ville *</Label>
-                <Input
+                <CityField
                   id="city"
-                  placeholder="Ex : N'Djamena, Moundou, Paris..."
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
+                  onChange={(city) => setCity(city)}
                   required
                 />
               </div>

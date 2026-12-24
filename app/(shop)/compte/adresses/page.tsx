@@ -9,6 +9,7 @@ import type { DeliveryAddress } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import { COUNTRY_OPTIONS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
+import { CityField } from '@/components/ui/city-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -268,10 +269,11 @@ export default function AdressesPage() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="addr-city">Ville</Label>
-                <Input
+                <CityField
                   id="addr-city"
                   value={editing.city}
-                  onChange={(e) => setEditing({ ...editing, city: e.target.value })}
+                  onChange={(city) => setEditing({ ...editing, city: city })}
+                  country={editing.country_code}
                   required
                 />
               </div>
