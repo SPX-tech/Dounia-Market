@@ -134,17 +134,17 @@ export function ReturnsTab() {
                     </p>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {['requested', 'accepted', 'refused'].includes(r.status) && (
+                    {(r.cash ? ['requested', 'accepted'] : ['requested', 'accepted', 'refused']).includes(r.status) && (
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => {
                           setTarget(r)
-                          setDecision('refund')
+                          setDecision(r.cash ? 'close' : 'refund')
                           setNote('')
                         }}
                       >
-                        Trancher
+                        {r.cash ? 'Clore' : 'Trancher'}
                       </Button>
                     )}
                   </td>
@@ -158,23 +158,27 @@ export function ReturnsTab() {
       <Dialog open={target !== null} onOpenChange={(o) => !o && setTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Trancher le retour {target?.order_reference}</DialogTitle>
+            <DialogTitle>
+              {target?.cash ? 'Clore' : 'Trancher'} le retour {target?.order_reference}
+            </DialogTitle>
             <DialogDescription>
               {target?.cash
-                ? "Le vendeur a été payé en espèces : nous ne pouvons pas rembourser à sa place. Rembourser enregistre seulement qu'il a rendu l'argent."
+                ? "Le vendeur a été payé en espèces : lui seul peut rendre l'argent et confirmer le remboursement. Clore met fin à la demande. L'acheteur et le vendeur liront votre explication."
                 : "Rembourser prend l'argent sur le solde du vendeur. L'acheteur et le vendeur liront votre explication."}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={resolve} className="space-y-4">
-            <RadioGroup
-              aria-label="Décision"
-              value={decision}
-              onValueChange={(v) => setDecision(v as 'refund' | 'close')}
-              className="flex flex-wrap gap-2"
-            >
-              <RadioGroupChip value="refund">Rembourser l&apos;acheteur</RadioGroupChip>
-              {target?.status !== 'refused' && <RadioGroupChip value="close">Clore sans remboursement</RadioGroupChip>}
-            </RadioGroup>
+            {!target?.cash && (
+              <RadioGroup
+                aria-label="Décision"
+                value={decision}
+                onValueChange={(v) => setDecision(v as 'refund' | 'close')}
+                className="flex flex-wrap gap-2"
+              >
+                <RadioGroupChip value="refund">Rembourser l&apos;acheteur</RadioGroupChip>
+                {target?.status !== 'refused' && <RadioGroupChip value="close">Clore sans remboursement</RadioGroupChip>}
+              </RadioGroup>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="return-note">Explication</Label>
               <Textarea
@@ -183,7 +187,11 @@ export function ReturnsTab() {
                 maxLength={500}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Les photos montrent un défaut présent à la livraison."
+                placeholder={
+                  target?.cash
+                    ? "L'acheteur et le vendeur se sont mis d'accord."
+                    : 'Les photos montrent un défaut présent à la livraison.'
+                }
               />
             </div>
             <DialogFooter>

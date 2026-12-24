@@ -43,6 +43,8 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   // Returns
   [/time to return this order has passed/, 'Le délai de 7 jours pour demander un retour est passé.'],
   [/return was already asked/, 'Un retour a déjà été demandé pour ce colis. Rechargez la page.'],
+  [/only the seller can confirm a refund given in cash/, "Commande payée en espèces : seul le vendeur peut confirmer qu'il a rendu l'argent."],
+  [/these items were free/, "Ces articles étaient gratuits : il n'y a rien à rembourser."],
   [/return can no longer be changed/, "Ce retour a changé d'étape. Rechargez la page."],
   [/seller's available balance does not cover/, "Le solde disponible du vendeur ne couvre pas ce remboursement. Il faut attendre de nouvelles ventes."],
 
