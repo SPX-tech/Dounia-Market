@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { toast } from 'sonner'
 import { v2Cart, V2ApiError } from '@/lib/v2/client'
 import { DEFAULT_CURRENCY, multiplyMinor, sumMinor } from '@/lib/v2/money'
 import type { CartView, CurrencyCode } from '@/lib/v2/types'
@@ -138,18 +139,24 @@ export const useCart = create<CartState>()(
         set({ mode: 'server', loading: true, error: null })
 
         // Merge any guest cart lines into the server cart once on login.
-        if (guestItems.length > 0) {
-          for (const guestItem of guestItems) {
-            try {
-              await v2Cart.addItem({
-                listing_id: guestItem.listingId,
-                variant_id: guestItem.variantId,
-                qty: guestItem.qty,
-              })
-            } catch {
-              // Skip unavailable or incompatible guest items and load canonical cart.
-            }
+        const refused: Array<{ title: string; reason: string }> = []
+        for (const { listingId, variantId, qty, title } of guestItems) {
+          try {
+            await v2Cart.addItem({ listing_id: listingId, variant_id: variantId, qty })
+          } catch (err) {
+            refused.push({ title, reason: err instanceof Error ? err.message : '' })
           }
+        }
+        if (refused.length > 0) {
+          toast.error(
+            refused.length === 1
+              ? `« ${refused[0].title} » n'a pas pu rejoindre votre panier.`
+              : `${refused.length} articles n'ont pas pu rejoindre votre panier.`,
+            {
+              description: refused.length === 1 ? refused[0].reason : refused.map((r) => r.title).join(', '),
+              duration: 12_000,
+            },
+          )
         }
 
         try {
