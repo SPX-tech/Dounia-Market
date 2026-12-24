@@ -250,7 +250,7 @@ export default function MerchantDashboardPage() {
                   Quand serez-vous payé ?
                 </h3>
                 <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                  À la remise, demandez à l'acheteur son code PIN à 6 chiffres : l'argent arrive aussitôt sur votre solde. Il a reçu l'article sans donner le code ? Vous êtes payé automatiquement après quelques jours.
+                  À la remise, demandez à l'acheteur son code PIN à 6 chiffres : l'argent arrive aussitôt sur votre solde. Pour une livraison, vous êtes payé au plus tard 3 jours après le départ, ou 7 jours après l'envoi d'un colis.
                 </p>
               </div>
               <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 bg-card text-xs">
@@ -291,7 +291,7 @@ export default function MerchantDashboardPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="border-b border-border bg-[#F6F7F5] text-[11px] font-medium uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                     <tr>
                       <th className="px-5 py-3">Référence</th>

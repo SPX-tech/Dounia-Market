@@ -17,7 +17,6 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { BrandMark } from './brand-mark'
-import { CurrencySelector } from './currency-selector'
 import { HeaderSearch } from './header-search'
 import { NotificationsCenter } from './notifications-center'
 import { useCart, selectItemCount } from '@/stores/cart'
@@ -78,10 +77,6 @@ export function SiteHeader() {
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <div className="hidden lg:flex">
-            <CurrencySelector className="h-9 w-[76px] rounded-full text-xs text-muted-foreground hover:bg-secondary hover:text-foreground" />
-          </div>
-
           <Button
             asChild
             variant="ghost"
@@ -265,9 +260,6 @@ export function SiteHeader() {
                   </Link>
                 )}
               </nav>
-              <div className="mt-auto border-t border-border/70 px-5 py-4">
-                <CurrencySelector className="w-full rounded-full bg-secondary px-4" />
-              </div>
             </SheetContent>
           </Sheet>
         </div>

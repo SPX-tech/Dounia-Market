@@ -339,7 +339,7 @@ function CatalogueContent() {
                 value={sort}
                 onValueChange={(v) => setParams({ tri: v })}
               >
-                <SelectTrigger className="h-11 w-[170px] rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Trier les annonces">
+                <SelectTrigger className="data-[size=default]:h-11 w-[170px] rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Trier les annonces">
                   <ArrowUpDown size={15} className="text-muted-foreground" aria-hidden="true" />
                   <SelectValue placeholder="Trier" />
                 </SelectTrigger>
@@ -371,7 +371,7 @@ function CatalogueContent() {
               value={conditionParam}
               onValueChange={(v) => setParams({ etat: v })}
             >
-              <SelectTrigger className="h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par état">
+              <SelectTrigger className="data-[size=default]:h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par état">
                 <SelectValue placeholder="État" />
               </SelectTrigger>
               <SelectContent>
@@ -387,7 +387,7 @@ function CatalogueContent() {
               value={typeParam}
               onValueChange={(v) => setParams({ type: v })}
             >
-              <SelectTrigger className="h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par type de vendeur">
+              <SelectTrigger className="data-[size=default]:h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par type de vendeur">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -403,7 +403,7 @@ function CatalogueContent() {
               value={currencyParam}
               onValueChange={(v) => setParams({ devise: v })}
             >
-              <SelectTrigger className="h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par devise">
+              <SelectTrigger className="data-[size=default]:h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par devise">
                 <SelectValue placeholder="Devise" />
               </SelectTrigger>
               <SelectContent>

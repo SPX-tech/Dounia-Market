@@ -115,11 +115,8 @@ export default function DevenirVendeurPage() {
   return (
     <div className="container-page py-10 md:py-14">
       <div className="mx-auto max-w-3xl text-center">
-        <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-accent">
+        <h1 className="font-display text-3xl font-extrabold tracking-[-0.025em] sm:text-4xl md:text-5xl">
           Vendre sur Dounia Market
-        </p>
-        <h1 className="mt-3 font-display text-3xl font-extrabold tracking-[-0.025em] sm:text-4xl md:text-5xl">
-          Publiez vos articles en un clic
         </h1>
         <p className="mt-3 text-base text-muted-foreground sm:text-lg">
           Tout le monde peut vendre, tout de suite et sans papier. La vérification vient après, si

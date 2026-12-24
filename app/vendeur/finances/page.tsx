@@ -5,8 +5,6 @@ import {
   Wallet,
   Lock,
   Clock,
-  ArrowDownLeft,
-  ArrowUpRight,
   Send,
   Loader2,
 } from '@/components/icons'
@@ -436,8 +434,7 @@ export default function MerchantFinancesPage() {
                   <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <tr>
                       <th className="px-5 py-3">Date</th>
-                      <th className="px-5 py-3">Type / Référence</th>
-                      <th className="px-5 py-3">Sens</th>
+                      <th className="px-5 py-3">Type</th>
                       <th className="px-5 py-3 text-right">Montant</th>
                     </tr>
                   </thead>
@@ -453,30 +450,9 @@ export default function MerchantFinancesPage() {
                             <p className="text-xs font-medium text-foreground">
                               {LEDGER_LABELS[entry.reference_type] ?? entry.reference_type}
                             </p>
-                            {entry.reference_id && (
-                              <p className="font-mono text-[11px] text-muted-foreground">
-                                {entry.reference_id}
-                              </p>
-                            )}
-                          </td>
-                          <td className="px-5 py-3">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                                isCredit
-                                  ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                                  : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                              }`}
-                            >
-                              {isCredit ? (
-                                <ArrowDownLeft className="h-3 w-3" />
-                              ) : (
-                                <ArrowUpRight className="h-3 w-3" />
-                              )}
-                              {isCredit ? 'Crédit' : 'Débit'}
-                            </span>
                           </td>
                           <td
-                            className={`px-5 py-3 text-right font-semibold tabular-nums ${
+                            className={`px-5 py-3 text-right font-semibold whitespace-nowrap tabular-nums ${
                               isCredit
                                 ? 'text-emerald-700 dark:text-emerald-300'
                                 : 'text-foreground'
@@ -498,10 +474,10 @@ export default function MerchantFinancesPage() {
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
             <div className="border-b border-border p-5">
               <h2 className="font-display text-base font-bold text-foreground">
-                Historique des demandes de retrait
+                Vos retraits
               </h2>
               <p className="text-xs text-muted-foreground">
-                Suivi des virements et transferts Mobile Money demandés.
+                Demandes envoyées, payées ou refusées.
               </p>
             </div>
 
@@ -514,7 +490,7 @@ export default function MerchantFinancesPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <tr>
                       <th className="px-5 py-3">Date</th>
@@ -538,7 +514,7 @@ export default function MerchantFinancesPage() {
                             {PAYOUT_METHOD_LABELS[p.destination_type] ?? p.destination_type}
                           </p>
                         </td>
-                        <td className="px-5 py-3 font-semibold text-foreground tabular-nums">
+                        <td className="px-5 py-3 font-semibold whitespace-nowrap text-foreground tabular-nums">
                           {formatCurrency(p.amount_minor, p.currency)}
                         </td>
                         <td className="px-5 py-3">

@@ -6,7 +6,6 @@ import type {
   ListingStatus,
   ListingType,
   OrderStatus,
-  SellerVerificationStatus,
   SuborderStatus,
 } from '@/lib/v2/types'
 import { formatMinor } from '@/lib/v2/money'

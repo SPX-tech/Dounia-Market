@@ -47,13 +47,18 @@ export function getInitials(displayName?: string | null, fallback = 'A'): string
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   'dispute.resolved': 'Litige tranché',
+  'escrow.dispute_opened': 'Litige ouvert',
   'listing.moderated': 'Annonce contrôlée',
   'order.payment_confirmed': 'Paiement confirmé',
+  'payment.received_for_closed_order': 'Argent reçu pour une commande annulée',
+  'payment.refund_unmatched': 'Remboursement sans commande correspondante',
   'payout.confirmed': 'Retrait versé',
   'payout.rejected': 'Retrait refusé',
   'refund.sent': 'Remboursement envoyé',
   'report.triaged': 'Signalement traité',
   'seller.tier_reviewed': 'Demande de vérification traitée',
+  'seller.upgrade_requested': 'Vérification demandée',
+  'suborder.cancelled_by_seller': 'Vente annulée par le vendeur',
   'user.roles_updated': 'Rôles modifiés',
   'user.status_updated': 'Compte suspendu ou réactivé',
 }

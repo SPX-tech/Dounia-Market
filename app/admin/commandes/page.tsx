@@ -16,6 +16,7 @@ import {
   formatMoney,
   getErrorMessage,
 } from '@/components/admin/admin-kit'
+import { PAYMENT_PROVIDER_LABELS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -227,7 +228,7 @@ export default function AdminOrders() {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
               <tr>
                 <th className="px-4 py-3 font-medium">Référence</th>
@@ -262,8 +263,9 @@ export default function AdminOrders() {
                   </td>
                   <td className="px-4 py-3 text-xs">
                     <div className="flex flex-col items-start gap-1">
-                      <span className="font-medium uppercase text-muted-foreground">
-                        {ord.payment_provider || 'manual'}
+                      <span className="font-medium text-muted-foreground">
+                        {PAYMENT_PROVIDER_LABELS[ord.payment_provider || 'manual'] ??
+                          ord.payment_provider}
                       </span>
                       {ord.payment_status && <StatusBadge status={ord.payment_status} />}
                       {ord.buyer_reference && ord.status === 'pending_payment' && (

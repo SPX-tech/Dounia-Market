@@ -10,39 +10,39 @@ export const metadata: Metadata = {
 
 const FAQ = [
   {
-    q: 'Comment payer ?',
+    q: 'Comment payer ?',
     a: "Les modes disponibles s'affichent au moment de commander : espèces à la remise, transfert ou paiement Mobile Money selon le cas. Pour un transfert, la page de la commande vous dit où envoyer l'argent. Recopiez ensuite la référence du message de confirmation.",
   },
   {
-    q: 'À quoi sert le code PIN ?',
+    q: 'À quoi sert le code PIN ?',
     a: "C'est votre protection. Le vendeur est payé quand vous lui donnez ce code à 6 chiffres. Vérifiez l'article d'abord, et ne donnez jamais le code par téléphone.",
   },
   {
-    q: "L'article n'arrive pas, ou il est abîmé. Que faire ?",
+    q: "L'article n'arrive pas, ou il est abîmé. Que faire ?",
     a: "Ne donnez pas votre code PIN et ouvrez un litige depuis la page de la commande. L'argent reste bloqué, notre équipe examine la situation, puis vous rembourse ou paie le vendeur. Ne tardez pas : une livraison locale est considérée comme reçue 3 jours après son départ, un colis 7 jours après son envoi.",
   },
   {
-    q: 'Puis-je annuler ma commande ?',
+    q: 'Puis-je annuler ma commande ?',
     a: "Oui, tant que le vendeur ne l'a pas envoyée. Si vous aviez déjà payé, nous vous remboursons.",
   },
   {
-    q: 'Comment négocier le prix ?',
+    q: 'Comment négocier le prix ?',
     a: "Sur l'annonce, choisissez Contacter le vendeur et proposez votre prix. S'il accepte, l'article se met dans votre panier à ce prix.",
   },
   {
-    q: 'Comment vendre ?',
+    q: 'Comment vendre ?',
     a: 'Ouvrez votre espace vendeur depuis Déposer une annonce : c’est gratuit et immédiat. Ajoutez des photos, un prix et votre ville, puis publiez.',
   },
   {
-    q: 'Combien coûte la vente ?',
+    q: 'Combien coûte la vente ?',
     a: "Publier est gratuit. Quand l'article est vendu, Dounia Market garde 5 % de son prix. Les frais de livraison vous reviennent en entier.",
   },
   {
-    q: "Quand le vendeur reçoit-il son argent ?",
+    q: "Quand le vendeur reçoit-il son argent ?",
     a: "Dès que l'acheteur donne son code PIN ou confirme la réception, l'argent arrive sur le solde du vendeur. Il demande ensuite un retrait vers Airtel Money, Moov Money ou un compte bancaire.",
   },
   {
-    q: 'Que veut dire vendeur vérifié ?',
+    q: 'Que veut dire vendeur vérifié ?',
     a: "Notre équipe a contrôlé les informations du vendeur. C'est facultatif : un vendeur sans badge peut être tout aussi sérieux, regardez aussi ses avis.",
   },
 ]

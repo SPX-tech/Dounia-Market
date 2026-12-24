@@ -101,7 +101,7 @@ export function ContactForm() {
         <Label htmlFor="contact-body">Message</Label>
         <Textarea
           id="contact-body"
-          rows={6}
+          className="min-h-40"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           maxLength={5000}

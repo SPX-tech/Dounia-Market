@@ -103,23 +103,23 @@ export default function AdminOverview() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               href="/admin/clients"
-              label="Clients & comptes"
+              label="Comptes"
               value={stats?.users_count ?? 0}
-              hint="Voir l'annuaire complet"
+              hint="Acheteurs et vendeurs"
               icon={<Users className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/stocks"
               label="Annonces actives"
               value={stats?.active_listings_count ?? 0}
-              hint="Modérer le catalogue"
+              hint="Voir les annonces"
               icon={<Package className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/signalements"
               label="Signalements ouverts"
               value={stats?.open_reports_count ?? 0}
-              hint="Ouvrir la file de triage"
+              hint="À examiner"
               tone={(stats?.open_reports_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<Flag className="h-4 w-4" aria-hidden="true" />}
             />
@@ -127,13 +127,10 @@ export default function AdminOverview() {
               href="/admin/finances"
               label="Litiges ouverts"
               value={stats?.disputed_escrows_count ?? 0}
-              hint="En attente d'arbitrage"
+              hint="À trancher"
               tone={(stats?.disputed_escrows_count ?? 0) > 0 ? 'danger' : 'default'}
               icon={<Scale className="h-4 w-4" aria-hidden="true" />}
             />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
               href="/admin/vendeurs"
               label="Vendeurs à vérifier"
@@ -144,17 +141,17 @@ export default function AdminOverview() {
             />
             <StatCard
               href="/admin/commandes"
-              label="Paiements manuels"
+              label="Paiements à vérifier"
               value={stats?.pending_manual_payments_count ?? 0}
-              hint="Commandes à valider"
+              hint="Transferts à retrouver sur vos comptes"
               tone={(stats?.pending_manual_payments_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<CreditCard className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/finances?tab=payouts"
-              label="Retraits vendeurs"
+              label="Retraits"
               value={stats?.pending_manual_payouts_count ?? 0}
-              hint="Versements à confirmer"
+              hint="À envoyer aux vendeurs"
               tone={(stats?.pending_manual_payouts_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
             />
@@ -200,10 +197,10 @@ export default function AdminOverview() {
                 </span>
                 <div>
                   <h2 className="font-sans text-[15px] font-semibold text-foreground">
-                    Journal d'audit récent
+                    Dernières décisions
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    15 dernières actions sensibles enregistrées
+                    Paiements, litiges, retraits et comptes
                   </p>
                 </div>
               </div>
@@ -211,20 +208,20 @@ export default function AdminOverview() {
                 href="/admin/finances?tab=audit"
                 className="text-xs font-semibold text-accent hover:underline"
               >
-                Journal complet
+                Tout voir
               </Link>
             </div>
 
             {logs.length === 0 ? (
               <div className="p-6">
                 <EmptyState
-                  title="Aucune entrée d'audit"
+                  title="Aucune décision pour le moment"
                   hint="Les décisions de l'équipe apparaîtront ici."
                 />
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                     <tr>
                       <th className="px-4 py-3 font-medium">Date</th>

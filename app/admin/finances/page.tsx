@@ -274,7 +274,7 @@ function AdminFinancesInner() {
           </TabsTrigger>
           <TabsTrigger value="audit" className="gap-1.5">
             <ScrollText className="h-4 w-4" aria-hidden="true" />
-            Journal d'audit ({logs.length})
+            Journal ({logs.length})
           </TabsTrigger>
         </TabsList>
 
@@ -310,7 +310,7 @@ function AdminFinancesInner() {
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Commande</th>
@@ -406,7 +406,7 @@ function AdminFinancesInner() {
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Vendeur</th>
@@ -500,7 +500,7 @@ function AdminFinancesInner() {
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">Acheteur</th>
@@ -574,14 +574,14 @@ function AdminFinancesInner() {
                 aria-hidden="true"
               />
               <Input
-                placeholder="Action (ex: user.roles_updated)"
+                placeholder="Action, par exemple payout.confirmed"
                 value={filterAction}
                 onChange={(e) => setFilterAction(e.target.value)}
                 className="bg-[#F6F7F5] pl-9 text-xs dark:bg-secondary/60"
               />
             </div>
             <Input
-              placeholder="Type ressource (ex: user, order)"
+              placeholder="Type, par exemple order"
               value={filterResourceType}
               onChange={(e) => setFilterResourceType(e.target.value)}
               className="bg-[#F6F7F5] text-xs dark:bg-secondary/60"
@@ -594,10 +594,10 @@ function AdminFinancesInner() {
           {loading ? (
             <LoadingRows rows={6} />
           ) : logs.length === 0 ? (
-            <EmptyState title="Aucune entrée d'audit" hint="Modifiez les filtres ou actualisez." />
+            <EmptyState title="Rien dans le journal" hint="Modifiez les filtres ou actualisez." />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-[#F6F7F5] text-[11px] uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
                   <tr>
                     <th className="px-4 py-3 font-medium">ID</th>

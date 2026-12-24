@@ -102,7 +102,7 @@ export default function CartPage() {
                     </Link>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <span className="tabular-nums">
-                        {formatMinor(item.unitPriceMinor, item.currency)} / unite
+                        {formatMinor(item.unitPriceMinor, item.currency)} l'unité
                       </span>
                       {item.offerApplied && (
                         <Badge
