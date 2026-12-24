@@ -3,6 +3,7 @@ import {
   buildUpstreamV2Url,
   forwardUpstreamAuthError,
   problemResponse,
+  visitorHeaders,
 } from '@/lib/v2/server'
 
 export const runtime = 'nodejs'
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
     const res = await fetch(buildUpstreamV2Url('auth/otp/send'), {
       method: 'POST',
       headers: {
+        ...visitorHeaders(req),
         'Content-Type': 'application/json',
         Accept: 'application/json, application/problem+json',
         ...(requestId ? { 'X-Request-ID': requestId } : {}),

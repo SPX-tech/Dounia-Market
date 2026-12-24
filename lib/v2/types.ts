@@ -177,6 +177,11 @@ export interface OtpSendRequestBody {
   purpose: OtpPurpose
 }
 
+export interface LoginMethods {
+  password: boolean
+  code_channels: OtpChannel[]
+}
+
 export interface OTPSendResult {
   sent: boolean
   channel: string
