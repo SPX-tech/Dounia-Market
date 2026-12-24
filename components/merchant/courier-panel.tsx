@@ -34,6 +34,8 @@ export function CourierPanel({
   if (!open && !courier) return null
 
   const cash = sub.payment_provider === 'cod'
+  // During a dispute nobody new can take the parcel, but the courier still sees the address.
+  const canTakeBack = open || sub.status === 'disputed'
   const total = formatCurrency(sub.subtotal_minor + sub.shipping_minor, sub.currency)
 
   async function share() {
@@ -101,7 +103,7 @@ export function CourierPanel({
               {cash && open && ` Doit encaisser ${total} pour vous.`}
             </p>
           </div>
-          {open && (
+          {canTakeBack && (
             <Button type="button" size="sm" variant="outline" onClick={() => setAsking(true)}>
               Reprendre la livraison
             </Button>
