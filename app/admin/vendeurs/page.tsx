@@ -25,6 +25,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { getSellerLevelLabel } from '@/components/shop/v2-labels'
 import { Label } from '@/components/ui/label'
 import {
   Select as UiSelect,
@@ -140,7 +141,7 @@ export default function AdminSellersPage() {
       )
       toast.success(
         decision === 'approve'
-          ? `Vendeur approuvé au Palier ${tier}.`
+          ? `Compte approuvé : ${getSellerLevelLabel(Number(tier))}.`
           : 'Demande de vérification refusée.',
       )
       setReviewing(null)
@@ -154,8 +155,8 @@ export default function AdminSellersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Vendeurs et KYC"
-        subtitle="Validez les demandes de passage de palier vendeur et suivez l'ensemble des boutiques actives."
+        title="Vendeurs"
+        subtitle="Demandes de vérification et liste des vendeurs."
         action={
           <Button
             variant="outline"
@@ -174,7 +175,7 @@ export default function AdminSellersPage() {
         <TabsList className="mb-4">
           <TabsTrigger value="pending" className="gap-1.5">
             <BadgeCheck className="h-4 w-4" aria-hidden="true" />
-            KYC en attente ({pendingSellers.length})
+            À vérifier ({pendingSellers.length})
           </TabsTrigger>
           <TabsTrigger value="all" className="gap-1.5">
             <Store className="h-4 w-4" aria-hidden="true" />
@@ -187,8 +188,8 @@ export default function AdminSellersPage() {
             <LoadingRows rows={5} />
           ) : pendingSellers.length === 0 ? (
             <EmptyState
-              title="Aucun dossier KYC en attente"
-              hint="Toutes les demandes de passage Palier 1 ou Palier 2 ont été traitées."
+              title="Aucune demande en attente"
+              hint="Les nouvelles demandes de vérification apparaîtront ici."
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
@@ -198,7 +199,7 @@ export default function AdminSellersPage() {
                     <th className="px-4 py-3 font-medium">Vendeur</th>
                     <th className="px-4 py-3 font-medium">Entreprise / Ville</th>
                     <th className="px-4 py-3 font-medium">Identifiant fiscal</th>
-                    <th className="px-4 py-3 font-medium">Palier actuel</th>
+                    <th className="px-4 py-3 font-medium">Niveau actuel</th>
                     <th className="px-4 py-3 font-medium">Mis à jour</th>
                     <th className="px-4 py-3 text-right font-medium">Action</th>
                   </tr>
@@ -223,7 +224,7 @@ export default function AdminSellersPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className="rounded-full bg-[#F6F7F5] px-2.5 py-0.5 text-xs font-medium tabular-nums dark:bg-secondary">
-                          Palier {seller.tier}
+                          {getSellerLevelLabel(seller.tier)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
@@ -272,7 +273,7 @@ export default function AdminSellersPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tous statuts KYC</SelectItem>
+                  <SelectItem value="all">Toutes les vérifications</SelectItem>
                   <SelectItem value="unverified">Non vérifiés</SelectItem>
                   <SelectItem value="pending">En attente</SelectItem>
                   <SelectItem value="verified">Vérifiés</SelectItem>
@@ -292,10 +293,10 @@ export default function AdminSellersPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tous paliers</SelectItem>
-                  <SelectItem value="0">Palier 0</SelectItem>
-                  <SelectItem value="1">Palier 1</SelectItem>
-                  <SelectItem value="2">Palier 2</SelectItem>
+                  <SelectItem value="all">Tous les niveaux</SelectItem>
+                  <SelectItem value="0">Particulier</SelectItem>
+                  <SelectItem value="1">Vendeur vérifié</SelectItem>
+                  <SelectItem value="2">Entreprise vérifiée</SelectItem>
                 </SelectContent>
               </UiSelect>
             </div>
@@ -315,8 +316,8 @@ export default function AdminSellersPage() {
                   <tr>
                     <th className="px-4 py-3 font-medium">Vendeur</th>
                     <th className="px-4 py-3 font-medium">Ville</th>
-                    <th className="px-4 py-3 font-medium">Palier</th>
-                    <th className="px-4 py-3 font-medium">KYC</th>
+                    <th className="px-4 py-3 font-medium">Niveau</th>
+                    <th className="px-4 py-3 font-medium">Vérification</th>
                     <th className="px-4 py-3 font-medium">Annonces</th>
                     <th className="px-4 py-3 font-medium">Note</th>
                     <th className="px-4 py-3 text-right font-medium">Action</th>
@@ -336,7 +337,7 @@ export default function AdminSellersPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className="rounded-full bg-[#F6F7F5] px-2.5 py-0.5 text-xs font-medium tabular-nums dark:bg-secondary">
-                          Palier {s.tier}
+                          {getSellerLevelLabel(s.tier)}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -391,20 +392,20 @@ export default function AdminSellersPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="approve">Approuver</SelectItem>
-                  <SelectItem value="reject">Refuser (conserve le Palier 0)</SelectItem>
+                  <SelectItem value="reject">Refuser (garde le niveau actuel)</SelectItem>
                 </SelectContent>
               </UiSelect>
             </div>
             {decision === 'approve' && (
               <div className="space-y-1.5">
-                <Label>Palier accordé</Label>
+                <Label>Niveau accordé</Label>
                 <UiSelect value={tier} onValueChange={(v) => setTier(v === '2' ? '2' : '1')}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1">Palier 1 : Vendeur vérifié</SelectItem>
-                    <SelectItem value="2">Palier 2 : Entreprise certifiée</SelectItem>
+                    <SelectItem value="1">Vendeur vérifié</SelectItem>
+                    <SelectItem value="2">Entreprise vérifiée</SelectItem>
                   </SelectContent>
                 </UiSelect>
               </div>

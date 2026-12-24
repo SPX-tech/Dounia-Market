@@ -108,7 +108,7 @@ function ConfirmationContent() {
           <Clock className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
         </div>
         <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">
-          Aucune commande a confirmer
+          Aucune commande à confirmer
         </h1>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">
           Retrouvez l'ensemble de vos achats dans votre espace commandes.

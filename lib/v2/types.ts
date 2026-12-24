@@ -7,7 +7,7 @@ export type UserRole = 'buyer' | 'seller' | 'admin' | 'super_admin' | (string & 
 
 export type UserStatus = 'active' | 'suspended' | 'banned' | (string & {})
 
-export type SellerVerificationStatus = 'none' | 'pending' | 'verified' | 'rejected' | (string & {})
+export type SellerVerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'suspended'
 
 export type StoreType = 'personal' | 'business' | (string & {})
 

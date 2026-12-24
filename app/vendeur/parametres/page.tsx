@@ -63,7 +63,7 @@ export default function MerchantSettingsPage() {
   const [countryCode, setCountryCode] = useState('TD')
   const [savingProfile, setSavingProfile] = useState(false)
 
-  // Tier 1/2 upgrade request form
+  // Verification request form
   const [requestedTier, setRequestedTier] = useState<'1' | '2'>('1')
   const [upBusinessName, setUpBusinessName] = useState('')
   const [upTaxId, setUpTaxId] = useState('')
@@ -154,7 +154,7 @@ export default function MerchantSettingsPage() {
       setSellerMe(updated)
       await refreshSeller()
       setUpTaxId('')
-      toast.success(`Demande de passage au Palier ${requestedTier} transmise.`)
+      toast.success('Demande de vérification envoyée.')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Impossible de soumettre la demande de vérification.'))
     } finally {
@@ -231,7 +231,7 @@ export default function MerchantSettingsPage() {
     <div className="mx-auto max-w-4xl space-y-8">
       <PageHeader
         title="Boutique, profil et vérification"
-        subtitle="Gérez votre profil vendeur, demandez un passage de palier et administrez vos boutiques."
+        subtitle="Votre profil vendeur, vos boutiques et la vérification de votre compte."
       />
 
       {loading ? (
@@ -249,11 +249,11 @@ export default function MerchantSettingsPage() {
                   <h2 className="font-display text-base font-bold text-foreground">
                     {getVerificationSummary(profile?.verification_status, profile?.tier)}
                   </h2>
-                  <StatusBadge status={profile?.verification_status || 'none'} />
+                  <StatusBadge status={profile?.verification_status || 'unverified'} />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {profile?.tax_id_masked
-                    ? `Identifiant fiscal enregistré: ${profile.tax_id_masked}`
+                    ? `Identifiant fiscal : ${profile.tax_id_masked}`
                     : 'Aucun identifiant fiscal enregistré pour le moment.'}
                 </p>
               </div>
@@ -288,7 +288,7 @@ export default function MerchantSettingsPage() {
                   id="business-name"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  placeholder="Ex : Maison Sahel Electronique"
+                  placeholder="Ex : Maison Sahel Électronique"
                 />
               </div>
 
@@ -342,7 +342,7 @@ export default function MerchantSettingsPage() {
             </div>
           </form>
 
-          {/* Tier 1/2 Verification Upgrade Request */}
+          {/* Verification request */}
           <form
             onSubmit={handleRequestUpgrade}
             className="space-y-5 rounded-xl border border-border bg-card p-6 shadow-soft"
@@ -350,22 +350,22 @@ export default function MerchantSettingsPage() {
             <div>
               <h3 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
                 <Award className="h-4 w-4 text-accent" />
-                Demande de passage de palier (KYC)
+                Faire vérifier mon compte
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Palier 1: vendeur vérifié. Palier 2: entreprise certifiée avec identifiant fiscal (NIF / RCCM / SIREN).
+                Une entreprise doit donner son nom commercial. Elle peut ensuite ouvrir plusieurs boutiques.
               </p>
             </div>
 
             {profile?.verification_status === 'pending' && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
-                Une demande est déjà en cours de révision par l'équipe conformité.
+                Notre équipe examine déjà une demande.
               </div>
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Palier demandé</Label>
+                <Label>Type de vérification</Label>
                 <UiSelect
                   value={requestedTier}
                   onValueChange={(v) => setRequestedTier(v === '2' ? '2' : '1')}
@@ -374,8 +374,8 @@ export default function MerchantSettingsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1">Palier 1 - Vendeur vérifié</SelectItem>
-                    <SelectItem value="2">Palier 2 - Entreprise certifiée</SelectItem>
+                    <SelectItem value="1">Vendeur vérifié</SelectItem>
+                    <SelectItem value="2">Entreprise vérifiée</SelectItem>
                   </SelectContent>
                 </UiSelect>
               </div>
@@ -386,7 +386,7 @@ export default function MerchantSettingsPage() {
                   id="upgrade-tax"
                   value={upTaxId}
                   onChange={(e) => setUpTaxId(e.target.value)}
-                  placeholder="Requis pour le Palier 2"
+                  placeholder="Conseillé pour une entreprise"
                 />
               </div>
 
@@ -431,7 +431,7 @@ export default function MerchantSettingsPage() {
                   rows={2}
                   value={upBio}
                   onChange={(e) => setUpBio(e.target.value)}
-                  placeholder="Précisez votre volume mensuel estimé ou vos références commerciales."
+                  placeholder="Ce que vous vendez, depuis quand, et où."
                 />
               </div>
             </div>
@@ -443,7 +443,7 @@ export default function MerchantSettingsPage() {
                 ) : (
                   <ShieldCheck className="h-4 w-4" />
                 )}
-                Soumettre la demande
+                Envoyer la demande
               </Button>
             </div>
           </form>

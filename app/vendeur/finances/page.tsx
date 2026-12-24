@@ -235,7 +235,7 @@ export default function MerchantFinancesPage() {
                   icon={<Wallet className="h-5 w-5" />}
                 />
                 <StatCard
-                  label="En séquestre (XAF)"
+                  label="En attente (FCFA)"
                   value={formatMinor(0, 'XAF')}
                   hint="Commandes en cours de livraison"
                   icon={<Lock className="h-5 w-5" />}
@@ -261,7 +261,7 @@ export default function MerchantFinancesPage() {
                       icon={<Wallet className="h-5 w-5" />}
                     />
                     <StatCard
-                      label={`En séquestre (${b.currency})`}
+                      label={`En attente (${b.currency})`}
                       value={formatCurrency(b.held_in_escrow_minor, b.currency)}
                       hint="Libéré après livraison confirmée"
                       icon={<Lock className="h-5 w-5" />}

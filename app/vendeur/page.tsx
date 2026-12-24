@@ -101,14 +101,14 @@ export default function MerchantDashboardPage() {
   ).length
   const disputedCount = suborders.filter((s) => s.status === 'disputed').length
 
-  const verificationStatus = seller?.profile.verification_status ?? 'none'
+  const verificationStatus = seller?.profile.verification_status ?? 'unverified'
   const recentOrders = suborders.slice(0, 5)
 
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Tableau de bord Vendeur"
-        subtitle="Suivi de vos annonces C2C et B2C, commandes sous séquestre et solde multi-devises."
+        title="Vue d'ensemble"
+        subtitle="Vos ventes, vos annonces et votre argent."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" className="gap-2">
@@ -127,7 +127,7 @@ export default function MerchantDashboardPage() {
         }
       />
 
-      {verificationStatus === 'none' && (
+      {verificationStatus === 'unverified' && (
         <div className="rounded-2xl bg-[#F6F7F5] p-4 dark:bg-secondary/60">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
@@ -135,10 +135,10 @@ export default function MerchantDashboardPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-foreground">
-                Passez au Palier 1 ou Palier 2 pour augmenter votre visibilité
+                Faites vérifier votre compte
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Votre compte est actuellement au Palier 0. La vérification vous permet d'afficher un badge de confiance et d'ouvrir des boutiques professionnelles.
+                Le badge vérifié rassure les acheteurs. Une entreprise vérifiée peut ouvrir plusieurs boutiques.
               </p>
             </div>
             <Button asChild variant="outline" size="sm" className="shrink-0 text-xs">
@@ -155,7 +155,7 @@ export default function MerchantDashboardPage() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">Vérification de votre compte vendeur en cours</p>
               <p className="mt-1 text-xs leading-relaxed opacity-90">
-                Votre demande de passage de palier est en cours d'examen par notre équipe. Vous pouvez continuer à publier et gérer vos commandes.
+                Notre équipe examine votre dossier. Vous pouvez continuer à vendre.
               </p>
             </div>
             <Button asChild variant="outline" size="sm" className="shrink-0 bg-card text-xs">
@@ -197,19 +197,19 @@ export default function MerchantDashboardPage() {
               value={formatCurrency(primaryBalance.available_minor, primaryBalance.currency)}
               hint={
                 secondaryBalancesHint
-                  ? `Autres devises: ${secondaryBalancesHint}`
+                  ? `Autres devises : ${secondaryBalancesHint}`
                   : 'Prêt pour retrait Mobile Money ou virement'
               }
               icon={<TrendingUp className="h-4 w-4" />}
             />
             <StatCard
               href="/vendeur/finances"
-              label="Fonds sous séquestre"
+              label="Argent en attente"
               value={formatCurrency(primaryBalance.held_in_escrow_minor, primaryBalance.currency)}
               hint={
                 primaryBalance.pending_payouts_minor > 0
-                  ? `Retraits en attente: ${formatCurrency(primaryBalance.pending_payouts_minor, primaryBalance.currency)}`
-                  : 'Libérés dès confirmation de livraison'
+                  ? `Retraits en attente : ${formatCurrency(primaryBalance.pending_payouts_minor, primaryBalance.currency)}`
+                  : "Versé dès que l'acheteur confirme"
               }
               icon={<Lock className="h-4 w-4" />}
             />
@@ -220,7 +220,7 @@ export default function MerchantDashboardPage() {
               hint={
                 disputedCount > 0
                   ? `${ordersTotal} au total, ${disputedCount} en litige`
-                  : `${ordersTotal} sous-commandes enregistrées`
+                  : `${ordersTotal} au total`
               }
               icon={<ShoppingBag className="h-4 w-4" />}
             />
@@ -247,10 +247,10 @@ export default function MerchantDashboardPage() {
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div>
                 <h3 className="font-sans text-[15px] font-semibold text-foreground">
-                  Paiements protégés par séquestre Dounia
+                  Quand serez-vous payé ?
                 </h3>
                 <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                  Chaque commande payée place les fonds sous séquestre jusqu'à la remise avec code PIN ou confirmation de livraison. Préparez rapidement vos articles et renseignez le code de suivi lors de l'expédition.
+                  À la remise, demandez à l'acheteur son code PIN à 6 chiffres : l'argent arrive aussitôt sur votre solde. Il a reçu l'article sans donner le code ? Vous êtes payé automatiquement après quelques jours.
                 </p>
               </div>
               <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5 bg-card text-xs">
@@ -266,7 +266,7 @@ export default function MerchantDashboardPage() {
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
                 <h2 className="font-sans text-[15px] font-semibold text-foreground">Commandes récentes</h2>
-                <p className="text-xs text-muted-foreground">Vos 5 dernières sous-commandes reçues</p>
+                <p className="text-xs text-muted-foreground">Les 5 dernières</p>
               </div>
               <Link
                 href="/vendeur/commandes"

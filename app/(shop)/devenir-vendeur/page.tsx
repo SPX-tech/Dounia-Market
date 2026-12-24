@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { COUNTRY_OPTIONS, getVerificationLabel } from '@/components/shop/v2-labels'
+import { COUNTRY_OPTIONS, getSellerLevelLabel } from '@/components/shop/v2-labels'
 
 export default function DevenirVendeurPage() {
   const router = useRouter()
@@ -69,7 +69,7 @@ export default function DevenirVendeurPage() {
         bio: bio.trim() || undefined,
       })
       await Promise.allSettled([checkSession(true), refreshSeller()])
-      toast.success('Compte vendeur active ! Vous pouvez publier votre premiere annonce.')
+      toast.success('Compte vendeur activé. Publiez votre première annonce.')
       router.push('/vendeur/produits/nouveau')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Activation vendeur impossible.')
@@ -104,7 +104,7 @@ export default function DevenirVendeurPage() {
       })
       await Promise.allSettled([checkSession(true), refreshSeller()])
       setUpgradeDone(true)
-      toast.success('Demande de verification envoyee avec succes.')
+      toast.success('Demande de vérification envoyée.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Envoi de la demande impossible.')
     } finally {
@@ -122,12 +122,12 @@ export default function DevenirVendeurPage() {
           Publiez vos articles en un clic
         </h1>
         <p className="mt-3 text-base text-muted-foreground sm:text-lg">
-          Tout compte acheteur peut activer le statut vendeur particulier (Tier 0) immédiatement,
-          puis évoluer vers une boutique vérifiée (Tier 1 ou 2).
+          Tout le monde peut vendre, tout de suite et sans papier. La vérification vient après, si
+          vous la voulez.
         </p>
       </div>
 
-      {/* Tier-0 instant activation */}
+      {/* Instant activation */}
       <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -136,12 +136,12 @@ export default function DevenirVendeurPage() {
             </span>
             <div>
               <h2 className="font-display text-xl font-bold tracking-tight">
-                {alreadySeller ? 'Votre espace vendeur est actif' : 'Activation immédiate (Tier 0)'}
+                {alreadySeller ? 'Votre espace vendeur est actif' : 'Commencer à vendre'}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {alreadySeller
-                  ? `Profil actuel : Tier ${seller?.profile.tier ?? 0} (${getVerificationLabel(seller?.profile.verification_status ?? 'none')}).`
-                  : 'Sans attente ni papier requis : créez votre boutique personnelle et publiez votre première annonce.'}
+                  ? `Votre niveau : ${getSellerLevelLabel(seller?.profile.tier)}.`
+                  : 'Ouvrez votre boutique, puis publiez votre première annonce.'}
               </p>
             </div>
           </div>
@@ -237,7 +237,7 @@ export default function DevenirVendeurPage() {
         )}
       </div>
 
-      {/* Tier 1/2 upgrade request */}
+      {/* Verification request */}
       <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
@@ -245,11 +245,11 @@ export default function DevenirVendeurPage() {
           </span>
           <div>
             <h2 className="font-display text-xl font-bold tracking-tight">
-              Passer en vendeur professionnel (Tier 1 ou Tier 2)
+              Faire vérifier mon compte
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Optionnel : demandez la vérification de votre entreprise pour obtenir le badge vérifié
-              et des plafonds étendus.
+              Facultatif. Le badge vérifié rassure les acheteurs, et une entreprise vérifiée peut
+              ouvrir plusieurs boutiques.
             </p>
           </div>
         </div>
@@ -258,10 +258,10 @@ export default function DevenirVendeurPage() {
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
             <div>
-              <p className="font-semibold text-foreground">Demande enregistree</p>
+              <p className="font-semibold text-foreground">Demande enregistrée</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Notre equipe va examiner votre demande de verification. En attendant, vous pouvez
-                deja vendre depuis votre espace vendeur.
+                Notre équipe examine votre demande de vérification. En attendant, vous pouvez
+                déjà vendre depuis votre espace vendeur.
               </p>
               <Button asChild variant="outline" size="sm" className="mt-4">
                 <Link href="/vendeur">Aller sur mon espace vendeur</Link>
@@ -272,7 +272,7 @@ export default function DevenirVendeurPage() {
           <form onSubmit={handleUpgradeRequest} className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Niveau demandé</Label>
+                <Label>Type de vérification</Label>
                 <RadixSelect
                   value={requestedTier}
                   onValueChange={(v) => setRequestedTier(v === '2' ? '2' : '1')}
@@ -281,8 +281,8 @@ export default function DevenirVendeurPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1">Tier 1 - Vendeur vérifié</SelectItem>
-                    <SelectItem value="2">Tier 2 - Boutique entreprise</SelectItem>
+                    <SelectItem value="1">Vendeur vérifié</SelectItem>
+                    <SelectItem value="2">Entreprise vérifiée</SelectItem>
                   </SelectContent>
                 </RadixSelect>
               </div>
@@ -360,7 +360,7 @@ export default function DevenirVendeurPage() {
                   Envoi en cours
                 </>
               ) : (
-                'Envoyer la demande de verification'
+                'Envoyer la demande de vérification'
               )}
             </Button>
           </form>

@@ -39,12 +39,7 @@ export const FULFILLMENT_LABELS: Record<string, string> = {
   shipping: 'Expédition',
 }
 
-export const VERIFICATION_LABELS: Record<string, string> = {
-  none: 'Standard',
-  pending: 'Vérification en cours',
-  verified: 'Vendeur vérifié',
-  rejected: 'Refusé',
-}
+export const SELLER_LEVEL_LABELS = ['Particulier', 'Vendeur vérifié', 'Entreprise vérifiée'] as const
 
 export const ORDER_STATUS_META: Record<
   string,
@@ -81,7 +76,7 @@ export const ESCROW_STATUS_META: Record<
   string,
   { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }
 > = {
-  held: { label: 'Fonds bloqués (séquestre)', tone: 'warning' },
+  held: { label: 'Argent bloqué', tone: 'warning' },
   releasable: { label: 'Vendeur payé', tone: 'success' },
   paid_out: { label: 'Vendeur payé', tone: 'success' },
   frozen_dispute: { label: 'Litige ouvert', tone: 'danger' },
@@ -117,7 +112,7 @@ export const PAYOUT_METHOD_LABELS: Record<string, string> = {
 }
 
 export const LEDGER_LABELS: Record<string, string> = {
-  escrow_capture: 'Paiement placé en séquestre',
+  escrow_capture: "Paiement bloqué jusqu'à la remise",
   escrow_release: 'Vente versée',
   escrow_refund: "Remboursement de l'acheteur",
   cod_commission: 'Commission sur vente en espèces',
@@ -167,8 +162,8 @@ export function formatDeliveryFee(feeMinor: number, currency: CurrencyCode): str
   return feeMinor > 0 ? formatMinor(feeMinor, currency) : 'Gratuit'
 }
 
-export function getVerificationLabel(status: SellerVerificationStatus | string): string {
-  return VERIFICATION_LABELS[status] ?? status
+export function getSellerLevelLabel(tier?: number): string {
+  return SELLER_LEVEL_LABELS[tier ?? 0] ?? SELLER_LEVEL_LABELS[0]
 }
 
 export function getOrderStatusMeta(status: OrderStatus | string) {

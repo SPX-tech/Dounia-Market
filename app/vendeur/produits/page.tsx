@@ -452,7 +452,7 @@ export default function MerchantProductsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Gestion de mes annonces"
-        subtitle="Publiez, modifiez, marquez comme vendues ou remettez en vente vos articles C2C et B2C."
+        subtitle="Modifiez vos annonces, marquez-les vendues ou remettez-les en vente."
         action={
           <div className="flex items-center gap-2">
             <Button

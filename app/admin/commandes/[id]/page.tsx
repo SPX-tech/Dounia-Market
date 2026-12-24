@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ArrowLeft, CreditCard, Scale, Loader2, ScrollText } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { createIdempotencyKey, v2Admin, v2Orders } from '@/lib/v2/client'
+import { createIdempotencyKey, v2Admin, v2Orders, v2Sellers } from '@/lib/v2/client'
 import type { AuditLogEntry, DisputeDecision, Order } from '@/lib/v2/types'
 import {
   EmptyState,
@@ -13,9 +13,11 @@ import {
   PageHeader,
   StatusBadge,
   formatDate,
+  getAuditActionLabel,
   formatMoney,
   getErrorMessage,
 } from '@/components/admin/admin-kit'
+import { formatDeliveryAddressSummary } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -28,6 +30,89 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 
+function DisputeForm({
+  suborderId,
+  onResolved,
+}: {
+  suborderId: string
+  onResolved: () => Promise<void>
+}) {
+  const [decision, setDecision] = useState<DisputeDecision | ''>('')
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  const idemKeyRef = useRef<string | null>(null)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!decision) return
+    idemKeyRef.current ??= createIdempotencyKey()
+    const key = idemKeyRef.current
+    setSaving(true)
+    try {
+      await v2Admin.resolveDispute(
+        suborderId,
+        { decision, note: note.trim() || undefined, idempotency_key: key },
+        key,
+      )
+      toast.success('Litige tranché.')
+      await onResolved()
+    } catch (err) {
+      toast.error(getErrorMessage(err, "La décision n'a pas pu être enregistrée."))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-4 space-y-3 border-t border-border pt-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Scale className="h-4 w-4 text-rose-600" />
+        Trancher le litige
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={`decision-${suborderId}`} className="text-xs">
+            Décision
+          </Label>
+          <UiSelect
+            value={decision}
+            onValueChange={(v) => {
+              setDecision(v as DisputeDecision)
+              idemKeyRef.current = null
+            }}
+          >
+            <SelectTrigger id={`decision-${suborderId}`} className="w-full">
+              <SelectValue placeholder="Choisir" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="release_to_seller">Payer le vendeur</SelectItem>
+              <SelectItem value="refund_buyer">Rembourser l'acheteur</SelectItem>
+            </SelectContent>
+          </UiSelect>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`note-${suborderId}`} className="text-xs">
+            Raison (facultatif)
+          </Label>
+          <Textarea
+            id={`note-${suborderId}`}
+            rows={2}
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value)
+              idemKeyRef.current = null
+            }}
+          />
+        </div>
+      </div>
+      <Button type="submit" size="sm" disabled={saving || !decision}>
+        {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+        Enregistrer la décision
+      </Button>
+    </form>
+  )
+}
+
 export default function AdminOrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const authStatus = useAuth((s) => s.status)
@@ -35,28 +120,25 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
   const [order, setOrder] = useState<Order | null>(null)
   const [logs, setLogs] = useState<AuditLogEntry[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [sellerNames, setSellerNames] = useState<Record<string, string>>({})
 
   const [payRef, setPayRef] = useState('')
   const payIdemKeyRef = useRef<string | null>(null)
   const [confirmingPay, setConfirmingPay] = useState(false)
 
-  const [targetSuborderId, setTargetSuborderId] = useState(id)
-  const [decision, setDecision] = useState<DisputeDecision>('release_to_seller')
-  const [disputeNote, setDisputeNote] = useState('')
-  const disputeIdemKeyRef = useRef<string | null>(null)
-  const [resolving, setResolving] = useState(false)
-
   const payment = order?.payment_intent
+  const address = formatDeliveryAddressSummary(order?.delivery_address)
   const canConfirmPayment =
     payment?.provider === 'manual' && !['settled', 'refunded'].includes(payment.status)
 
-  const reloadLogs = async () => {
-    try {
-      const res = await v2Admin.listAuditLogs({ resource_id: id, limit: 20 })
-      setLogs(res.audit_logs ?? [])
-    } catch {
-      // Keep current logs
-    }
+  const reload = async () => {
+    const [ord, audit] = await Promise.all([
+      v2Orders.get(id),
+      v2Admin.listAuditLogs({ resource_id: id, limit: 20 }),
+    ])
+    setOrder(ord)
+    setLogs(audit.audit_logs ?? [])
   }
 
   useEffect(() => {
@@ -71,8 +153,18 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
         if (!active) return
         if (ordRes.status === 'fulfilled') {
           setOrder(ordRes.value)
-          const firstSub = ordRes.value.suborders?.[0]
-          if (firstSub) setTargetSuborderId(firstSub.id)
+          for (const sub of ordRes.value.suborders ?? []) {
+            // The page stays usable without the names.
+            v2Sellers.getPublic(sub.seller_id).then(
+              (seller) => {
+                const name = seller.business_name || seller.display_name
+                if (active) setSellerNames((prev) => ({ ...prev, [sub.seller_id]: name }))
+              },
+              () => undefined,
+            )
+          }
+        } else {
+          setLoadError(getErrorMessage(ordRes.reason, 'Impossible de charger la commande.'))
         }
         if (logsRes.status === 'fulfilled') {
           setLogs(logsRes.value.audit_logs ?? [])
@@ -103,44 +195,13 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
         key,
       )
       toast.success('Paiement confirmé.')
-      setOrder(await v2Orders.get(id))
       setPayRef('')
       payIdemKeyRef.current = null
-      await reloadLogs()
+      await reload()
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Échec de la confirmation de paiement.'))
+      toast.error(getErrorMessage(err, "Le paiement n'a pas pu être confirmé."))
     } finally {
       setConfirmingPay(false)
-    }
-  }
-
-  const handleResolveDispute = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!targetSuborderId.trim()) {
-      toast.error("Renseignez l'identifiant de sous-commande.")
-      return
-    }
-    if (!disputeIdemKeyRef.current) disputeIdemKeyRef.current = createIdempotencyKey()
-    const key = disputeIdemKeyRef.current
-    setResolving(true)
-    try {
-      const res = await v2Admin.resolveDispute(
-        targetSuborderId.trim(),
-        {
-          decision,
-          note: disputeNote.trim() || undefined,
-          idempotency_key: key,
-        },
-        key,
-      )
-      toast.success(`Litige arbitré (${res.action}).`)
-      setDisputeNote('')
-      disputeIdemKeyRef.current = null
-      await reloadLogs()
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Échec de l'arbitrage de litige."))
-    } finally {
-      setResolving(false)
     }
   }
 
@@ -155,12 +216,8 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
       </Link>
 
       <PageHeader
-        title={order ? `Commande ${order.reference}` : `Ressource ${id}`}
-        subtitle={
-          order
-            ? `Créée le ${formatDate(order.created_at)}`
-            : 'Mode action administrative directe (détails acheteur non accessibles via GET /orders/{id} si la commande appartient à un autre compte).'
-        }
+        title={order ? `Commande ${order.reference}` : 'Commande'}
+        subtitle={order ? `Passée le ${formatDate(order.created_at)}` : undefined}
         action={order ? <StatusBadge status={order.status} /> : undefined}
       />
 
@@ -171,14 +228,14 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
           <div className="space-y-6">
             {order ? (
               <section className="rounded-2xl border border-border bg-card p-5">
-                <h2 className="mb-4 font-sans font-semibold text-foreground">
-                  Sous-commandes ({order.suborders?.length ?? 0})
-                </h2>
+                <h2 className="mb-4 font-sans font-semibold text-foreground">Articles</h2>
                 <div className="space-y-4">
                   {(order.suborders ?? []).map((sub) => (
                     <div key={sub.id} className="rounded-lg border border-border p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-mono text-xs font-semibold text-foreground">{sub.id}</p>
+                        <p className="text-sm font-medium text-foreground">
+                          {sellerNames[sub.seller_id] ?? 'Vendeur'}
+                        </p>
                         <StatusBadge status={sub.status} />
                       </div>
                       <ul className="mt-3 divide-y divide-border text-sm">
@@ -195,11 +252,14 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
                         ))}
                       </ul>
                       <div className="mt-2 flex justify-between border-t border-border pt-2 text-xs text-muted-foreground">
-                        <span>Net vendeur</span>
+                        <span>Part du vendeur</span>
                         <span className="font-semibold text-foreground tabular-nums">
                           {formatMoney(sub.seller_net_minor, sub.currency)}
                         </span>
                       </div>
+                      {sub.status === 'disputed' && (
+                        <DisputeForm suborderId={sub.id} onResolved={reload} />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -209,11 +269,24 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
                     {formatMoney(order.total_minor, order.currency)}
                   </span>
                 </div>
+                {address.recipient && (
+                  <div className="mt-4 border-t border-border pt-4 text-sm">
+                    <p className="text-muted-foreground">Remise à</p>
+                    <p>
+                      {address.recipient}
+                      {address.phone && `, ${address.phone}`}
+                    </p>
+                    {address.lines.map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
+                    {address.notes && <p>{address.notes}</p>}
+                  </div>
+                )}
               </section>
             ) : (
               <EmptyState
-                title="Exécution admin prête"
-                hint="Utilisez les formulaires ci-contre pour confirmer un paiement manuel ou arbitrer un litige lié à cet identifiant."
+                title="Commande introuvable"
+                hint={loadError}
               />
             )}
 
@@ -221,21 +294,20 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
               <div className="flex items-center gap-2 border-b border-border px-5 py-4">
                 <ScrollText className="h-4 w-4 text-accent" />
                 <h2 className="font-sans text-sm font-semibold text-foreground">
-                  Audit lié à {id}
+                  Décisions de l'équipe
                 </h2>
               </div>
               {logs.length === 0 ? (
                 <p className="p-6 text-center text-xs text-muted-foreground">
-                  Aucune entrée d'audit pour cet identifiant.
+                  Aucune décision pour le moment.
                 </p>
               ) : (
                 <ul className="divide-y divide-border text-xs">
                   {logs.map((entry) => (
                     <li key={entry.id} className="flex items-center justify-between gap-4 p-4">
                       <div>
-                        <p className="font-mono font-semibold text-foreground">{entry.action}</p>
-                        <p className="text-muted-foreground">
-                          {entry.resource_type} | {entry.actor_role || 'system'}
+                        <p className="font-semibold text-foreground">
+                          {getAuditActionLabel(entry.action)}
                         </p>
                       </div>
                       <span className="text-muted-foreground whitespace-nowrap">
@@ -257,7 +329,7 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-accent" />
                   <h2 className="font-sans text-sm font-semibold text-foreground">
-                    Confirmer le paiement manuel
+                    Confirmer le paiement
                   </h2>
                 </div>
                 <div className="space-y-1.5">
@@ -291,67 +363,6 @@ export default function AdminOrderDetail({ params }: { params: Promise<{ id: str
                 </Button>
               </form>
             )}
-
-            <form
-              onSubmit={handleResolveDispute}
-              className="space-y-4 rounded-2xl border border-border bg-card p-5"
-            >
-              <div className="flex items-center gap-2">
-                <Scale className="h-4 w-4 text-rose-600" />
-                <h2 className="font-sans text-sm font-semibold text-foreground">
-                  Arbitrer un litige séquestre
-                </h2>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="detail-sub-id" className="text-xs">
-                  ID Sous-commande (suborder_id)
-                </Label>
-                <Input
-                  id="detail-sub-id"
-                  value={targetSuborderId}
-                  onChange={(e) => {
-                    setTargetSuborderId(e.target.value)
-                    disputeIdemKeyRef.current = null
-                  }}
-                  className="font-mono text-xs"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Décision</Label>
-                <UiSelect
-                  value={decision}
-                  onValueChange={(v) => {
-                    setDecision(v as DisputeDecision)
-                    disputeIdemKeyRef.current = null
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="release_to_seller">Libérer au vendeur</SelectItem>
-                    <SelectItem value="refund_buyer">Rembourser l'acheteur</SelectItem>
-                  </SelectContent>
-                </UiSelect>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="detail-dispute-note" className="text-xs">
-                  Note (optionnel)
-                </Label>
-                <Textarea
-                  id="detail-dispute-note"
-                  rows={2}
-                  value={disputeNote}
-                  onChange={(e) => setDisputeNote(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-              <Button type="submit" size="sm" disabled={resolving} className="w-full">
-                {resolving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                Enregistrer la décision
-              </Button>
-            </form>
           </aside>
         </div>
       )}

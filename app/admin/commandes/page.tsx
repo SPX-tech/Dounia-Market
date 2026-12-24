@@ -250,7 +250,7 @@ export default function AdminOrders() {
                       {ord.reference}
                     </Link>
                     <p className="text-[11px] text-muted-foreground">
-                      {ord.suborders_count} sous-commande{ord.suborders_count > 1 ? 's' : ''}
+                      {ord.suborders_count} vendeur{ord.suborders_count > 1 ? 's' : ''}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-xs">

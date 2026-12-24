@@ -1,6 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
+import { getSellerLevelLabel } from '@/components/shop/v2-labels'
 import { V2ApiError } from '@/lib/v2/client'
 import { formatMinorOrDash, isSupportedCurrency } from '@/lib/v2/money'
 import type {
@@ -105,8 +106,8 @@ export const CONDITION_LABELS: Record<string, string> = {
 }
 
 export const LISTING_TYPE_LABELS: Record<string, string> = {
-  c2c: 'Particulier (C2C)',
-  b2c: 'Boutique (B2C)',
+  c2c: 'Particulier',
+  b2c: 'Boutique',
 }
 
 export const FULFILLMENT_LABELS: Record<string, string> = {
@@ -118,13 +119,6 @@ export const FULFILLMENT_LABELS: Record<string, string> = {
 export const STORE_TYPE_LABELS: Record<string, string> = {
   personal: 'Boutique personnelle',
   business: 'Boutique professionnelle',
-}
-
-export const VERIFICATION_LABELS: Record<string, string> = {
-  none: 'Non vérifié (Palier 0)',
-  pending: 'Vérification en cours',
-  verified: 'Vérifié',
-  rejected: 'Vérification refusée',
 }
 
 export const ALL_CONDITIONS: readonly ListingCondition[] = ['new', 'like_new', 'used', 'for_parts']
@@ -144,11 +138,10 @@ export const COUNTRY_OPTIONS = [
 ] as const
 
 export function getVerificationSummary(status?: SellerVerificationStatus | string, tier?: number): string {
-  const tierLabel = typeof tier === 'number' ? `Palier ${tier}` : 'Palier 0'
-  if (status === 'verified') return `${tierLabel} - Vérifié`
-  if (status === 'pending') return `${tierLabel} - Dossier en examen`
-  if (status === 'rejected') return `${tierLabel} - Dossier rejeté`
-  return `${tierLabel} - Standard`
+  const level = getSellerLevelLabel(tier)
+  if (status === 'pending') return `${level} - dossier en examen`
+  if (status === 'rejected') return `${level} - dossier refusé`
+  return level
 }
 
 export function PageHeader({
@@ -238,7 +231,7 @@ const BADGE_STYLES: Record<string, string> = {
   held: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
   paused: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25',
   draft: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25',
-  none: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25',
+  unverified: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25',
   sold: 'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/25',
   rejected: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25',
   cancelled: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25',
@@ -268,10 +261,10 @@ const BADGE_LABELS: Record<string, string> = {
   ready_for_pickup: 'Prête au retrait',
   shipped: 'Expédiée',
   reserved: 'Réservée',
-  held: 'En séquestre',
+  held: 'Argent bloqué',
   paused: 'En pause',
   draft: 'Brouillon',
-  none: 'Non vérifié',
+  unverified: 'Non vérifié',
   sold: 'Vendue',
   rejected: 'Rejetée',
   cancelled: 'Annulée',

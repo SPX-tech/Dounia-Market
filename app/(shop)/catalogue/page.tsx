@@ -69,8 +69,8 @@ const CONDITION_OPTIONS: Array<{ value: 'all' | ListingCondition; label: string 
 
 const LISTING_TYPE_OPTIONS: Array<{ value: 'all' | ListingType; label: string }> = [
   { value: 'all', label: 'Tous vendeurs' },
-  { value: 'c2c', label: 'Particuliers (C2C)' },
-  { value: 'b2c', label: 'Boutiques (B2C)' },
+  { value: 'c2c', label: 'Particuliers' },
+  { value: 'b2c', label: 'Boutiques' },
 ]
 
 function isValidSort(v: string | null): v is ListingSort {

@@ -28,7 +28,7 @@ export default function FavorisPage() {
         unitPriceMinor: fav.price_minor,
         listingStatus: fav.status,
       })
-      toast.success('Ajoute au panier', { description: fav.title })
+      toast.success('Ajouté au panier', { description: fav.title })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Ajout au panier impossible.')
     }
@@ -48,8 +48,8 @@ export default function FavorisPage() {
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Mes favoris</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {items.length > 0
-            ? `${items.length} annonce${items.length > 1 ? 's' : ''} enregistree${items.length > 1 ? 's' : ''}.`
-            : 'Retrouvez ici les annonces que vous mettez de cote.'}
+            ? `${items.length} annonce${items.length > 1 ? 's' : ''} enregistrée${items.length > 1 ? 's' : ''}.`
+            : 'Retrouvez ici les annonces que vous mettez de côté.'}
         </p>
       </header>
 
@@ -63,7 +63,7 @@ export default function FavorisPage() {
             Parcourez le catalogue et touchez le coeur pour garder vos annonces preferees a portee de main.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/catalogue">Decouvrir le catalogue</Link>
+            <Link href="/catalogue">Découvrir le catalogue</Link>
           </Button>
         </div>
       ) : (

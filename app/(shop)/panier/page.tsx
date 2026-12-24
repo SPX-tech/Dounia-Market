@@ -49,10 +49,10 @@ export default function CartPage() {
             Votre panier est vide
           </h2>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            Parcourez notre catalogue et ajoutez les produits a livrer a vos proches.
+            Parcourez le catalogue et ajoutez les articles qui vous plaisent.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/catalogue">Decouvrir le catalogue</Link>
+            <Link href="/catalogue">Découvrir le catalogue</Link>
           </Button>
         </div>
       </div>
@@ -110,7 +110,7 @@ export default function CartPage() {
                           className="border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400"
                         >
                           <Tag className="mr-1 h-2.5 w-2.5" aria-hidden="true" />
-                          Offre acceptee appliquee
+                          Prix négocié appliqué
                         </Badge>
                       )}
                     </div>
@@ -131,7 +131,7 @@ export default function CartPage() {
                     <button
                       type="button"
                       disabled={loading}
-                      aria-label="Diminuer la quantite"
+                      aria-label="Diminuer la quantité"
                       onClick={() => handleAction(() => decrement(item.listingId))}
                       className="flex h-8 w-8 items-center justify-center rounded-l-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                     >
@@ -145,7 +145,7 @@ export default function CartPage() {
                       disabled={
                         loading || (item.stockQty !== undefined && item.qty >= item.stockQty)
                       }
-                      aria-label="Augmenter la quantite"
+                      aria-label="Augmenter la quantité"
                       onClick={() => handleAction(() => increment(item.listingId))}
                       className="flex h-8 w-8 items-center justify-center rounded-r-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                     >
@@ -163,7 +163,7 @@ export default function CartPage() {
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <h2 className="font-display text-lg font-bold tracking-tight">Recapitulatif</h2>
+            <h2 className="font-display text-lg font-bold tracking-tight">Récapitulatif</h2>
             <div className="mt-4 space-y-3 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Sous-total</span>
@@ -173,12 +173,12 @@ export default function CartPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Livraison</span>
-                <span className="text-muted-foreground">Calculee au checkout</span>
+                <span className="text-muted-foreground">Calculée à l'étape suivante</span>
               </div>
             </div>
             <Separator className="my-4" />
             <div className="flex items-center justify-between">
-              <span className="font-medium">Total estime</span>
+              <span className="font-medium">Total hors livraison</span>
               <span className="font-display text-xl font-bold tabular-nums">
                 {formatMinor(subtotalMinor, currency)}
               </span>

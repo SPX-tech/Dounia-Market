@@ -45,6 +45,23 @@ export function getInitials(displayName?: string | null, fallback = 'A'): string
   return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase() || fallback
 }
 
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'dispute.resolved': 'Litige tranché',
+  'listing.moderated': 'Annonce contrôlée',
+  'order.payment_confirmed': 'Paiement confirmé',
+  'payout.confirmed': 'Retrait versé',
+  'payout.rejected': 'Retrait refusé',
+  'refund.sent': 'Remboursement envoyé',
+  'report.triaged': 'Signalement traité',
+  'seller.tier_reviewed': 'Demande de vérification traitée',
+  'user.roles_updated': 'Rôles modifiés',
+  'user.status_updated': 'Compte suspendu ou réactivé',
+}
+
+export function getAuditActionLabel(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action
+}
+
 export function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof V2ApiError) return err.message || fallback
   if (err instanceof Error && err.message) return err.message
@@ -170,7 +187,6 @@ const STATUS_STYLES: Record<string, string> = {
   draft: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
   dismissed: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
   unverified: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
-  none: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
   sold: 'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20',
   banned: 'bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-500/20',
   rejected: 'bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-500/20',
@@ -210,13 +226,12 @@ const STATUS_LABELS: Record<string, string> = {
   processing: 'Traitement',
   ready_for_pickup: 'Prête au retrait',
   shipped: 'Expédiée',
-  held: 'En séquestre',
+  held: 'Argent bloqué',
   suspended: 'Suspendu',
   paused: 'En pause',
   draft: 'Brouillon',
   dismissed: 'Classé sans suite',
   unverified: 'Non vérifié',
-  none: 'Non vérifié',
   sold: 'Vendue',
   banned: 'Banni',
   rejected: 'Rejeté',

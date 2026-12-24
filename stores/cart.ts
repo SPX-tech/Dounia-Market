@@ -253,7 +253,7 @@ export const useCart = create<CartState>()(
             const view = await v2Cart.updateItem(listingId, { qty: safeQty })
             set({ ...mapServerCart(view, metaMap), loading: false, error: null })
           } catch (err) {
-            const message = err instanceof V2ApiError ? err.message : 'Mise a jour du panier impossible.'
+            const message = err instanceof V2ApiError ? err.message : 'Mise à jour du panier impossible.'
             set({ loading: false, error: message })
             throw err
           }

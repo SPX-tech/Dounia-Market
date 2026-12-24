@@ -102,7 +102,7 @@ export default function MerchantOrdersPage() {
       setOrders((prev) =>
         prev.map((o) => (o.id === suborderId ? { ...o, status: updated.status } : o)),
       )
-      toast.success('Statut de la sous-commande mis à jour.')
+      toast.success('Commande mise à jour.')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Impossible de modifier le statut.'))
     } finally {
@@ -113,8 +113,8 @@ export default function MerchantOrdersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Commandes et expéditions"
-        subtitle="Traitez vos sous-commandes, préparez les colis et renseignez les codes de suivi."
+        title="Commandes reçues"
+        subtitle="Préparez les articles, puis confirmez la remise avec le code PIN de l'acheteur."
         action={
           <Button
             variant="outline"
@@ -170,7 +170,7 @@ export default function MerchantOrdersPage() {
         ) : filtered.length === 0 ? (
           <div className="p-12">
             <EmptyState
-              title="Aucune sous-commande trouvée"
+              title="Aucune commande trouvée"
               message={
                 search
                   ? 'Aucun résultat ne correspond à votre recherche.'

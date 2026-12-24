@@ -188,7 +188,7 @@ export default function CheckoutPage() {
       .catch((err) => {
         if (!active) return
         setPreviewError(
-          err instanceof Error ? err.message : 'Impossible de preparer votre commande.',
+          err instanceof Error ? err.message : 'Impossible de préparer votre commande.',
         )
       })
       .finally(() => {
@@ -337,10 +337,10 @@ export default function CheckoutPage() {
             <ShoppingBag className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <h2 className="mt-5 font-display text-xl font-bold tracking-tight">
-            {previewError ? 'Verification du panier impossible' : 'Aucun article a commander'}
+            {previewError ? 'Impossible de vérifier le panier' : 'Aucun article à commander'}
           </h2>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            {previewError || 'Ajoutez des articles a votre panier avant de valider votre commande.'}
+            {previewError || 'Ajoutez des articles à votre panier avant de commander.'}
           </p>
           <Button asChild className="mt-6">
             <Link href="/catalogue">Explorer le catalogue</Link>
@@ -479,7 +479,7 @@ export default function CheckoutPage() {
                           <span className="font-semibold">{addr.label}</span>
                           {addr.is_default && (
                             <Badge variant="secondary" className="text-[10px]">
-                              Par defaut
+                              Par défaut
                             </Badge>
                           )}
                         </div>
@@ -683,7 +683,7 @@ export default function CheckoutPage() {
           <form onSubmit={handleCreateAddress} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="quick-label">Libelle</Label>
+                <Label htmlFor="quick-label">Nom de l'adresse</Label>
                 <Input
                   id="quick-label"
                   value={addrLabel}
@@ -703,7 +703,7 @@ export default function CheckoutPage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="quick-phone">Telephone</Label>
+                <Label htmlFor="quick-phone">Téléphone</Label>
                 <Input
                   id="quick-phone"
                   type="tel"

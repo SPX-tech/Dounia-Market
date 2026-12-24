@@ -291,7 +291,7 @@ export default function NewProductPage() {
 
       <PageHeader
         title="Créer une nouvelle annonce"
-        subtitle="Publiez un article d'occasion (C2C) ou une référence boutique (B2C) avec paiement protégé."
+        subtitle="Des photos nettes et un prix juste font vendre plus vite."
       />
 
       {loadingMeta ? (

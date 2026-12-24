@@ -27,13 +27,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage, getInitials } from '@/components/merchant/merchant-kit'
+import { getSellerLevelLabel } from '@/components/shop/v2-labels'
 
 const NAV_ITEMS = [
   { href: '/vendeur', label: "Vue d'ensemble", icon: LayoutDashboard, exact: true },
   { href: '/vendeur/produits', label: 'Mes annonces', icon: Package },
   { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag },
   { href: '/vendeur/finances', label: 'Portefeuille', icon: Wallet },
-  { href: '/vendeur/parametres', label: 'Boutique & KYC', icon: ShieldCheck },
+  { href: '/vendeur/parametres', label: 'Ma boutique', icon: ShieldCheck },
 ]
 
 export default function MerchantLayout({ children }: { children: React.ReactNode }) {
@@ -74,7 +75,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
         country_code: 'TD',
       })
       await checkSession(true)
-      toast.success('Compte vendeur Palier 0 activé. Bienvenue sur votre espace !')
+      toast.success('Votre espace vendeur est ouvert.')
     } catch (err) {
       toast.error(getErrorMessage(err, "Impossible d'activer votre compte vendeur."))
     } finally {
@@ -109,7 +110,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
                 Activer mon espace vendeur
               </h1>
               <p className="text-xs text-muted-foreground">
-                Palier 0 instantané: publiez vos annonces et recevez vos paiements sous séquestre.
+                C'est immédiat et gratuit. Vous pourrez publier tout de suite.
               </p>
             </div>
           </div>
@@ -145,7 +146,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
                 </>
               ) : (
                 <>
-                  Activer en 1 clic (Palier 0)
+                  Ouvrir mon espace
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </>
               )}
@@ -154,7 +155,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
             <Link href="/devenir-vendeur" className="font-medium text-foreground hover:text-accent">
-              En savoir plus sur les paliers vendeur
+              Comment devenir vendeur vérifié
             </Link>
             <Link href="/" className="hover:text-foreground">
               Retour à la boutique
@@ -174,7 +175,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
       : primaryRole === 'admin'
         ? 'Administrateur'
         : seller
-          ? `Vendeur Palier ${seller.profile.tier}`
+          ? getSellerLevelLabel(seller.profile.tier)
           : 'Vendeur'
 
   const Sidebar = (

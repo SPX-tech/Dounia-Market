@@ -103,8 +103,7 @@ function SuiviContent() {
             Suivre une commande
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Consultez l'avancement de vos colis, le statut du sequestre et vos confirmations de
-            remise.
+            Voyez où en est votre colis et si le vendeur a déjà été payé.
           </p>
         </header>
 
@@ -117,8 +116,7 @@ function SuiviContent() {
               Connectez-vous pour suivre vos commandes
             </h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Pour proteger vos informations personnelles et vos codes de remise, le suivi est
-              accessible depuis votre compte.
+              Le suivi affiche votre adresse et votre code de remise : il faut donc être connecté.
             </p>
             <Button asChild className="mt-6">
               <Link
@@ -137,7 +135,7 @@ function SuiviContent() {
               className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-soft"
             >
               <Label htmlFor="tracking-ref" className="text-sm font-medium">
-                Reference ou identifiant de commande
+                Référence de la commande
               </Label>
               <div className="mt-2 flex flex-col gap-3 sm:flex-row">
                 <Input
@@ -170,7 +168,7 @@ function SuiviContent() {
                   <div>
                     <p className="font-semibold">Commande introuvable</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Verifiez la reference saisie ou parcourez la liste de vos commandes.
+                      Vérifiez la référence saisie ou parcourez la liste de vos commandes.
                     </p>
                     <Button asChild variant="link" size="sm" className="mt-1 px-0">
                       <Link href="/compte/commandes">Voir mes commandes</Link>
@@ -185,7 +183,7 @@ function SuiviContent() {
                   <div>
                     <p className="font-semibold">Erreur de recherche</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Impossible de recuperer le statut pour le moment. Reessayez dans un instant.
+                      Impossible de lire cette commande pour le moment. Réessayez dans un instant.
                     </p>
                   </div>
                 </div>
@@ -197,7 +195,7 @@ function SuiviContent() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                          Reference
+                          Référence
                         </p>
                         <p className="font-display text-lg font-bold">{order.reference}</p>
                         <p className="text-xs text-muted-foreground">

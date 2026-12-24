@@ -98,7 +98,7 @@ export default function ComptePage() {
             href: '/admin',
             icon: Shield,
             title: 'Back-office',
-            desc: 'Clients, vendeurs, KYC, litiges et paiements',
+            desc: 'Clients, vendeurs, litiges et paiements',
           },
         ]
       : []),

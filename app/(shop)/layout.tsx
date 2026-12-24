@@ -15,7 +15,7 @@ const jsonLd = {
       url: site,
       logo: `${site}/logo-icon.svg`,
       description:
-        "Dounia Market est une marketplace d'achat et de vente entre particuliers et boutiques avec messagerie, offres et paiement protégé par code PIN.",
+        "Dounia Market permet d'acheter et de vendre au Tchad, entre particuliers et avec les boutiques.",
     },
     {
       '@type': 'WebSite',

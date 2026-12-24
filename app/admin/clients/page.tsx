@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Search, Shield, Eye, RefreshCw, Loader2, Store, ShoppingBag, Package } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
+import { getSellerLevelLabel } from '@/components/shop/v2-labels'
 import { v2Admin } from '@/lib/v2/client'
 import type { AdminUserDetail, UserRole, UserSummary } from '@/lib/v2/types'
 import {
@@ -13,6 +14,7 @@ import {
   RoleBadge,
   StatusBadge,
   formatDate,
+  getAuditActionLabel,
   formatMoney,
   getErrorMessage,
   getInitials,
@@ -49,7 +51,7 @@ const STATUS_FILTERS = [
 const ALL_ROLES: { id: UserRole; label: string; desc: string }[] = [
   { id: 'buyer', label: 'Acheteur', desc: 'Rôle de base obligatoire sur tout compte' },
   { id: 'seller', label: 'Vendeur', desc: 'Accès espace vendeur, boutiques et annonces' },
-  { id: 'admin', label: 'Administrateur', desc: 'Modération, KYC, paiements, litiges et retraits' },
+  { id: 'admin', label: 'Administrateur', desc: 'Annonces, vendeurs, paiements, litiges et retraits' },
   { id: 'super_admin', label: 'Direction (Super Admin)', desc: 'Gestion complète incluant les rôles' },
 ]
 
@@ -410,7 +412,7 @@ export default function AdminClients() {
                     <StatusBadge status={detail.seller_profile.verification_status} />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Palier {detail.seller_profile.tier} | {detail.seller_profile.business_name || 'Compte personnel'} |{' '}
+                    {getSellerLevelLabel(detail.seller_profile.tier)} | {detail.seller_profile.business_name || 'Compte personnel'} |{' '}
                     {detail.seller_profile.city || '-'} ({detail.seller_profile.country_code})
                   </p>
                   {detail.stores && detail.stores.length > 0 && (
@@ -502,11 +504,11 @@ export default function AdminClients() {
 
               {detail.recent_audit_logs && detail.recent_audit_logs.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-sm font-semibold">Audit récent du compte</h3>
+                  <h3 className="text-sm font-semibold">Décisions sur ce compte</h3>
                   <div className="divide-y divide-border/70 rounded-2xl border border-border text-xs">
                     {detail.recent_audit_logs.map((entry) => (
                       <div key={entry.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
-                        <span className="font-mono font-medium">{entry.action}</span>
+                        <span className="font-medium">{getAuditActionLabel(entry.action)}</span>
                         <span className="text-muted-foreground">{formatDate(entry.created_at)}</span>
                       </div>
                     ))}

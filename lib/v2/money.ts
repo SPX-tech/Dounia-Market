@@ -142,7 +142,7 @@ export function parseMajorToMinor(
   let negative = false
   if (raw.startsWith('-')) {
     if (!allowNegative) {
-      throw new RangeError('Le montant ne peut pas etre negatif')
+      throw new RangeError('Le montant ne peut pas être négatif')
     }
     negative = true
     raw = raw.slice(1)
@@ -176,14 +176,14 @@ export function parseMajorToMinor(
   const [wholeStr, fracStr = ''] = raw.split('.')
   if (scale === 0) {
     if (fracStr && !/^0+$/.test(fracStr)) {
-      throw new RangeError(`La devise ${currency} n'accepte pas de decimales`)
+      throw new RangeError(`La devise ${currency} n'accepte pas de décimales`)
     }
     const result = BigInt(wholeStr) * (negative ? NEG_ONE : ONE)
     return toSafeNumber(result)
   }
 
   if (fracStr.length > scale) {
-    throw new RangeError(`La devise ${currency} accepte au maximum ${scale} decimales`)
+    throw new RangeError(`La devise ${currency} accepte au maximum ${scale} décimales`)
   }
 
   const paddedFrac = fracStr.padEnd(scale, '0')
@@ -195,7 +195,7 @@ function toSafeNumber(value: bigint): number {
   const max = BigInt(Number.MAX_SAFE_INTEGER)
   const min = BigInt(Number.MIN_SAFE_INTEGER)
   if (value > max || value < min) {
-    throw new RangeError('Montant hors limites autorisees')
+    throw new RangeError('Ce montant est trop élevé')
   }
   return Number(value)
 }

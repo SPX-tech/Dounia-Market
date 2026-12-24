@@ -89,7 +89,7 @@ export function OrderTimeline({
         <div>
           <p className="text-sm font-semibold text-destructive">Litige en cours d'arbitrage</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Les fonds sont bloques sous sequestre jusqu'a la decision de l'equipe Dounia Market.
+            L'argent reste bloqué jusqu'à la décision de notre équipe.
           </p>
         </div>
       </div>
@@ -145,7 +145,7 @@ export function OrderTimeline({
                 )}
               >
                 {step.label}
-                {active && <span className="sr-only"> (etape actuelle)</span>}
+                {active && <span className="sr-only"> (étape actuelle)</span>}
               </p>
               {date && <p className="mt-0.5 text-xs text-muted-foreground">{date}</p>}
             </div>

@@ -16,7 +16,7 @@ export const revalidate = 60
 export const metadata: Metadata = {
   title: 'Dounia Market - Achetez et vendez partout au Tchad',
   description:
-    "Marketplace d'achat et de vente entre particuliers et boutiques au Tchad. N'Djamena, Moundou, Sarh, Abéché. Prix négociables et paiement protégé par code PIN.",
+    "Achetez et vendez à N'Djamena, Moundou, Sarh ou Abéché. Négociez le prix, et le vendeur est payé quand vous avez reçu l'article.",
 }
 
 const PROTECTION_ITEMS = [

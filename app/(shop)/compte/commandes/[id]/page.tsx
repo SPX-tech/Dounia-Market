@@ -166,7 +166,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
     setCancelling(true)
     try {
       await v2Orders.cancel(order.id)
-      toast.success('Commande annulee')
+      toast.success('Commande annulée')
       setCancelOpen(false)
       await loadOrder()
     } catch (err) {
@@ -197,13 +197,13 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
   async function handleOpenDispute(e: React.FormEvent) {
     e.preventDefault()
     if (!disputeSub || disputeReason.trim().length < 5) {
-      toast.error('Decrivez le motif du litige (5 caracteres minimum).')
+      toast.error('Décrivez le problème en quelques mots.')
       return
     }
     setDisputing(true)
     try {
       await v2Escrow.openDispute(disputeSub.id, { reason: disputeReason.trim() })
-      toast.success('Litige ouvert. Les fonds restent bloques pendant la verification.')
+      toast.success("Litige ouvert. L'argent reste bloqué pendant la vérification.")
       setDisputeSub(null)
       setDisputeReason('')
       await loadOrder()
@@ -224,7 +224,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
         comment: reviewComment.trim() || undefined,
       })
       setReviewedSubIds((prev) => ({ ...prev, [reviewSub.id]: true }))
-      toast.success('Avis enregistre (publication en double-aveugle).')
+      toast.success('Avis enregistré. Il sera publié quand vous aurez tous les deux donné le vôtre.')
       setReviewSub(null)
       setReviewComment('')
       setRating(5)
@@ -439,7 +439,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                               <p className="font-medium">{it.title_snapshot}</p>
                               <p className="text-xs text-muted-foreground tabular-nums">
                                 {it.qty} x {formatMinor(it.unit_price_minor, sub.currency)}
-                                {it.offer_id ? ' (offre negociee)' : ''}
+                                {it.offer_id ? ' (offre négociée)' : ''}
                               </p>
                             </div>
                             <span className="shrink-0 font-semibold tabular-nums">
@@ -491,13 +491,13 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                           }}
                         >
                           <Star className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                          Laisser un avis verifie
+                          Donner mon avis
                         </Button>
                       )}
                       {reviewedSubIds[sub.id] && (
                         <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
                           <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
-                          Avis envoye
+                          Avis envoyé
                         </Badge>
                       )}
                     </div>
@@ -591,19 +591,19 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
           <DialogHeader>
             <DialogTitle>Ouvrir un litige</DialogTitle>
             <DialogDescription>
-              Le sequestre sera gele immediatement pendant que notre equipe examine la situation.
+              L'argent est bloqué tout de suite, le temps que notre équipe examine la situation.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleOpenDispute} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="dispute-reason">Motif detaille</Label>
+              <Label htmlFor="dispute-reason">Que s'est-il passé ?</Label>
               <Textarea
                 id="dispute-reason"
                 rows={4}
                 required
                 value={disputeReason}
                 onChange={(e) => setDisputeReason(e.target.value)}
-                placeholder="Ex: article non conforme a la description, colis non recu..."
+                placeholder="Article différent de l'annonce, colis jamais reçu..."
               />
             </div>
             <DialogFooter>
@@ -634,10 +634,9 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
       <Dialog open={reviewSub !== null} onOpenChange={(o) => !o && setReviewSub(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Laisser un avis verifie</DialogTitle>
+            <DialogTitle>Donner mon avis</DialogTitle>
             <DialogDescription>
-              Systeme en double-aveugle: votre avis est publie des que les deux parties ont note la
-              transaction ou a l'expiration du delai.
+              Votre avis est publié quand le vendeur a donné le sien, ou au bout de 14 jours.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmitReview} className="space-y-4">
@@ -648,7 +647,7 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                   <button
                     key={value}
                     type="button"
-                    aria-label={`${value} etoile${value > 1 ? 's' : ''}`}
+                    aria-label={`${value} étoile${value > 1 ? 's' : ''}`}
                     aria-pressed={rating === value}
                     onClick={() => setRating(value)}
                     className="flex h-10 w-10 items-center justify-center rounded-lg border border-border transition-colors hover:bg-secondary"
@@ -675,13 +674,13 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                 rows={3}
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                placeholder="Qualite de l'article, rapidite, communication..."
+                placeholder="Qualité de l'article, rapidité, échanges..."
               />
             </div>
 
             <div className="flex items-start gap-2 rounded-xl bg-secondary/40 p-3 text-xs text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>Seuls les achats confirmes peuvent laisser un avis verifie.</span>
+              <span>Seules les personnes qui ont acheté l'article peuvent donner un avis.</span>
             </div>
 
             <DialogFooter>

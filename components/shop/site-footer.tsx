@@ -4,7 +4,7 @@ import { BrandMark } from './brand-mark'
 
 const COLS = [
   {
-    title: 'Marketplace',
+    title: 'Acheter et vendre',
     links: [
       { href: '/catalogue', label: 'Catalogue' },
       { href: '/devenir-vendeur', label: 'Déposer une annonce' },
@@ -43,7 +43,7 @@ export function SiteFooter() {
             <BrandMark />
           </Link>
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-            Marketplace d&apos;achat et de vente entre particuliers et boutiques au Tchad. Paiement manuel ou à la livraison, protégé par code PIN.
+            Achetez et vendez au Tchad, entre particuliers et avec les boutiques. Le vendeur est payé quand vous avez reçu l&apos;article.
           </p>
           <a
             href="mailto:support@douniamarket.com"

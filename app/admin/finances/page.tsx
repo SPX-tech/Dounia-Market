@@ -15,7 +15,7 @@ import {
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { V2ApiError, createIdempotencyKey, v2Admin } from '@/lib/v2/client'
-import { PAYOUT_METHOD_LABELS } from '@/components/shop/v2-labels'
+import { PAYOUT_METHOD_LABELS, getSellerLevelLabel } from '@/components/shop/v2-labels'
 import type {
   AdminDisputeSummary,
   AdminPayoutSummary,
@@ -29,6 +29,7 @@ import {
   PageHeader,
   StatusBadge,
   formatDate,
+  getAuditActionLabel,
   formatMoney,
   getErrorMessage,
   shortId,
@@ -261,7 +262,7 @@ function AdminFinancesInner() {
         <TabsList className="mb-5 w-full justify-start overflow-x-auto sm:w-fit">
           <TabsTrigger value="disputes" className="gap-1.5">
             <Scale className="h-4 w-4" aria-hidden="true" />
-            Litiges & Séquestres ({disputes.length})
+            Litiges ({disputes.length})
           </TabsTrigger>
           <TabsTrigger value="payouts" className="gap-1.5">
             <Banknote className="h-4 w-4" aria-hidden="true" />
@@ -291,11 +292,11 @@ function AdminFinancesInner() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="frozen_dispute">Litiges gelés</SelectItem>
-                <SelectItem value="held">En séquestre</SelectItem>
+                <SelectItem value="held">Argent bloqué</SelectItem>
                 <SelectItem value="releasable">Libérables</SelectItem>
                 <SelectItem value="refunded">Remboursés</SelectItem>
                 <SelectItem value="paid_out">Versés</SelectItem>
-                <SelectItem value="all">Tous les séquestres</SelectItem>
+                <SelectItem value="all">Toutes les ventes</SelectItem>
               </SelectContent>
             </UiSelect>
           </div>
@@ -304,8 +305,8 @@ function AdminFinancesInner() {
             <LoadingRows rows={5} />
           ) : disputes.length === 0 ? (
             <EmptyState
-              title="Aucun dossier séquestre"
-              hint="Aucun litige ou séquestre ne correspond à ce filtre."
+              title="Aucun dossier"
+              hint="Rien ne correspond à ce filtre."
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
@@ -315,7 +316,7 @@ function AdminFinancesInner() {
                     <th className="px-4 py-3 font-medium">Commande</th>
                     <th className="px-4 py-3 font-medium">Acheteur / Vendeur</th>
                     <th className="px-4 py-3 font-medium">Montant</th>
-                    <th className="px-4 py-3 font-medium">Séquestre</th>
+                    <th className="px-4 py-3 font-medium">Argent</th>
                     <th className="px-4 py-3 font-medium">Mis à jour</th>
                     <th className="px-4 py-3 text-right font-medium">Action</th>
                   </tr>
@@ -420,7 +421,7 @@ function AdminFinancesInner() {
                     <tr key={p.id} className="hover:bg-[#F6F7F5]/60 dark:hover:bg-secondary/30">
                       <td className="px-4 py-3 text-xs">
                         <p className="font-medium text-foreground">{p.seller_name}</p>
-                        <p className="text-muted-foreground">Palier {p.seller_tier}</p>
+                        <p className="text-muted-foreground">{getSellerLevelLabel(p.seller_tier)}</p>
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <p className="font-medium text-foreground">
@@ -615,8 +616,8 @@ function AdminFinancesInner() {
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         {formatDate(entry.created_at)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">
-                        {entry.action}
+                      <td className="px-4 py-3 text-xs font-medium text-foreground">
+                        {getAuditActionLabel(entry.action)}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {entry.actor_role || 'system'}
@@ -632,8 +633,8 @@ function AdminFinancesInner() {
                           size="icon"
                           className="h-8 w-8"
                           onClick={() => setSelectedLog(entry)}
-                          aria-label="Inspecter les métadonnées"
-                          title="Inspecter les métadonnées"
+                          aria-label="Voir le détail"
+                          title="Voir le détail"
                         >
                           <Eye className="h-4 w-4" aria-hidden="true" />
                         </Button>
@@ -651,7 +652,7 @@ function AdminFinancesInner() {
       <Dialog open={Boolean(disputeTarget)} onOpenChange={(o) => !o && setDisputeTarget(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-sans">Arbitrer le litige séquestre</DialogTitle>
+            <DialogTitle className="font-sans">Trancher le litige</DialogTitle>
             <DialogDescription>
               Commande {disputeTarget?.order_reference} |{' '}
               {disputeTarget ? formatMoney(disputeTarget.gross_minor, disputeTarget.currency) : ''}
@@ -823,7 +824,9 @@ function AdminFinancesInner() {
       <Dialog open={Boolean(selectedLog)} onOpenChange={(open) => !open && setSelectedLog(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-mono text-base">{selectedLog?.action}</DialogTitle>
+            <DialogTitle className="text-base">
+              {selectedLog && getAuditActionLabel(selectedLog.action)}
+            </DialogTitle>
             <DialogDescription>
               Entrée #{selectedLog?.id} | {formatDate(selectedLog?.created_at)}
             </DialogDescription>

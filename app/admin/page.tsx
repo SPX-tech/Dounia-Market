@@ -24,6 +24,7 @@ import {
   PageHeader,
   StatCard,
   formatDate,
+  getAuditActionLabel,
   shortId,
 } from '@/components/admin/admin-kit'
 import { Button } from '@/components/ui/button'
@@ -76,7 +77,7 @@ export default function AdminOverview() {
     <div className="space-y-8">
       <PageHeader
         title="Vue d'ensemble"
-        subtitle="Pilotage en temps réel des clients, vendeurs, annonces et opérations de séquestre."
+        subtitle="Ce qui attend une action, puis l'activité du site."
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
@@ -84,7 +85,7 @@ export default function AdminOverview() {
               Actualiser
             </Button>
             <Button asChild size="sm">
-              <Link href="/admin/vendeurs">File KYC vendeurs</Link>
+              <Link href="/admin/vendeurs">Vendeurs à vérifier</Link>
             </Button>
           </div>
         }
@@ -124,7 +125,7 @@ export default function AdminOverview() {
             />
             <StatCard
               href="/admin/finances"
-              label="Litiges séquestre"
+              label="Litiges ouverts"
               value={stats?.disputed_escrows_count ?? 0}
               hint="En attente d'arbitrage"
               tone={(stats?.disputed_escrows_count ?? 0) > 0 ? 'danger' : 'default'}
@@ -135,9 +136,9 @@ export default function AdminOverview() {
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
               href="/admin/vendeurs"
-              label="Dossiers KYC en attente"
+              label="Vendeurs à vérifier"
               value={stats?.pending_seller_upgrades_count ?? 0}
-              hint="Passages Palier 1 et Palier 2"
+              hint="Demandes de vérification"
               tone={(stats?.pending_seller_upgrades_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<BadgeCheck className="h-4 w-4" aria-hidden="true" />}
             />
@@ -170,9 +171,9 @@ export default function AdminOverview() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { href: '/admin/clients', title: 'Clients', desc: 'Fiche 360, statuts et rôles' },
-              { href: '/admin/vendeurs', title: 'Vendeurs & KYC', desc: 'Validation Paliers 1 et 2' },
-              { href: '/admin/commandes', title: 'Commandes & Paiements', desc: 'File manuelle en un clic' },
-              { href: '/admin/finances', title: 'Litiges & Retraits', desc: 'Arbitrage séquestre et versements' },
+              { href: '/admin/vendeurs', title: 'Vendeurs', desc: 'Demandes de vérification' },
+              { href: '/admin/commandes', title: 'Commandes et paiements', desc: 'File manuelle en un clic' },
+              { href: '/admin/finances', title: 'Litiges et retraits', desc: 'Litiges à trancher, retraits à verser' },
             ].map((card) => (
               <Link
                 key={card.href}
@@ -218,7 +219,7 @@ export default function AdminOverview() {
               <div className="p-6">
                 <EmptyState
                   title="Aucune entrée d'audit"
-                  hint="Les validations KYC, confirmations de paiement, arbitrages et modérations apparaîtront ici."
+                  hint="Les décisions de l'équipe apparaîtront ici."
                 />
               </div>
             ) : (
@@ -238,8 +239,8 @@ export default function AdminOverview() {
                         <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                           {formatDate(entry.created_at)}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">
-                          {entry.action}
+                        <td className="px-4 py-3 text-xs font-medium text-foreground">
+                          {getAuditActionLabel(entry.action)}
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">

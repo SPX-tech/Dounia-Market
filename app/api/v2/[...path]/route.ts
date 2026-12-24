@@ -127,7 +127,7 @@ async function handleProxy(
       return new Response(null, { status: 499 })
     }
     const detail = err instanceof Error && err.name === 'AbortError'
-      ? 'Requete interrompue.'
+      ? 'Requête interrompue.'
       : 'Impossible de joindre le backend Go v2.'
     return problemResponse(502, 'Bad Gateway', detail)
   }

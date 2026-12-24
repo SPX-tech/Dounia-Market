@@ -26,9 +26,9 @@ import { getInitials } from '@/components/admin/admin-kit'
 const NAV = [
   { href: '/admin', label: "Vue d'ensemble", icon: LayoutDashboard, exact: true },
   { href: '/admin/clients', label: 'Clients', icon: Users },
-  { href: '/admin/vendeurs', label: 'Vendeurs & KYC', icon: Store },
+  { href: '/admin/vendeurs', label: 'Vendeurs', icon: Store },
   { href: '/admin/stocks', label: 'Annonces & Catégories', icon: Package },
-  { href: '/admin/commandes', label: 'Commandes & Paiements', icon: ShoppingBag },
+  { href: '/admin/commandes', label: 'Commandes et paiements', icon: ShoppingBag },
   { href: '/admin/finances', label: 'Litiges & Retraits', icon: Scale },
   { href: '/admin/signalements', label: 'Signalements', icon: Flag },
 ]
