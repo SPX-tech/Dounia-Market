@@ -43,6 +43,7 @@ import {
   getFulfillmentLabel,
 } from '@/components/shop/v2-labels'
 import { Badge } from '@/components/ui/badge'
+import { RefusedLines } from '@/components/shop/refused-lines'
 import { Button } from '@/components/ui/button'
 import { CityField } from '@/components/ui/city-field'
 import {
@@ -337,6 +338,7 @@ export default function CheckoutPage() {
     return (
       <div className="container-page py-10 md:py-14">
         <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">Commande</h1>
+        <RefusedLines className="mt-6" />
         <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
             <ShoppingBag className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
@@ -375,6 +377,7 @@ export default function CheckoutPage() {
             ? "Vous payez à la remise, une fois l'article vérifié."
             : "Votre argent reste bloqué jusqu'à la remise de l'article."}
         </p>
+        <RefusedLines className="mt-5" />
       </div>
 
       <form onSubmit={handlePlaceOrder} className="grid gap-8 lg:grid-cols-[1fr_400px]">

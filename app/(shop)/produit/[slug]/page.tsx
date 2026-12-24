@@ -17,6 +17,7 @@ interface PageProps {
 const fetchListingSSR = cache(async (slug: string): Promise<ListingDetail | null> => {
   const res = await fetch(buildUpstreamV2Url(`listings/${encodeURIComponent(slug)}`), {
     cache: 'no-store',
+    signal: AbortSignal.timeout(8_000),
   })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`listing ${slug}: the API answered ${res.status}`)
@@ -28,7 +29,7 @@ async function fetchDeliveryRatesSSR(storeId: string): Promise<DeliveryRate[]> {
   try {
     const res = await fetch(
       buildUpstreamV2Url(`stores/${encodeURIComponent(storeId)}/delivery-rates`),
-      { cache: 'no-store' },
+      { cache: 'no-store', signal: AbortSignal.timeout(4_000) },
     )
     if (!res.ok) return []
     return ((await res.json()) as { rates: DeliveryRate[] | null }).rates ?? []
@@ -47,6 +48,7 @@ async function fetchRelatedSSR(categoryId: string, excludeId: string) {
     }).toString()
     const res = await fetch(buildUpstreamV2Url('listings', `?${qs}`), {
       cache: 'no-store',
+      signal: AbortSignal.timeout(4_000),
     })
     if (!res.ok) return []
     const page = (await res.json()) as ListingPage
