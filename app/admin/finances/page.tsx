@@ -39,6 +39,7 @@ import {
 } from '@/components/admin/admin-kit'
 import { ReturnsTab } from '@/components/admin/returns-tab'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -119,6 +120,7 @@ function AdminFinancesInner() {
 
   // Refund modal
   const [refundTarget, setRefundTarget] = useState<AdminRefund | null>(null)
+  const [refundChecked, setRefundChecked] = useState(false)
   const [refundRef, setRefundRef] = useState('')
   const [busyRefund, setBusyRefund] = useState(false)
 
@@ -175,13 +177,19 @@ function AdminFinancesInner() {
     if (!refundTarget || !refundRef.trim()) return
     setBusyRefund(true)
     try {
-      await v2Admin.confirmRefund(refundTarget.id, refundRef.trim())
+      await v2Admin.confirmRefund(refundTarget.id, refundRef.trim(), refundChecked)
       toast.success(`Remboursement enregistré pour ${refundTarget.buyer_name}.`)
       setRefundTarget(null)
       setRefundRef('')
       await refreshAll(disputeFilter, payoutFilter, filterAction, filterResourceType)
     } catch (err) {
-      toast.error(getErrorMessage(err, "Échec de l'enregistrement du remboursement."))
+      toast.error(getErrorMessage(err, "Échec de l'enregistrement du remboursement."), { duration: 10_000 })
+      if (err instanceof V2ApiError && err.status === 409) {
+        // The provider has just announced something: show it, or close if this refund is settled.
+        const fresh = await v2Admin.listRefunds({ status: 'due', limit: 100 }).catch(() => null)
+        if (fresh) setRefundTarget(fresh.refunds?.find((r) => r.id === refundTarget.id) ?? null)
+        await refreshAll(disputeFilter, payoutFilter, filterAction, filterResourceType)
+      }
     } finally {
       setBusyRefund(false)
     }
@@ -567,6 +575,7 @@ function AdminFinancesInner() {
                             onClick={() => {
                               setRefundTarget(r)
                               setRefundRef('')
+                              setRefundChecked(false)
                             }}
                           >
                             Marquer envoyé
@@ -746,10 +755,20 @@ function AdminFinancesInner() {
           </DialogHeader>
           <form onSubmit={handleConfirmRefund} className="space-y-4">
             {refundTarget?.provider_returned_minor !== undefined && (
-              <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                {providerReturnedNote(refundTarget)} Vérifiez chez le prestataire que ce n&apos;est pas ce remboursement
-                avant d&apos;envoyer l&apos;argent.
-              </p>
+              <div className="space-y-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
+                <p role="alert">
+                  {providerReturnedNote(refundTarget)} C&apos;est peut-être ce remboursement : vérifiez chez lui avant
+                  d&apos;envoyer l&apos;argent.
+                </p>
+                <label className="flex cursor-pointer items-start gap-2.5 font-medium">
+                  <Checkbox
+                    checked={refundChecked}
+                    onCheckedChange={(v) => setRefundChecked(v === true)}
+                    className="mt-0.5 border-amber-700 bg-white"
+                  />
+                  <span>J&apos;ai vérifié, l&apos;acheteur n&apos;a pas déjà reçu cet argent.</span>
+                </label>
+              </div>
             )}
             <div className="space-y-1.5">
               <Label htmlFor="refund-ref">Référence du transfert</Label>
@@ -766,7 +785,11 @@ function AdminFinancesInner() {
               <Button type="button" variant="outline" onClick={() => setRefundTarget(null)}>
                 Retour
               </Button>
-              <Button type="submit" disabled={busyRefund || !refundRef.trim()}>
+              <Button type="submit" disabled={
+                  busyRefund ||
+                  !refundRef.trim() ||
+                  (refundTarget?.provider_returned_minor !== undefined && !refundChecked)
+                }>
                 {busyRefund && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 Marquer envoyé
               </Button>

@@ -43,6 +43,8 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   // Returns
   [/time to return this order has passed/, 'Le délai de 7 jours pour demander un retour est passé.'],
   [/return was already asked/, 'Un retour a déjà été demandé pour ce colis. Rechargez la page.'],
+  [/provider already returned money on this order/, 'Le prestataire a déjà rendu de l\'argent sur cette commande. Vérifiez avant de confirmer.'],
+  [/refund was already sent with another reference/, "Ce remboursement était déjà noté comme envoyé, avec une autre référence. Si vous venez d'envoyer l'argent, l'acheteur l'a peut-être reçu deux fois."],
   [/this order was already refunded/, 'Cette commande a déjà été remboursée.'],
   [/only the seller can confirm a refund given in cash/, "Commande payée en espèces : seul le vendeur peut confirmer qu'il a rendu l'argent."],
   [/these items were free/, "Ces articles étaient gratuits : il n'y a rien à rembourser."],

@@ -730,10 +730,11 @@ export const v2Admin = {
     v2Fetch<{ returns: AdminReturn[] | null }>('admin/returns', { query: params }),
   resolveReturn: (id: string, body: { decision: 'refund' | 'close'; note: string }) =>
     v2Fetch<ActionConfirmation>(`admin/returns/${encodeURIComponent(id)}/resolve`, { method: 'POST', body }),
-  confirmRefund: (refundId: string, providerRef: string) =>
+  /** providerChecked: the administrator made sure the provider had not already returned this money. */
+  confirmRefund: (refundId: string, providerRef: string, providerChecked: boolean) =>
     v2Fetch<ActionConfirmation>(`admin/refunds/${encodeURIComponent(refundId)}/confirm`, {
       method: 'POST',
-      body: { provider_ref: providerRef },
+      body: { provider_ref: providerRef, provider_checked: providerChecked },
     }),
   listPayouts: (params?: {
     status?: string
