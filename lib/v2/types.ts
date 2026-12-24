@@ -183,6 +183,7 @@ export interface LoginMethods {
 }
 
 export interface OTPSendResult {
+  challenge_id: string
   sent: boolean
   channel: string
   destination_masked: string
@@ -194,6 +195,7 @@ export interface OtpVerifyRequestBody {
   channel: OtpChannel
   destination: string
   purpose: OtpPurpose
+  challenge_id: string
   code: string
   device_label?: string
   display_name?: string

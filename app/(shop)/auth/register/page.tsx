@@ -38,6 +38,7 @@ function RegisterInner() {
   const [otpStep, setOtpStep] = useState<'info' | 'code'>('info')
   const [otpName, setOtpName] = useState('')
   const [otpDestination, setOtpDestination] = useState('')
+  const [challengeId, setChallengeId] = useState('')
   const [otpCode, setOtpCode] = useState('')
   const [otpLoading, setOtpLoading] = useState(false)
   const [otpError, setOtpError] = useState<string | null>(null)
@@ -77,10 +78,11 @@ function RegisterInner() {
       purpose: 'login',
     })
     setOtpLoading(false)
-    if (res.success) {
+    if (res.success && res.data) {
+      setChallengeId(res.data.challenge_id)
       setOtpStep('code')
       toast.success('Code envoyé', {
-        description: `Vérifiez ${res.data?.destination_masked || otpDestination.trim()}.`,
+        description: `Vérifiez ${res.data.destination_masked || otpDestination.trim()}.`,
       })
     } else {
       setOtpError(res.error || "Impossible d'envoyer le code.")
@@ -96,6 +98,7 @@ function RegisterInner() {
       channel: codeChannel,
       destination: otpDestination.trim(),
       purpose: 'login',
+      challenge_id: challengeId,
       code: otpCode.trim(),
       display_name: otpName.trim(),
       device_label: 'Web',

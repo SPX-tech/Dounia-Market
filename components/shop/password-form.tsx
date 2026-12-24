@@ -33,7 +33,9 @@ export function PasswordForm({ onChanged }: { onChanged: () => void }) {
       const status = err instanceof V2ApiError ? err.status : 0
       setError(
         status === 403
-          ? 'Le mot de passe actuel est incorrect.'
+          ? current
+            ? 'Le mot de passe actuel est incorrect.'
+            : 'Saisissez votre mot de passe actuel, ou reconnectez-vous avec un code.'
           : status === 429
             ? "Trop d'essais. Réessayez dans 15 minutes."
             : "Le mot de passe n'a pas pu être modifié.",
