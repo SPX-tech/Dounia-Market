@@ -601,12 +601,9 @@ export default function MerchantProductsPage() {
                         {l.stock_qty}
                       </td>
                       <td className="px-5 py-3.5">
-                        <div className="flex flex-col items-start gap-1">
-                          <StatusBadge status={l.status} />
-                          {l.moderation_status !== 'approved' && (
-                            <StatusBadge status={l.moderation_status} />
-                          )}
-                        </div>
+                        <StatusBadge
+                          status={l.moderation_status === 'approved' ? l.status : l.moderation_status}
+                        />
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1">
