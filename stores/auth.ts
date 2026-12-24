@@ -79,7 +79,7 @@ const VERIFY_ERRORS: Record<number, string> = {
 }
 
 function authErrorMessage(err: unknown, messages: Record<number, string>, fallback: string): string {
-  if (!(err instanceof V2ApiError)) return fallback
+  if (!(err instanceof V2ApiError)) return err instanceof Error ? err.message : fallback
   return messages[err.status] ?? err.message
 }
 

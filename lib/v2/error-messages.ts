@@ -1,0 +1,124 @@
+import type { ProblemDetails } from './types'
+
+/** Marks the errors written in French by this site, as opposed to the technical ones of the API. */
+export const SITE_PROBLEM = 'urn:dounia:site'
+
+export const NETWORK_ERROR = 'Connexion impossible. Vérifiez votre réseau, puis réessayez.'
+
+// The API answers in English for developers. The first match wins, so precise texts come first.
+const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArray) => string)]> = [
+  [/request already in progress/, 'Votre demande est déjà en cours. Patientez un instant.'],
+
+  // Payment and orders
+  [/this transfer already paid order (\S+)/, (m) => `Ce transfert a déjà payé la commande ${m[1]}.`],
+  [/payment initiation failed/, "Le paiement n'a pas pu être ouvert et rien n'a été débité. Réessayez, ou choisissez un autre mode de paiement."],
+  [/unknown payment provider/, "Ce mode de paiement n'est plus proposé. Rechargez la page."],
+  [/does not accept [A-Z]{3}\b/, 'Ce mode de paiement ne prend pas la devise de votre panier.'],
+  [/transfer reference between/, 'Recopiez la référence du message de confirmation.'],
+  [/not waiting for a manual payment/, "Cette commande n'attend plus de paiement."],
+  [/order was closed and cannot be reopened/, "La commande est annulée et ses articles ne sont plus disponibles. Rendez l'argent à l'acheteur."],
+  [/payment was already received/, 'Ce paiement est déjà enregistré.'],
+  [/cash order is completed|cash on delivery is settled/, 'Une commande en espèces se termine à la remise, avec le code PIN.'],
+  [/prices changed since/, 'Un prix a changé. Vérifiez le nouveau total avant de confirmer.'],
+  [/insufficient stock/, "Il n'y a plus assez d'articles en stock."],
+  [/cart is empty/, 'Votre panier est vide.'],
+  [/single currency per checkout|currency mismatch/, 'Votre panier mélange plusieurs devises. Commandez-les séparément.'],
+  [/cannot buy your own listing/, 'Vous ne pouvez pas acheter votre propre annonce.'],
+  [/delivery method is not offered/, "Ce mode de remise n'est pas proposé pour tous les articles."],
+  [/required address fields|invalid address/, "L'adresse est incomplète."],
+  [/too many invalid handoff pin/, 'Trop de codes PIN incorrects. Réessayez plus tard.'],
+  [/invalid handoff pin/, 'Code PIN incorrect.'],
+  [/dispute reason/, 'Décrivez le problème en 3 à 1 000 caractères.'],
+  [/not in frozen_dispute|escrow already|invalid escrow/, 'Ce litige est déjà réglé.'],
+  [/already reviewed/, 'Vous avez déjà donné votre avis.'],
+  [/before reviewing/, 'Vous pourrez donner votre avis après la remise.'],
+  [/invalid order or suborder|order is in status|already in status|cannot cancel|cannot confirm delivery/, "Cette commande a changé d'étape. Rechargez la page."],
+
+  // Withdrawals
+  [/insufficient available balance/, 'Votre solde disponible est insuffisant.'],
+  [/full account number/, 'Écrivez le numéro complet, sans chiffre masqué.'],
+  [/destination_type and destination_masked/, "Indiquez où recevoir l'argent."],
+  [/payout already paid|payout in status|invalid payout status|already sending this payout/, 'Ce retrait est déjà traité. Rechargez la page.'],
+
+  // Listings
+  [/held by moderation/, "Notre équipe a retiré cette annonce de la vente. Écrivez au support si vous pensez que c'est une erreur."],
+  [/listing is not available|listing not found/, "Cette annonce n'est plus disponible."],
+  [/maximum media count/, 'Cette annonce a déjà le nombre maximal de photos.'],
+  [/exceeds maximum allowed size/, 'Cette photo est trop lourde.'],
+  [/file is (empty|required)/, 'Choisissez une photo.'],
+  [/JPEG, PNG|unsupported media type/, 'Choisissez une photo JPEG, PNG ou WebP.'],
+  [/category (not found|is inactive|_id)|category_id/, 'Choisissez une catégorie.'],
+  [/slug already exists/, 'Cette adresse courte est déjà utilisée par une autre catégorie.'],
+  [/title must be/, 'Le titre doit contenir entre 3 et 160 caractères.'],
+  [/description exceeds/, 'La description ne peut pas dépasser 10 000 caractères.'],
+  [/price_minor|amount must be/, 'Le montant saisi est invalide.'],
+  [/delivery fees must be/, 'Les frais de livraison saisis sont invalides.'],
+  [/stock_qty|quantity must be/, 'La quantité doit être au moins 1.'],
+  [/city (is required|must be|is too long)/, 'Indiquez une ville.'],
+  [/cannot (publish|relist) listing|invalid listing state/, "Cette annonce a changé d'état. Rechargez la page."],
+
+  // Offers and messages
+  [/does not accept offers/, "Cette annonce n'accepte pas d'offre."],
+  [/offer has already been accepted/, 'Une offre est déjà acceptée pour cette annonce.'],
+  [/offer has expired/, 'Cette offre a expiré.'],
+  [/offer is not in a pending|own offer/, "Cette offre n'attend plus votre réponse."],
+  [/interaction blocked/, "Vous ne pouvez plus échanger avec cette personne."],
+  [/conversation with yourself/, 'Cette annonce est la vôtre.'],
+  [/message body is required/, 'Écrivez un message.'],
+  [/message body exceeds/, 'Écrivez un message plus court.'],
+  [/block yourself/, 'Vous ne pouvez pas vous bloquer vous-même.'],
+
+  // Account
+  [/already linked to another account/, 'Ce contact est déjà utilisé par un autre compte.'],
+  [/current password is incorrect/, 'Le mot de passe actuel est incorrect.'],
+  [/invalid credentials/, 'Identifiant ou mot de passe incorrect.'],
+  [/maximum verification attempts|too many failed attempts|too many codes/, 'Trop de tentatives. Réessayez plus tard.'],
+  [/code was just sent/, "Un code vient de partir. Attendez une minute avant d'en demander un autre."],
+  [/codes cannot be sent on this channel/, 'Nous ne pouvons pas encore envoyer de code ici. Utilisez votre mot de passe.'],
+  [/password was changed at the same time/, "Le mot de passe vient d'être changé ailleurs. Réessayez."],
+  [/email or phone is required/, 'Indiquez une adresse e-mail ou un numéro de téléphone.'],
+  [/verification code/, 'Code incorrect ou expiré.'],
+  [/invalid email/, "L'adresse e-mail est invalide."],
+  [/phone number|invalid phone/, 'Le numéro de téléphone est invalide.'],
+  [/code could not be sent/, "Le code n'a pas pu être envoyé. Réessayez."],
+  [/sign in (again|to verify)|session was closed/, 'Reconnectez-vous pour continuer.'],
+  [/account or store is suspended|account is not active|(store|profile) is suspended|suspended store/, 'Ce compte est suspendu. Écrivez au support.'],
+
+  // Stores and administration
+  [/(multiple|business) stores require/, 'Cette boutique demande un compte professionnel vérifié.'],
+  [/activate seller profile/, "Activez d'abord votre profil vendeur."],
+  [/already meets or exceeds/, 'Votre compte a déjà ce niveau de vérification.'],
+  [/store not found|store does not belong/, 'Cette boutique est introuvable.'],
+  [/your own account/, 'Vous ne pouvez pas faire cela sur votre propre compte.'],
+  [/super_admin/, 'Seul un super administrateur peut faire cela.'],
+  [/reason (between|is required|must be|exceeds)/, 'Donnez un motif de 3 à 500 caractères.'],
+]
+
+// An internal failure says nothing useful to the person, whatever its text.
+const INTERNAL = 'Un problème est survenu de notre côté. Réessayez dans un instant.'
+
+const BY_STATUS: Record<number, string> = {
+  400: 'Vérifiez les informations saisies.',
+  401: 'Reconnectez-vous pour continuer.',
+  403: "Vous n'avez pas accès à cette action.",
+  404: 'Cet élément est introuvable. Il a peut-être été supprimé.',
+  409: 'La situation a changé entre-temps. Rechargez la page.',
+  413: 'Le fichier est trop lourd.',
+  415: "Ce type de fichier n'est pas accepté.",
+  422: 'Vérifiez les informations saisies.',
+  429: 'Trop de demandes. Patientez un instant, puis réessayez.',
+}
+
+export function errorMessage(status: number, problem: ProblemDetails): string {
+  if (problem.type === SITE_PROBLEM && problem.detail) return problem.detail
+  if (status === 500) return INTERNAL
+  const details = [problem.detail, ...(problem.errors ?? []).map((e) => e.message)]
+  for (const detail of details) {
+    if (!detail) continue
+    for (const [pattern, french] of MESSAGES) {
+      const match = detail.match(pattern)
+      if (match) return typeof french === 'string' ? french : french(match)
+    }
+  }
+  return BY_STATUS[status] ?? INTERNAL
+}

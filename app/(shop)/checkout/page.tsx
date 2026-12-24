@@ -303,9 +303,7 @@ export default function CheckoutPage() {
       )
     } catch (err) {
       if (err instanceof V2ApiError && err.status === 409) {
-        toast.error(
-          'Un prix ou un stock a changé. Vérifiez le nouveau total avant de confirmer.',
-        )
+        toast.error(err.message)
         await reprice(fulfillmentMode)
       } else {
         toast.error(err instanceof Error ? err.message : "La commande n'a pas pu être créée.")

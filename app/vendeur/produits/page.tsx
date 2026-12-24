@@ -19,7 +19,7 @@ import {
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
-import { V2ApiError, v2Catalog, v2UploadListingMedia } from '@/lib/v2/client'
+import { v2Catalog, v2UploadListingMedia } from '@/lib/v2/client'
 import {
   formatMinor,
   minorToMajorInput,
@@ -97,14 +97,6 @@ interface EditFormState {
   delivery_fees: DeliveryFeeInputs
   city: string
   district: string
-}
-
-/** The team can hold a listing back: only the team can put it on sale again. */
-function saleError(err: unknown, fallback: string) {
-  if (err instanceof V2ApiError && err.status === 403 && err.message.includes('moderation')) {
-    return "Notre équipe a retiré cette annonce de la vente. Écrivez au support si vous pensez que c'est une erreur."
-  }
-  return getErrorMessage(err, fallback)
 }
 
 export default function MerchantProductsPage() {
@@ -197,7 +189,7 @@ export default function MerchantProductsPage() {
       setListings((prev) => prev.map((l) => (l.id === listing.id ? { ...l, ...updated } : l)))
       toast.success('Annonce publiée.')
     } catch (err) {
-      toast.error(saleError(err, 'Impossible de publier cette annonce.'))
+      toast.error(getErrorMessage(err, 'Impossible de publier cette annonce.'))
     } finally {
       setBusyId(null)
     }
@@ -236,7 +228,7 @@ export default function MerchantProductsPage() {
       toast.success('Annonce remise en vente.')
       setRelisting(null)
     } catch (err) {
-      toast.error(saleError(err, 'Impossible de remettre en vente cette annonce.'))
+      toast.error(getErrorMessage(err, 'Impossible de remettre en vente cette annonce.'))
     } finally {
       setConfirmingRelist(false)
     }

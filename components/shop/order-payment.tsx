@@ -103,7 +103,9 @@ export function OrderPayment({
               >
                 <div className="min-w-0">
                   <p className="text-sm text-muted-foreground">{account.name}</p>
-                  <p className="font-mono text-lg font-semibold tabular-nums">{account.number}</p>
+                  <p className="font-mono text-base font-semibold whitespace-nowrap tabular-nums sm:text-lg">
+                    {account.number}
+                  </p>
                   <p className="text-sm">
                     Au nom de <span className="font-medium">{account.holder}</span>
                   </p>
@@ -116,7 +118,7 @@ export function OrderPayment({
                   onClick={() => copy(account.number.replace(/\s/g, ''), 'Numéro copié')}
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copier
+                  <span className="hidden min-[420px]:inline">Copier</span>
                 </Button>
               </li>
             ))}

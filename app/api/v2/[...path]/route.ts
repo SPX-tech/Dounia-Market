@@ -72,11 +72,11 @@ async function handleProxy(
     return problemResponse(
       400,
       'Bad Request',
-      'Utilisez les routes /api/auth/* pour l authentification par cookie HttpOnly.',
+      'Utilisez les routes /api/auth/ pour la connexion.',
     )
   }
   if (normalizedPath === 'webhooks' || normalizedPath.startsWith('webhooks/')) {
-    return problemResponse(403, 'Forbidden', 'Route webhook reservee aux appels serveur-a-serveur.')
+    return problemResponse(403, 'Forbidden', 'Route réservée aux appels de serveur à serveur.')
   }
 
   const reqUrl = new URL(req.url)

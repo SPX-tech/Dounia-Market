@@ -114,7 +114,9 @@ import type {
   UserSummary,
   WalletEntriesOutputBody,
 } from './types'
+import { NETWORK_ERROR, errorMessage } from './error-messages'
 
+/** `message` is written for the person using the site, `problem` keeps the answer of the API. */
 export class V2ApiError extends Error {
   readonly status: number
   readonly problem: ProblemDetails
@@ -122,12 +124,7 @@ export class V2ApiError extends Error {
   readonly requestId?: string
 
   constructor(status: number, problem: ProblemDetails, requestId?: string) {
-    const detail =
-      problem.detail ||
-      problem.errors?.[0]?.message ||
-      problem.title ||
-      `Erreur ${status}`
-    super(detail)
+    super(errorMessage(status, problem))
     this.name = 'V2ApiError'
     this.status = status
     this.problem = problem
@@ -216,7 +213,6 @@ async function parseProblemResponse(res: Response): Promise<ProblemDetails> {
     type: 'about:blank',
     title: res.statusText || 'Error',
     status: res.status,
-    detail: `Erreur ${res.status}`,
   }
 }
 
@@ -255,7 +251,10 @@ async function bffFetch<T>(
     init.body = isForm ? (opts.body as FormData) : JSON.stringify(opts.body)
   }
 
-  const res = await fetch(buildApiPath(basePrefix, path, opts.query), init)
+  const res = await fetch(buildApiPath(basePrefix, path, opts.query), init).catch((err: unknown) => {
+    if (opts.signal?.aborted) throw err
+    throw new Error(NETWORK_ERROR, { cause: err })
+  })
 
   if (!res.ok) {
     const problem = await parseProblemResponse(res)

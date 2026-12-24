@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { ResponseCookie } from 'next/dist/compiled/@edge-runtime/cookies'
 import type { AuthResult, ProblemDetails, SanitizedAuthResult } from './types'
+import { SITE_PROBLEM } from './error-messages'
 
 export const SESSION_COOKIE_NAME = 'dounia_session'
 
@@ -76,7 +77,7 @@ export function problemResponse(
   extra?: Partial<ProblemDetails>,
 ): NextResponse {
   const body: ProblemDetails = {
-    type: extra?.type ?? 'about:blank',
+    type: extra?.type ?? SITE_PROBLEM,
     title,
     status,
     detail,

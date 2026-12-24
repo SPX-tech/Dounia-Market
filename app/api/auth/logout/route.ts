@@ -7,6 +7,7 @@ import {
   SESSION_COOKIE_NAME,
   visitorHeaders,
 } from '@/lib/v2/server'
+import { SITE_PROBLEM } from '@/lib/v2/error-messages'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -55,10 +56,10 @@ export async function POST(req: Request) {
   } catch {
     const response = NextResponse.json(
       {
-        type: 'about:blank',
+        type: SITE_PROBLEM,
         title: 'Bad Gateway',
         status: 502,
-        detail: 'Session locale effacee, revocation serveur indisponible.',
+        detail: "Vous êtes déconnecté sur cet appareil. Le serveur n'a pas confirmé la fermeture de la session.",
       },
       {
         status: 502,

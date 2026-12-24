@@ -40,7 +40,7 @@ export async function POST(req: Request) {
 
     const data: unknown = await res.json().catch(() => null)
     if (!isAuthResultPayload(data)) {
-      return problemResponse(502, 'Bad Gateway', 'Reponse d inscription invalide.')
+      return problemResponse(502, 'Bad Gateway', "Le service d'inscription a mal répondu. Réessayez.")
     }
 
     const response = NextResponse.json(sanitizeAuthResult(data), {
@@ -52,6 +52,6 @@ export async function POST(req: Request) {
     if (upstreamReqId) response.headers.set('X-Request-ID', upstreamReqId)
     return response
   } catch {
-    return problemResponse(502, 'Bad Gateway', 'Impossible de joindre le service d authentification.')
+    return problemResponse(502, 'Bad Gateway', 'Le service de connexion ne répond pas. Réessayez dans un instant.')
   }
 }
