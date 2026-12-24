@@ -15,6 +15,7 @@ import {
   formatMoney,
   getErrorMessage,
 } from '@/components/admin/admin-kit'
+import { categoryLabel } from '@/components/shop/categories-meta'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -579,7 +580,7 @@ export default function AdminCatalogAndCategories() {
                       .filter((c) => c.id !== editingCat?.id)
                       .map((c) => (
                         <SelectItem key={c.id} value={c.id}>
-                          {c.name}
+                          {categoryLabel(c)}
                         </SelectItem>
                       ))}
                   </SelectContent>

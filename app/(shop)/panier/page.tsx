@@ -31,7 +31,7 @@ export default function CartPage() {
     try {
       await fn()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Operation impossible.')
+      toast.error(err instanceof Error ? err.message : 'Opération impossible.')
     }
   }
 

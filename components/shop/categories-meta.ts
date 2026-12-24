@@ -117,3 +117,7 @@ export const HEADER_CATEGORY_SLUGS = [
   'food-grocery',
   'services',
 ] as const
+
+/** The name shown for a category. The names stored for the first categories have no accents. */
+export const categoryLabel = (category: { slug: string; name: string }) =>
+  CATEGORY_META_BY_SLUG[category.slug]?.label ?? category.name

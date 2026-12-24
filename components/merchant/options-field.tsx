@@ -67,7 +67,7 @@ export function OptionsField({
       <div>
         <p className="text-sm font-medium text-foreground">Options</p>
         <p className="text-xs text-muted-foreground">
-          L'acheteur en choisit une. Toutes ont le prix de l'annonce : pour un prix différent, créez une autre annonce.
+          L'acheteur en choisit une. Toutes ont le prix de l'annonce. Pour un prix différent, créez une autre annonce.
         </p>
       </div>
       <div className="grid grid-cols-[1fr_5.5rem_2.25rem] gap-2 text-xs text-muted-foreground" aria-hidden="true">

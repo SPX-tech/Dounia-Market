@@ -49,7 +49,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { CATEGORY_META_BY_SLUG } from './categories-meta'
+import { categoryLabel } from './categories-meta'
 import {
   formatDateFr,
   getConditionLabel,
@@ -286,7 +286,7 @@ export function BuyBox({
               href={`/categories/${encodeURIComponent(listing.category.slug)}`}
               className="text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              {CATEGORY_META_BY_SLUG[listing.category.slug]?.label ?? listing.category.name}
+              {categoryLabel(listing.category)}
             </Link>
           )}
           <Badge variant="outline" className="border-0 bg-white text-[11px] text-foreground shadow-xs">

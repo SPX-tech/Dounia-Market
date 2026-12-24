@@ -60,6 +60,7 @@ import {
   totalStock,
   type OptionDraft,
 } from '@/components/merchant/options-field'
+import { categoryLabel } from '@/components/shop/categories-meta'
 import { Button } from '@/components/ui/button'
 import { CityField } from '@/components/ui/city-field'
 import {
@@ -191,7 +192,7 @@ export default function MerchantProductsPage() {
         l.title.toLowerCase().includes(q) ||
         l.slug.toLowerCase().includes(q) ||
         l.city.toLowerCase().includes(q) ||
-        (l.category?.name || '').toLowerCase().includes(q),
+        (l.category ? categoryLabel(l.category) : '').toLowerCase().includes(q),
     )
   }, [listings, search])
 
@@ -635,7 +636,7 @@ export default function MerchantProductsPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-xs text-muted-foreground">
-                        <p className="font-medium text-foreground">{l.category?.name || '-'}</p>
+                        <p className="font-medium text-foreground">{l.category ? categoryLabel(l.category) : '-'}</p>
                         <p>
                           {l.city}
                           {l.district ? `, ${l.district}` : ''}
@@ -786,7 +787,7 @@ export default function MerchantProductsPage() {
                     <SelectContent>
                       {categories.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
-                          {c.name}
+                          {categoryLabel(c)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1052,7 +1053,7 @@ export default function MerchantProductsPage() {
           <DialogHeader>
             <DialogTitle className="font-display">Remettre en vente</DialogTitle>
             <DialogDescription>
-              Indiquez le stock disponible pour réactiver « {relisting?.title} ».
+              Indiquez le stock disponible pour réactiver «{'\u00a0'}{relisting?.title}{'\u00a0'}».
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleConfirmRelist} className="space-y-4">

@@ -951,7 +951,7 @@ function MessagesContent() {
           <DialogHeader>
             <DialogTitle>Envoyer une contre-offre</DialogTitle>
             <DialogDescription>
-              Proposez un nouveau montant unitaire ({currency}) pour cette negociation.
+              Proposez un nouveau montant unitaire ({currency}) pour cette négociation.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCounterSubmit} className="space-y-4">

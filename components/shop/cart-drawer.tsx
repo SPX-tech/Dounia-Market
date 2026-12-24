@@ -27,7 +27,7 @@ export function CartDrawer() {
     try {
       await fn()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Operation impossible.')
+      toast.error(err instanceof Error ? err.message : 'Opération impossible.')
     }
   }
 
@@ -155,7 +155,7 @@ export function CartDrawer() {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Les frais de livraison et offres negociees sont confirmes au checkout.
+                Les frais de livraison s'ajoutent à l'étape suivante.
               </p>
               <Button asChild size="lg" className="w-full" onClick={close}>
                 <Link href="/checkout">Passer la commande</Link>

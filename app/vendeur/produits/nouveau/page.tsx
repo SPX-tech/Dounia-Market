@@ -49,6 +49,7 @@ import {
   totalStock,
   type OptionDraft,
 } from '@/components/merchant/options-field'
+import { categoryLabel } from '@/components/shop/categories-meta'
 import { Button } from '@/components/ui/button'
 import { CityField } from '@/components/ui/city-field'
 import { Input } from '@/components/ui/input'
@@ -371,7 +372,7 @@ export default function NewProductPage() {
                   <SelectContent>
                     {categories.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {c.name}
+                        {categoryLabel(c)}
                       </SelectItem>
                     ))}
                   </SelectContent>
