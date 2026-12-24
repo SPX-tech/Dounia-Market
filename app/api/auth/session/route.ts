@@ -4,6 +4,7 @@ import {
   SESSION_COOKIE_NAME,
   buildClearSessionCookieOptions,
   buildUpstreamV2Url,
+  visitorHeaders,
 } from '@/lib/v2/server'
 
 export const dynamic = 'force-dynamic'
@@ -21,6 +22,7 @@ export async function GET(request: NextRequest) {
     const upstreamRes = await fetch(buildUpstreamV2Url('me'), {
       method: 'GET',
       headers: {
+        ...visitorHeaders(request),
         Accept: 'application/json',
         Authorization: `Bearer ${token}`,
       },

@@ -6,6 +6,7 @@ import {
   problemResponse,
   SESSION_COOKIE_NAME,
   shouldClearCookieFromHeader,
+  visitorHeaders,
 } from '@/lib/v2/server'
 
 export const runtime = 'nodejs'
@@ -82,7 +83,7 @@ async function handleProxy(
   const upstreamUrl = buildUpstreamV2Url(encodedPath, reqUrl.search)
   const sessionToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value
 
-  const headers = new Headers()
+  const headers = new Headers(visitorHeaders(req))
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = req.headers.get(name)
     if (value) headers.set(name, value)

@@ -56,6 +56,33 @@ async function hydrateAuthenticatedSideEffects(refreshSeller: () => Promise<Sell
   useNotifications.getState().connect()
 }
 
+const SIGN_IN_ERRORS: Record<number, string> = {
+  401: 'Identifiants incorrects.',
+  403: "Ce compte n'est pas actif. Contactez le support.",
+  429: "Trop d'essais. Réessayez dans 15 minutes.",
+}
+
+const REGISTER_ERRORS: Record<number, string> = {
+  409: 'Un compte existe déjà avec cet e-mail ou ce téléphone.',
+  429: 'Trop de demandes. Réessayez dans une minute.',
+}
+
+const CODE_ERRORS: Record<number, string> = {
+  429: 'Un code vient déjà de vous être envoyé. Patientez avant de réessayer.',
+  503: "L'envoi de codes n'est pas encore disponible. Utilisez un mot de passe.",
+}
+
+const VERIFY_ERRORS: Record<number, string> = {
+  401: 'Code incorrect ou expiré.',
+  403: "Ce compte n'est pas actif. Contactez le support.",
+  429: "Trop d'essais. Demandez un nouveau code.",
+}
+
+function authErrorMessage(err: unknown, messages: Record<number, string>, fallback: string): string {
+  if (!(err instanceof V2ApiError)) return fallback
+  return messages[err.status] ?? err.message
+}
+
 export const useAuth = create<AuthState>((set, get) => ({
   user: null,
   seller: null,
@@ -136,7 +163,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       await hydrateAuthenticatedSideEffects(get().refreshSeller)
       return { success: true, user: res.user, roles: normalizeRoles(res.user) }
     } catch (err) {
-      const message = err instanceof V2ApiError ? err.message : 'Connexion impossible.'
+      const message = authErrorMessage(err, SIGN_IN_ERRORS, 'Connexion impossible.')
       set({ error: message })
       return { success: false, error: message }
     }
@@ -150,7 +177,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       await hydrateAuthenticatedSideEffects(get().refreshSeller)
       return { success: true, user: res.user, roles: normalizeRoles(res.user) }
     } catch (err) {
-      const message = err instanceof V2ApiError ? err.message : 'Inscription impossible.'
+      const message = authErrorMessage(err, REGISTER_ERRORS, 'Inscription impossible.')
       set({ error: message })
       return { success: false, error: message }
     }
@@ -162,7 +189,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       const data = await v2Auth.sendOtp(input)
       return { success: true, data }
     } catch (err) {
-      const message = err instanceof V2ApiError ? err.message : 'Envoi du code impossible.'
+      const message = authErrorMessage(err, CODE_ERRORS, 'Envoi du code impossible.')
       set({ error: message })
       return { success: false, error: message }
     }
@@ -176,7 +203,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       await hydrateAuthenticatedSideEffects(get().refreshSeller)
       return { success: true, user: res.user, roles: normalizeRoles(res.user) }
     } catch (err) {
-      const message = err instanceof V2ApiError ? err.message : 'Verification du code impossible.'
+      const message = authErrorMessage(err, VERIFY_ERRORS, 'Vérification du code impossible.')
       set({ error: message })
       return { success: false, error: message }
     }

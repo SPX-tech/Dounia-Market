@@ -18,6 +18,15 @@ export function buildUpstreamV2Url(path: string, search = ''): string {
   return `${getUpstreamBaseUrl()}/api/v2/${clean}${search}`
 }
 
+/**
+ * The API limits requests per visitor. Without this header it only sees this server, and every
+ * visitor shares one limit.
+ */
+export function visitorHeaders(req: Request): Record<string, string> {
+  const forwarded = req.headers.get('x-forwarded-for')
+  return forwarded ? { 'X-Forwarded-For': forwarded } : {}
+}
+
 export function buildSessionCookieOptions(expiresAt?: string): Partial<ResponseCookie> {
   const isProd = process.env.NODE_ENV === 'production'
   const opts: Partial<ResponseCookie> = {

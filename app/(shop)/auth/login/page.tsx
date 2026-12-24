@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Loader2, Mail, Phone, ShieldCheck } from '@/comp
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { safeInternalPath } from '@/components/shop/v2-labels'
+import { useCodeChannels } from '@/lib/v2/use-code-channels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -42,7 +43,9 @@ function LoginInner() {
   const [pwError, setPwError] = useState<string | null>(null)
 
   // OTP tab state
+  const channels = useCodeChannels()
   const [otpChannel, setOtpChannel] = useState<'email' | 'phone'>('email')
+  const codeChannel = channels.includes(otpChannel) ? otpChannel : (channels[0] ?? 'email')
   const [otpStep, setOtpStep] = useState<'destination' | 'code'>('destination')
   const [destination, setDestination] = useState('')
   const [code, setCode] = useState('')
@@ -78,7 +81,7 @@ function LoginInner() {
     setOtpLoading(true)
     setOtpError(null)
     const res = await sendOtp({
-      channel: otpChannel,
+      channel: codeChannel,
       destination: clean,
       purpose: 'login',
     })
@@ -99,7 +102,7 @@ function LoginInner() {
     setOtpLoading(true)
     setOtpError(null)
     const res = await verifyOtp({
-      channel: otpChannel,
+      channel: codeChannel,
       destination: destination.trim(),
       purpose: 'login',
       code: code.trim(),
@@ -130,12 +133,14 @@ function LoginInner() {
 
         <div className="rounded-xl border border-border bg-card p-6">
           <Tabs defaultValue="password">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="password">Mot de passe</TabsTrigger>
-              <TabsTrigger value="otp">Code OTP</TabsTrigger>
-            </TabsList>
+            {channels.length > 0 && (
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="password">Mot de passe</TabsTrigger>
+                <TabsTrigger value="otp">Code OTP</TabsTrigger>
+              </TabsList>
+            )}
 
-            <TabsContent value="password" className="mt-6">
+            <TabsContent value="password" className={channels.length > 0 ? 'mt-6' : 'mt-0'}>
               <form onSubmit={handlePasswordLogin} className="space-y-4">
                 <div className="grid grid-cols-2 gap-2">
                   <Button
@@ -214,47 +219,49 @@ function LoginInner() {
             <TabsContent value="otp" className="mt-6">
               {otpStep === 'destination' ? (
                 <form onSubmit={handleSendOtp} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={otpChannel === 'email' ? 'default' : 'outline'}
-                      onClick={() => {
-                        setOtpChannel('email')
-                        setDestination('')
-                      }}
-                    >
-                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                      E-mail
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={otpChannel === 'phone' ? 'default' : 'outline'}
-                      onClick={() => {
-                        setOtpChannel('phone')
-                        setDestination('')
-                      }}
-                    >
-                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                      SMS
-                    </Button>
-                  </div>
+                  {channels.length > 1 && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={codeChannel === 'email' ? 'default' : 'outline'}
+                        onClick={() => {
+                          setOtpChannel('email')
+                          setDestination('')
+                        }}
+                      >
+                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        E-mail
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={codeChannel === 'phone' ? 'default' : 'outline'}
+                        onClick={() => {
+                          setOtpChannel('phone')
+                          setDestination('')
+                        }}
+                      >
+                        <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                        SMS
+                      </Button>
+                    </div>
+                  )}
 
                   <div className="space-y-1.5">
                     <Label htmlFor="otp-destination">
-                      {otpChannel === 'email' ? 'Adresse e-mail' : 'Numéro de téléphone'}
+                      {codeChannel === 'email' ? 'Adresse e-mail' : 'Numéro de téléphone'}
                     </Label>
                     <Input
                       id="otp-destination"
-                      type={otpChannel === 'email' ? 'email' : 'tel'}
+                      type={codeChannel === 'email' ? 'email' : 'tel'}
                       required
                       value={destination}
                       onChange={(e) => setDestination(e.target.value)}
                       placeholder={
-                        otpChannel === 'email' ? 'vous@exemple.com' : '+235 66 00 00 00'
+                        codeChannel === 'email' ? 'vous@exemple.com' : '+235 66 00 00 00'
                       }
-                      autoComplete={otpChannel === 'email' ? 'email' : 'tel'}
+                      autoComplete={codeChannel === 'email' ? 'email' : 'tel'}
                     />
                   </div>
 

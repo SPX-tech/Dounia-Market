@@ -65,6 +65,7 @@ import type {
   ModerateListingInputBody,
   OfferActionResult,
   Order,
+  LoginMethods,
   OTPSendResult,
   OtpSendRequestBody,
   OtpVerifyRequestBody,
@@ -356,6 +357,9 @@ export const v2Auth = {
     authBffFetch<OTPSendResult>('otp/send', { method: 'POST', body }),
   verifyOtp: (body: OtpVerifyRequestBody) =>
     authBffFetch<SanitizedAuthResult>('otp/verify', { method: 'POST', body }),
+  methods: () => v2Fetch<LoginMethods>('auth/methods'),
+  changePassword: (body: { current_password?: string; new_password: string }) =>
+    v2Fetch<{ closed_sessions: number }>('me/password', { method: 'POST', body }),
   logout: () => authBffFetch<LogoutOutputBody>('logout', { method: 'POST' }),
   logoutAll: () => authBffFetch<LogoutAllOutputBody>('logout-all', { method: 'POST' }),
   session: () => authBffFetch<{ authenticated: boolean; user: User | null }>('session'),

@@ -6,6 +6,7 @@ import {
   forwardUpstreamAuthError,
   problemResponse,
   SESSION_COOKIE_NAME,
+  visitorHeaders,
 } from '@/lib/v2/server'
 
 export const runtime = 'nodejs'
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     const res = await fetch(buildUpstreamV2Url('auth/logout-all'), {
       method: 'POST',
       headers: {
+        ...visitorHeaders(req),
         Accept: 'application/json, application/problem+json',
         Authorization: `Bearer ${token}`,
         ...(requestId ? { 'X-Request-ID': requestId } : {}),

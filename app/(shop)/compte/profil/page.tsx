@@ -18,6 +18,7 @@ import type { Session } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import { formatDateFr } from '@/components/shop/v2-labels'
 import { Badge } from '@/components/ui/badge'
+import { PasswordForm } from '@/components/shop/password-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -228,6 +229,8 @@ export default function ProfilPage() {
                 </Button>
               </div>
             </form>
+
+            <PasswordForm onChanged={() => setSessions((prev) => prev.filter((s) => s.is_current))} />
 
             {/* Active Sessions */}
             <section className="rounded-2xl border border-border bg-card p-6">
