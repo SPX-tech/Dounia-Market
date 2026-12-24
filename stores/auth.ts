@@ -215,7 +215,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     } catch {
       // BFF always clears the HttpOnly cookie; clear local state regardless.
     } finally {
-      useNotifications.getState().reset()
+      useNotifications.getState().disconnect()
       useCart.getState().resetToGuest()
       useFavorites.getState().resetToGuest()
       set({ user: null, seller: null, status: 'guest', error: null })
@@ -226,7 +226,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     set({ error: null })
     try {
       const res = await v2Auth.logoutAll()
-      useNotifications.getState().reset()
+      useNotifications.getState().disconnect()
       useCart.getState().resetToGuest()
       useFavorites.getState().resetToGuest()
       set({ user: null, seller: null, status: 'guest', error: null })

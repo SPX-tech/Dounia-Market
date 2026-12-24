@@ -105,6 +105,16 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   refunded: 'remboursé',
 }
 
+/** How a seller can receive a payout. An administrator sends the money, so the name must say which account. */
+export const PAYOUT_METHOD_LABELS: Record<string, string> = {
+  airtel_money: 'Airtel Money',
+  moov_money: 'Moov Money',
+  bank_transfer: 'Virement bancaire',
+  sepa: 'Virement SEPA',
+  interac: 'Virement Interac',
+  mobile_money: 'Mobile Money',
+}
+
 export const LEDGER_LABELS: Record<string, string> = {
   escrow_capture: 'Paiement placé en séquestre',
   escrow_release: 'Vente versée',

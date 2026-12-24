@@ -20,6 +20,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { BrandMark } from '@/components/shop/brand-mark'
+import { NotificationsCenter } from '@/components/shop/notifications-center'
 import { getInitials } from '@/components/admin/admin-kit'
 
 const NAV = [
@@ -137,6 +138,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               {primaryRole === 'super_admin' ? 'Direction' : 'Administrateur'}
             </p>
           </div>
+          <NotificationsCenter
+            side="right"
+            className="hidden h-8 w-8 rounded-lg text-white/60 hover:bg-white/10 hover:text-white lg:inline-flex"
+          />
           <button
             type="button"
             onClick={() => logout()}
@@ -176,9 +181,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </button>
             <BrandMark />
           </div>
-          <span className="rounded-full bg-[#F6F7F5] px-2.5 py-1 text-[11px] font-medium text-foreground">
-            Back-office
-          </span>
+          <div className="flex items-center gap-1.5">
+            <NotificationsCenter />
+            <span className="rounded-full bg-[#F6F7F5] px-2.5 py-1 text-[11px] font-medium text-foreground">
+              Back-office
+            </span>
+          </div>
         </header>
         <main className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
