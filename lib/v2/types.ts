@@ -483,7 +483,24 @@ export interface ListingSummary extends Listing {
   seller: SellerSummary
   media_count: number
   primary_media?: ListingMedia
+  /** The buyer has to choose an option. */
+  has_variants: boolean
   score?: number
+}
+
+/** An option of a listing, such as a size or a colour. */
+export interface ListingVariant {
+  id: string
+  label: string
+  stock_qty: number
+}
+
+/** Without an id, the option is new. */
+export interface ListingVariantInput {
+  id?: string
+  label: string
+  /** Required for a new option. Left out, the stock of an existing one does not change. */
+  stock_qty?: number
 }
 
 export interface ListingDetail extends Listing {
@@ -491,6 +508,8 @@ export interface ListingDetail extends Listing {
   store: StoreSummary
   seller: SellerSummary
   media: ListingMedia[] | null
+  /** Empty when the listing is sold as is. Otherwise stock_qty is their total. */
+  variants: ListingVariant[] | null
 }
 
 export interface ListingPage {
@@ -525,6 +544,7 @@ export interface CreateListingInputBody {
   price_minor: number
   currency: CurrencyCode
   stock_qty?: number
+  variants?: ListingVariantInput[]
   is_negotiable?: boolean
   fulfillment_modes?: FulfillmentMode[]
   local_delivery_fee_minor?: number
@@ -545,6 +565,7 @@ export interface UpdateListingInputBody {
   price_minor?: number
   currency?: CurrencyCode
   stock_qty?: number
+  variants?: ListingVariantInput[]
   is_negotiable?: boolean
   fulfillment_modes?: FulfillmentMode[]
   local_delivery_fee_minor?: number
@@ -574,6 +595,8 @@ export interface ListingModerationResult {
 
 export interface CartItemView {
   listing_id: string
+  variant_id?: string
+  variant_label?: string
   seller_id: string
   store_id: string
   title: string
@@ -597,6 +620,7 @@ export interface CartView {
 
 export interface AddCartItemInputBody {
   listing_id: string
+  variant_id?: string
   qty: number
 }
 

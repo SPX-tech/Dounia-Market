@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { useCart, selectSubtotalMinor, selectItemCount, type CartLineItem } from '@/stores/cart'
+import { useCart, selectSubtotalMinor, selectItemCount, type CartLineItem, lineKey } from '@/stores/cart'
 import { formatMinor } from '@/lib/v2/money'
 
 export function CartDrawer() {
@@ -27,7 +27,7 @@ export function CartDrawer() {
     try {
       await fn()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Operation impossible.')
+      toast.error(err instanceof Error ? err.message : 'Opération impossible.')
     }
   }
 
@@ -58,7 +58,7 @@ export function CartDrawer() {
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <ul className="flex flex-col gap-4">
                 {items.map((item: CartLineItem) => (
-                  <li key={item.listingId} className="flex gap-3">
+                  <li key={lineKey(item)} className="flex gap-3">
                     <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border bg-secondary">
                       {item.thumbnail ? (
                         <Image
@@ -82,6 +82,9 @@ export function CartDrawer() {
                       >
                         {item.title}
                       </Link>
+                      {item.variantLabel && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">{item.variantLabel}</p>
+                      )}
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                         <p className="text-sm font-semibold text-primary tabular-nums">
                           {formatMinor(item.unitPriceMinor, item.currency)}
@@ -103,7 +106,7 @@ export function CartDrawer() {
                             disabled={loading}
                             aria-label="Réduire la quantité"
                             className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40"
-                            onClick={() => handleAction(() => decrement(item.listingId))}
+                            onClick={() => handleAction(() => decrement(item))}
                           >
                             <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -118,7 +121,7 @@ export function CartDrawer() {
                             }
                             aria-label="Augmenter la quantité"
                             className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40"
-                            onClick={() => handleAction(() => increment(item.listingId))}
+                            onClick={() => handleAction(() => increment(item))}
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -132,7 +135,7 @@ export function CartDrawer() {
                             disabled={loading}
                             aria-label="Retirer du panier"
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
-                            onClick={() => handleAction(() => removeItem(item.listingId))}
+                            onClick={() => handleAction(() => removeItem(item))}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -152,7 +155,7 @@ export function CartDrawer() {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Les frais de livraison et offres negociees sont confirmes au checkout.
+                Les frais de livraison s'ajoutent à l'étape suivante.
               </p>
               <Button asChild size="lg" className="w-full" onClick={close}>
                 <Link href="/checkout">Passer la commande</Link>

@@ -42,4 +42,18 @@ function RadioGroupItem({
   )
 }
 
-export { RadioGroup, RadioGroupItem }
+/** A choice shown as a button carrying its own text. */
+function RadioGroupChip({ className, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Item>) {
+  return (
+    <RadioGroupPrimitive.Item
+      data-slot="radio-group-chip"
+      className={cn(
+        'min-h-10 max-w-full rounded-lg border border-foreground/12 bg-white px-3.5 py-2 text-left text-sm break-words transition-colors outline-none hover:border-foreground/40 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-foreground/12 disabled:bg-transparent disabled:text-muted-foreground disabled:line-through data-[state=checked]:border-accent data-[state=checked]:font-medium data-[state=checked]:ring-1 data-[state=checked]:ring-accent',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export { RadioGroup, RadioGroupChip, RadioGroupItem }

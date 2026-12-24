@@ -13,7 +13,7 @@ import {
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { formatMinor } from '@/lib/v2/money'
-import { useCart, selectSubtotalMinor, type CartLineItem } from '@/stores/cart'
+import { useCart, selectSubtotalMinor, type CartLineItem, lineKey } from '@/stores/cart'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -31,7 +31,7 @@ export default function CartPage() {
     try {
       await fn()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Operation impossible.')
+      toast.error(err instanceof Error ? err.message : 'Opération impossible.')
     }
   }
 
@@ -72,7 +72,7 @@ export default function CartPage() {
         <ul className="space-y-4">
           {items.map((item: CartLineItem) => (
             <li
-              key={item.listingId}
+              key={lineKey(item)}
               className="flex gap-4 rounded-2xl border border-border bg-card p-4 shadow-soft"
             >
               <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary/40">
@@ -100,6 +100,9 @@ export default function CartPage() {
                     >
                       {item.title}
                     </Link>
+                    {item.variantLabel && (
+                      <p className="mt-0.5 text-xs text-muted-foreground">{item.variantLabel}</p>
+                    )}
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <span className="tabular-nums">
                         {formatMinor(item.unitPriceMinor, item.currency)} l'unité
@@ -118,7 +121,7 @@ export default function CartPage() {
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => handleAction(() => removeItem(item.listingId))}
+                    onClick={() => handleAction(() => removeItem(item))}
                     aria-label={`Retirer ${item.title}`}
                     className="shrink-0 text-muted-foreground transition-colors hover:text-destructive disabled:opacity-40"
                   >
@@ -132,7 +135,7 @@ export default function CartPage() {
                       type="button"
                       disabled={loading}
                       aria-label="Diminuer la quantité"
-                      onClick={() => handleAction(() => decrement(item.listingId))}
+                      onClick={() => handleAction(() => decrement(item))}
                       className="flex h-8 w-8 items-center justify-center rounded-l-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                     >
                       <Minus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -146,7 +149,7 @@ export default function CartPage() {
                         loading || (item.stockQty !== undefined && item.qty >= item.stockQty)
                       }
                       aria-label="Augmenter la quantité"
-                      onClick={() => handleAction(() => increment(item.listingId))}
+                      onClick={() => handleAction(() => increment(item))}
                       className="flex h-8 w-8 items-center justify-center rounded-r-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

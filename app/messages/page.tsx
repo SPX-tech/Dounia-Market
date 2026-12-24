@@ -445,6 +445,11 @@ function MessagesContent() {
         router.push('/checkout')
         return
       }
+      if (listing?.variants?.length) {
+        toast.info('Choisissez une option. Le prix négocié apparaîtra dans votre panier.')
+        router.push(`/produit/${encodeURIComponent(listing.slug || listing.id)}`)
+        return
+      }
       const itemQty = Math.max(1, qtyOverride ?? 1)
       await addCartItem(
         {
@@ -946,7 +951,7 @@ function MessagesContent() {
           <DialogHeader>
             <DialogTitle>Envoyer une contre-offre</DialogTitle>
             <DialogDescription>
-              Proposez un nouveau montant unitaire ({currency}) pour cette negociation.
+              Proposez un nouveau montant unitaire ({currency}) pour cette négociation.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCounterSubmit} className="space-y-4">

@@ -7,6 +7,7 @@ import { v2Catalog } from '@/lib/v2/client'
 import type { Category, ListingSummary } from '@/lib/v2/types'
 import { ProductCard } from '@/components/shop/product-card'
 import { ProductCardSkeleton } from '@/components/shop/product-card-skeleton'
+import { categoryLabel } from '@/components/shop/categories-meta'
 import { Button } from '@/components/ui/button'
 
 function titleFromSlug(slug: string) {
@@ -61,7 +62,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
     }
   }, [slug])
 
-  const title = loadedSlug === slug && category?.name ? category.name : titleFromSlug(slug)
+  const title = loadedSlug === slug && category ? categoryLabel(category) : titleFromSlug(slug)
 
   return (
     <div className="container-page py-10 md:py-14">

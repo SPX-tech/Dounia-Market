@@ -4,8 +4,19 @@ import { v2Cart, V2ApiError } from '@/lib/v2/client'
 import { DEFAULT_CURRENCY, multiplyMinor, sumMinor } from '@/lib/v2/money'
 import type { CartView, CurrencyCode } from '@/lib/v2/types'
 
-export interface CartLineItem {
+/** What tells two lines apart: the listing and the chosen option. */
+export interface CartLineKey {
   listingId: string
+  variantId?: string
+}
+
+export const sameLine = (a: CartLineKey, b: CartLineKey) =>
+  a.listingId === b.listingId && a.variantId === b.variantId
+
+export const lineKey = (line: CartLineKey) => `${line.listingId}:${line.variantId ?? ''}`
+
+export interface CartLineItem extends CartLineKey {
+  variantLabel?: string
   sellerId?: string
   storeId?: string
   title: string
@@ -22,8 +33,8 @@ export interface CartLineItem {
   offerId?: string
 }
 
-export interface AddCartLineInput {
-  listingId: string
+export interface AddCartLineInput extends CartLineKey {
+  variantLabel?: string
   sellerId?: string
   storeId?: string
   title: string
@@ -49,10 +60,10 @@ interface CartState {
   refresh: () => Promise<void>
   resetToGuest: () => void
   addItem: (item: AddCartLineInput, qty?: number) => Promise<void>
-  setQty: (listingId: string, qty: number) => Promise<void>
-  increment: (listingId: string) => Promise<void>
-  decrement: (listingId: string) => Promise<void>
-  removeItem: (listingId: string) => Promise<void>
+  setQty: (line: CartLineKey, qty: number) => Promise<void>
+  increment: (line: CartLineKey) => Promise<void>
+  decrement: (line: CartLineKey) => Promise<void>
+  removeItem: (line: CartLineKey) => Promise<void>
   clear: () => Promise<void>
   open: () => void
   close: () => void
@@ -64,6 +75,8 @@ function mapServerCart(view: CartView, fallbackMeta: Map<string, Partial<CartLin
     const meta = fallbackMeta.get(item.listing_id)
     return {
       listingId: item.listing_id,
+      variantId: item.variant_id,
+      variantLabel: item.variant_label,
       sellerId: item.seller_id,
       storeId: item.store_id,
       title: item.title,
@@ -128,7 +141,11 @@ export const useCart = create<CartState>()(
         if (guestItems.length > 0) {
           for (const guestItem of guestItems) {
             try {
-              await v2Cart.addItem({ listing_id: guestItem.listingId, qty: guestItem.qty })
+              await v2Cart.addItem({
+                listing_id: guestItem.listingId,
+                variant_id: guestItem.variantId,
+                qty: guestItem.qty,
+              })
             } catch {
               // Skip unavailable or incompatible guest items and load canonical cart.
             }
@@ -183,7 +200,11 @@ export const useCart = create<CartState>()(
         if (get().mode === 'server') {
           set({ loading: true, error: null })
           try {
-            const view = await v2Cart.addItem({ listing_id: input.listingId, qty: safeQty })
+            const view = await v2Cart.addItem({
+              listing_id: input.listingId,
+              variant_id: input.variantId,
+              qty: safeQty,
+            })
             set({ ...mapServerCart(view, metaMap), isOpen: true, loading: false, error: null })
           } catch (err) {
             const message = err instanceof V2ApiError ? err.message : 'Ajout au panier impossible.'
@@ -194,11 +215,11 @@ export const useCart = create<CartState>()(
         }
 
         const currency = input.currency ?? get().currency ?? DEFAULT_CURRENCY
-        const existing = get().items.find((i) => i.listingId === input.listingId)
+        const existing = get().items.find((i) => sameLine(i, input))
         let items: CartLineItem[]
         if (existing) {
           items = get().items.map((i) => {
-            if (i.listingId !== input.listingId) return i
+            if (!sameLine(i, input)) return i
             const nextQty = i.qty + safeQty
             return {
               ...i,
@@ -211,6 +232,8 @@ export const useCart = create<CartState>()(
             ...get().items,
             {
               listingId: input.listingId,
+              variantId: input.variantId,
+              variantLabel: input.variantLabel,
               sellerId: input.sellerId,
               storeId: input.storeId,
               title: input.title,
@@ -237,10 +260,10 @@ export const useCart = create<CartState>()(
         })
       },
 
-      setQty: async (listingId, qty) => {
+      setQty: async (line, qty) => {
         const safeQty = Math.trunc(qty)
         if (safeQty <= 0) {
-          await get().removeItem(listingId)
+          await get().removeItem(line)
           return
         }
 
@@ -248,7 +271,7 @@ export const useCart = create<CartState>()(
         if (get().mode === 'server') {
           set({ loading: true, error: null })
           try {
-            const view = await v2Cart.updateItem(listingId, { qty: safeQty })
+            const view = await v2Cart.updateItem(line.listingId, line.variantId, { qty: safeQty })
             set({ ...mapServerCart(view, metaMap), loading: false, error: null })
           } catch (err) {
             const message = err instanceof V2ApiError ? err.message : 'Mise à jour du panier impossible.'
@@ -259,37 +282,36 @@ export const useCart = create<CartState>()(
         }
 
         const items = get().items.map((i) =>
-          i.listingId === listingId
+          sameLine(i, line)
             ? { ...i, qty: safeQty, lineTotalMinor: multiplyMinor(i.unitPriceMinor, safeQty) }
             : i,
         )
         set({ items, subtotalMinor: computeGuestSubtotal(items), error: null })
       },
 
-      increment: async (listingId) => {
-        const item = get().items.find((i) => i.listingId === listingId)
+      increment: async (line) => {
+        const item = get().items.find((i) => sameLine(i, line))
         if (!item) return
-        await get().setQty(listingId, item.qty + 1)
+        await get().setQty(line, item.qty + 1)
       },
 
-      decrement: async (listingId) => {
-        const item = get().items.find((i) => i.listingId === listingId)
+      decrement: async (line) => {
+        const item = get().items.find((i) => sameLine(i, line))
         if (!item) return
         if (item.qty <= 1) {
-          await get().removeItem(listingId)
+          await get().removeItem(line)
           return
         }
-        await get().setQty(listingId, item.qty - 1)
+        await get().setQty(line, item.qty - 1)
       },
 
-      removeItem: async (listingId) => {
+      removeItem: async (line) => {
         const metaMap = buildMetaMap(get().items)
-        metaMap.delete(listingId)
 
         if (get().mode === 'server') {
           set({ loading: true, error: null })
           try {
-            const view = await v2Cart.removeItem(listingId)
+            const view = await v2Cart.removeItem(line.listingId, line.variantId)
             set({ ...mapServerCart(view, metaMap), loading: false, error: null })
           } catch (err) {
             const message = err instanceof V2ApiError ? err.message : 'Suppression impossible.'
@@ -299,7 +321,7 @@ export const useCart = create<CartState>()(
           return
         }
 
-        const items = get().items.filter((i) => i.listingId !== listingId)
+        const items = get().items.filter((i) => !sameLine(i, line))
         set({
           items,
           currency: items[0]?.currency ?? get().currency,
@@ -310,12 +332,12 @@ export const useCart = create<CartState>()(
 
       clear: async () => {
         if (get().mode === 'server') {
-          const listingIds = get().items.map((i) => i.listingId)
+          const lines = get().items
           set({ loading: true, error: null })
           try {
             let lastView: CartView | null = null
-            for (const listingId of listingIds) {
-              lastView = await v2Cart.removeItem(listingId)
+            for (const line of lines) {
+              lastView = await v2Cart.removeItem(line.listingId, line.variantId)
             }
             if (lastView) {
               set({ ...mapServerCart(lastView, new Map()), loading: false, error: null })
