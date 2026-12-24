@@ -393,7 +393,7 @@ export default function MerchantProductsPage() {
             : l,
         ),
       )
-      toast.success(`${uploaded.length} photo(s) ajoutée(s).`)
+      toast.success(uploaded.length > 1 ? `${uploaded.length} photos ajoutées.` : 'Photo ajoutée.')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Erreur lors du téléversement des photos.'))
     } finally {
@@ -569,7 +569,7 @@ export default function MerchantProductsPage() {
                             <p className="text-xs text-muted-foreground">
                               {CONDITION_LABELS[l.condition] || l.condition}
                               {l.is_negotiable ? ' | Négociable' : ''}
-                              {l.media_count > 0 ? ` | ${l.media_count} photo(s)` : ''}
+                              {l.media_count > 0 ? ` | ${l.media_count} photo${l.media_count > 1 ? 's' : ''}` : ''}
                             </p>
                           </div>
                         </div>

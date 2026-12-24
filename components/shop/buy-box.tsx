@@ -57,15 +57,8 @@ import {
   getListingStatusLabel,
   getListingTypeLabel,
   getSellerLevelLabel,
+  REPORT_REASONS,
 } from './v2-labels'
-
-const REPORT_REASONS = [
-  { value: 'fraud', label: 'Fraude ou arnaque suspectée' },
-  { value: 'counterfeit', label: 'Produit contrefait ou non conforme' },
-  { value: 'prohibited', label: 'Article interdit' },
-  { value: 'spam', label: 'Spam ou doublon' },
-  { value: 'other', label: 'Autre motif' },
-] as const
 
 export function BuyBox({ listing }: { listing: ListingDetail }) {
   const router = useRouter()

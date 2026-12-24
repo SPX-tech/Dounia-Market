@@ -94,6 +94,8 @@ export default function MerchantDashboardPage() {
 
   const activeListings = listings.filter((l) => l.status === 'active').length
   const draftListings = listings.filter((l) => l.status === 'draft').length
+  const draftsText =
+    draftListings === 0 ? 'Aucun brouillon' : `${draftListings} brouillon${draftListings > 1 ? 's' : ''} à publier`
   const lowStockListings = listings.filter((l) => l.status === 'active' && l.stock_qty <= 2).length
 
   const ordersToPrepare = suborders.filter(
@@ -129,10 +131,7 @@ export default function MerchantDashboardPage() {
 
       {verificationStatus === 'unverified' && (
         <div className="rounded-2xl bg-[#F6F7F5] p-4 dark:bg-secondary/60">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-              <ShieldAlert className="h-4 w-4" />
-            </span>
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-foreground">
                 Faites vérifier votre compte
@@ -230,8 +229,8 @@ export default function MerchantDashboardPage() {
               value={`${activeListings} / ${listingsTotal}`}
               hint={
                 lowStockListings > 0
-                  ? `${lowStockListings} avec stock faible, ${draftListings} brouillon(s)`
-                  : `${draftListings} brouillon(s) en attente de publication`
+                  ? `${lowStockListings} avec stock faible, ${draftsText}`
+                  : draftsText
               }
               icon={
                 lowStockListings > 0 ? (

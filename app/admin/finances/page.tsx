@@ -29,7 +29,9 @@ import {
   PageHeader,
   StatusBadge,
   formatDate,
+  getActorLabel,
   getAuditActionLabel,
+  getResourceLabel,
   formatMoney,
   getErrorMessage,
   shortId,
@@ -621,11 +623,11 @@ function AdminFinancesInner() {
                         {getAuditActionLabel(entry.action)}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {entry.actor_role || 'system'}
+                        {getActorLabel(entry.actor_role)}
                         {entry.actor_id ? ` (${shortId(entry.actor_id)})` : ''}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {entry.resource_type}
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {getResourceLabel(entry.resource_type)}
                         {entry.resource_id ? `: ${shortId(entry.resource_id, 12)}` : ''}
                       </td>
                       <td className="px-4 py-3 text-right">

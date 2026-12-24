@@ -120,6 +120,20 @@ export const LEDGER_LABELS: Record<string, string> = {
   payout_reversal: 'Retrait annulé',
 }
 
+/** What a buyer can choose when reporting a listing. */
+export const REPORT_REASONS = [
+  { value: 'fraud', label: 'Fraude ou arnaque suspectée' },
+  { value: 'counterfeit', label: 'Produit contrefait ou non conforme' },
+  { value: 'prohibited', label: 'Article interdit' },
+  { value: 'spam', label: 'Spam ou doublon' },
+  { value: 'other', label: 'Autre motif' },
+] as const
+
+export const REPORT_REASON_LABELS: Record<string, string> = {
+  ...Object.fromEntries(REPORT_REASONS.map((r) => [r.value, r.label])),
+  abuse: 'Comportement abusif',
+}
+
 export const CANCEL_REASON_LABELS: Record<string, string> = {
   payment_expired: "Le paiement n'est pas arrivé à temps. Les articles ont été remis en vente.",
   payment_failed: 'Le paiement a échoué.',

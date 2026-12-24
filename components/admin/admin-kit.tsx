@@ -67,6 +67,35 @@ export function getAuditActionLabel(action: string): string {
   return AUDIT_ACTION_LABELS[action] ?? action
 }
 
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: 'Direction',
+  admin: 'Admin',
+  seller: 'Vendeur',
+  buyer: 'Acheteur',
+}
+
+const RESOURCE_LABELS: Record<string, string> = {
+  escrow_hold: 'Vente',
+  listing: 'Annonce',
+  message: 'Message',
+  order: 'Commande',
+  payout: 'Retrait',
+  refund: 'Remboursement',
+  report: 'Signalement',
+  seller_profile: 'Vendeur',
+  suborder: 'Vente',
+  user: 'Compte',
+}
+
+/** Who did it: a role, or the site itself. */
+export function getActorLabel(role?: string | null): string {
+  return role ? (ROLE_LABELS[role] ?? role) : 'Automatique'
+}
+
+export function getResourceLabel(type?: string | null): string {
+  return type ? (RESOURCE_LABELS[type] ?? type) : '-'
+}
+
 export function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof V2ApiError) return err.message || fallback
   if (err instanceof Error && err.message) return err.message
@@ -263,36 +292,19 @@ export function StatusBadge({ status, label }: { status?: string | null; label?:
 }
 
 export function RoleBadge({ role }: { role: string }) {
-  const map: Record<string, { label: string; style: string }> = {
-    super_admin: {
-      label: 'Direction',
-      style: 'border-[#C9872B]/30 bg-[#C9872B]/10 text-[#96611A] dark:text-[#E5B05C]',
-    },
-    admin: {
-      label: 'Admin',
-      style: 'border-accent/25 bg-accent/10 text-accent',
-    },
-    seller: {
-      label: 'Vendeur',
-      style: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-300',
-    },
-    buyer: {
-      label: 'Acheteur',
-      style: 'border-border bg-secondary text-secondary-foreground',
-    },
-  }
-  const info = map[role] ?? {
-    label: role,
-    style: 'border-border bg-secondary text-secondary-foreground',
+  const styles: Record<string, string> = {
+    super_admin: 'border-[#C9872B]/30 bg-[#C9872B]/10 text-[#96611A] dark:text-[#E5B05C]',
+    admin: 'border-accent/25 bg-accent/10 text-accent',
+    seller: 'border-sky-500/20 bg-sky-500/10 text-sky-800 dark:text-sky-300',
   }
   return (
     <span
       className={cn(
         'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide',
-        info.style,
+        styles[role] ?? 'border-border bg-secondary text-secondary-foreground',
       )}
     >
-      {info.label}
+      {getActorLabel(role)}
     </span>
   )
 }

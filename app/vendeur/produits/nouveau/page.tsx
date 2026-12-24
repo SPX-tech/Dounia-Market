@@ -249,7 +249,9 @@ export default function NewProductPage() {
 
       if (failedUploads > 0) {
         toast.warning(
-          `Annonce créée, mais ${failedUploads} photo(s) n'ont pas pu être envoyées. Vous pouvez les ajouter depuis la liste.`,
+          failedUploads > 1
+            ? `Annonce créée, mais ${failedUploads} photos n'ont pas pu être envoyées. Ajoutez-les depuis la liste.`
+            : "Annonce créée, mais une photo n'a pas pu être envoyée. Ajoutez-la depuis la liste.",
         )
       } else if (targetStatus === 'active') {
         toast.success('Annonce publiée avec succès.')

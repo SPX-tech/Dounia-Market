@@ -24,7 +24,9 @@ import {
   PageHeader,
   StatCard,
   formatDate,
+  getActorLabel,
   getAuditActionLabel,
+  getResourceLabel,
   shortId,
 } from '@/components/admin/admin-kit'
 import { Button } from '@/components/ui/button'
@@ -241,12 +243,12 @@ export default function AdminOverview() {
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">
-                            {entry.actor_role || 'system'}
+                            {getActorLabel(entry.actor_role)}
                           </span>
                           {entry.actor_id ? ` (${shortId(entry.actor_id)})` : ''}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                          {entry.resource_type}
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {getResourceLabel(entry.resource_type)}
                           {entry.resource_id ? `: ${shortId(entry.resource_id)}` : ''}
                         </td>
                       </tr>
