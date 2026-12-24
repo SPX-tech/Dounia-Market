@@ -445,6 +445,11 @@ function MessagesContent() {
         router.push('/checkout')
         return
       }
+      if (listing?.variants?.length) {
+        toast.info('Choisissez une option. Le prix négocié apparaîtra dans votre panier.')
+        router.push(`/produit/${encodeURIComponent(listing.slug || listing.id)}`)
+        return
+      }
       const itemQty = Math.max(1, qtyOverride ?? 1)
       await addCartItem(
         {

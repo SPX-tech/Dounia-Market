@@ -34,6 +34,7 @@ import type {
   ListingMedia,
   ListingSummary,
   ListingType,
+  ListingVariantInput,
 } from '@/lib/v2/types'
 import {
   ALL_CONDITIONS,
@@ -52,6 +53,13 @@ import {
   parseDeliveryFees,
   type DeliveryFeeInputs,
 } from '@/components/merchant/fulfillment-fields'
+import {
+  OptionsField,
+  parseOptions,
+  toOptionDrafts,
+  totalStock,
+  type OptionDraft,
+} from '@/components/merchant/options-field'
 import { Button } from '@/components/ui/button'
 import { CityField } from '@/components/ui/city-field'
 import {
@@ -123,6 +131,10 @@ export default function MerchantProductsPage() {
 
   const [relisting, setRelisting] = useState<ListingSummary | null>(null)
   const [relistQty, setRelistQty] = useState('1')
+  // Null until the options of the listing are read.
+  const [relistOptions, setRelistOptions] = useState<OptionDraft[] | null>(null)
+  const [editOptions, setEditOptions] = useState<OptionDraft[] | null>(null)
+  const [savedOptions, setSavedOptions] = useState('[]')
   const [confirmingRelist, setConfirmingRelist] = useState(false)
 
   const reloadListings = useCallback(async (statusFilter: string) => {
@@ -209,23 +221,45 @@ export default function MerchantProductsPage() {
     }
   }
 
-  const openRelist = (listing: ListingSummary) => {
+  const openRelist = async (listing: ListingSummary) => {
     setRelisting(listing)
     setRelistQty(String(Math.max(1, listing.stock_qty || 1)))
+    setRelistOptions(listing.has_variants ? null : [])
+    if (!listing.has_variants) return
+    try {
+      const { variants } = await v2Catalog.getListing(listing.id)
+      setRelistOptions(toOptionDrafts(variants))
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Impossible de lire les options de l'annonce."))
+      setRelisting(null)
+    }
   }
 
   const handleConfirmRelist = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!relisting) return
-    const qty = Number.parseInt(relistQty, 10)
+    if (!relisting || !relistOptions) return
+    const withOptions = relistOptions.length > 0
+    let variants: ListingVariantInput[] = []
+    try {
+      variants = parseOptions(relistOptions)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Options invalides.'))
+      return
+    }
+    const qty = withOptions ? totalStock(relistOptions) : Number.parseInt(relistQty, 10)
     if (!Number.isInteger(qty) || qty < 1) {
       toast.error('Indiquez une quantité valide (au moins 1).')
       return
     }
     setConfirmingRelist(true)
     try {
-      const updated = await v2Catalog.relistListing(relisting.id, { stock_qty: qty })
-      setListings((prev) => prev.map((l) => (l.id === relisting.id ? { ...l, ...updated } : l)))
+      if (withOptions || relisting.has_variants) {
+        await v2Catalog.updateListing(relisting.id, { variants, stock_qty: qty })
+      }
+      const updated = await v2Catalog.relistListing(relisting.id, withOptions ? {} : { stock_qty: qty })
+      setListings((prev) =>
+        prev.map((l) => (l.id === relisting.id ? { ...l, ...updated, has_variants: withOptions } : l)),
+      )
       toast.success('Annonce remise en vente.')
       setRelisting(null)
     } catch (err) {
@@ -263,12 +297,18 @@ export default function MerchantProductsPage() {
       district: listing.district || '',
     })
     setEditMedia([])
+    setEditOptions(null)
     setLoadingMedia(true)
     try {
       const detail = await v2Catalog.getListing(listing.id)
       setEditMedia(detail.media ?? [])
+      const options = toOptionDrafts(detail.variants)
+      setEditOptions(options)
+      setSavedOptions(JSON.stringify(parseOptions(options)))
     } catch {
       setEditMedia(listing.primary_media ? [listing.primary_media] : [])
+      // Without its options, the stock of a listing that has some stays locked.
+      if (!listing.has_variants) setEditOptions([])
     } finally {
       setLoadingMedia(false)
     }
@@ -324,7 +364,16 @@ export default function MerchantProductsPage() {
       return
     }
 
-    const stockQty = Number.parseInt(editForm.stockQty, 10)
+    let variants: ListingVariantInput[] = []
+    try {
+      variants = parseOptions(editOptions ?? [])
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Options invalides.'))
+      return
+    }
+    // The stock is only sent when the seller changed it: orders may have used some while the form was open.
+    const optionsChanged = editOptions !== null && JSON.stringify(variants) !== savedOptions
+    const stockQty = variants.length > 0 ? totalStock(editOptions ?? []) : Number.parseInt(editForm.stockQty, 10)
     if (!Number.isInteger(stockQty) || stockQty < 0) {
       toast.error('La quantité en stock doit être un entier positif ou nul.')
       return
@@ -340,7 +389,11 @@ export default function MerchantProductsPage() {
         listing_type: editForm.listing_type,
         currency: editForm.currency,
         price_minor: priceMinor,
-        stock_qty: stockQty,
+        stock_qty:
+          optionsChanged || (variants.length === 0 && editForm.stockQty !== String(editing.stock_qty))
+            ? stockQty
+            : undefined,
+        variants: optionsChanged ? variants : undefined,
         is_negotiable: editForm.is_negotiable,
         fulfillment_modes: editForm.fulfillment_modes,
         ...feeFields,
@@ -355,6 +408,7 @@ export default function MerchantProductsPage() {
             ? {
                 ...l,
                 ...updated,
+                has_variants: editOptions ? variants.length > 0 : l.has_variants,
                 category: cat ? { id: cat.id, slug: cat.slug, name: cat.name } : l.category,
               }
             : l,
@@ -830,11 +884,21 @@ export default function MerchantProductsPage() {
                     id="edit-stock"
                     type="number"
                     min="0"
-                    value={editForm.stockQty}
+                    value={editOptions?.length ? totalStock(editOptions) : editForm.stockQty}
                     onChange={(e) => setEditForm({ ...editForm, stockQty: e.target.value })}
+                    disabled={editOptions?.length !== 0}
                     required
                   />
+                  {Boolean(editOptions?.length) && (
+                    <p className="text-xs text-muted-foreground">Total de vos options.</p>
+                  )}
                 </div>
+
+                {editOptions && (
+                  <div className="sm:col-span-2">
+                    <OptionsField options={editOptions} onChange={setEditOptions} />
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-city">Ville *</Label>
@@ -984,7 +1048,7 @@ export default function MerchantProductsPage() {
 
       {/* Relist Dialog */}
       <Dialog open={Boolean(relisting)} onOpenChange={(open) => !open && setRelisting(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">Remettre en vente</DialogTitle>
             <DialogDescription>
@@ -992,22 +1056,30 @@ export default function MerchantProductsPage() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleConfirmRelist} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="relist-qty">Stock à remettre en vente</Label>
-              <Input
-                id="relist-qty"
-                type="number"
-                min="1"
-                value={relistQty}
-                onChange={(e) => setRelistQty(e.target.value)}
-                required
-              />
-            </div>
+            {relistOptions === null ? (
+              <div className="flex justify-center py-6">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Chargement" />
+              </div>
+            ) : relistOptions.length > 0 ? (
+              <OptionsField options={relistOptions} onChange={setRelistOptions} />
+            ) : (
+              <div className="space-y-1.5">
+                <Label htmlFor="relist-qty">Stock à remettre en vente</Label>
+                <Input
+                  id="relist-qty"
+                  type="number"
+                  min="1"
+                  value={relistQty}
+                  onChange={(e) => setRelistQty(e.target.value)}
+                  required
+                />
+              </div>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRelisting(null)}>
                 Annuler
               </Button>
-              <Button type="submit" disabled={confirmingRelist}>
+              <Button type="submit" disabled={confirmingRelist || relistOptions === null}>
                 {confirmingRelist ? 'Activation...' : 'Remettre en vente'}
               </Button>
             </DialogFooter>

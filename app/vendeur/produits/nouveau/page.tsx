@@ -31,6 +31,7 @@ import type {
   FulfillmentMode,
   ListingCondition,
   ListingType,
+  ListingVariantInput,
   Store,
 } from '@/lib/v2/types'
 import {
@@ -42,6 +43,12 @@ import {
   getErrorMessage,
 } from '@/components/merchant/merchant-kit'
 import { FulfillmentFields, parseDeliveryFees } from '@/components/merchant/fulfillment-fields'
+import {
+  OptionsField,
+  parseOptions,
+  totalStock,
+  type OptionDraft,
+} from '@/components/merchant/options-field'
 import { Button } from '@/components/ui/button'
 import { CityField } from '@/components/ui/city-field'
 import { Input } from '@/components/ui/input'
@@ -80,6 +87,7 @@ export default function NewProductPage() {
   const [currency, setCurrency] = useState<CurrencyCode>('XAF')
   const [priceInput, setPriceInput] = useState('')
   const [stockQty, setStockQty] = useState('1')
+  const [options, setOptions] = useState<OptionDraft[]>([])
   const [isNegotiable, setIsNegotiable] = useState(false)
   const [fulfillmentModes, setFulfillmentModes] = useState<FulfillmentMode[]>([
     'pickup',
@@ -210,7 +218,14 @@ export default function NewProductPage() {
       return
     }
 
-    const parsedStock = Number.parseInt(stockQty, 10)
+    let variants: ListingVariantInput[] = []
+    try {
+      variants = parseOptions(options)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Options invalides.'))
+      return
+    }
+    const parsedStock = options.length > 0 ? totalStock(options) : Number.parseInt(stockQty, 10)
     if (!Number.isInteger(parsedStock) || parsedStock < 0) {
       toast.error('La quantité en stock doit être un entier positif ou nul.')
       return
@@ -228,6 +243,7 @@ export default function NewProductPage() {
         price_minor: priceMinor,
         currency,
         stock_qty: parsedStock,
+        variants: variants.length > 0 ? variants : undefined,
         is_negotiable: isNegotiable,
         fulfillment_modes: fulfillmentModes,
         ...feeFields,
@@ -463,12 +479,18 @@ export default function NewProductPage() {
                   id="stock"
                   type="number"
                   min="0"
-                  value={stockQty}
+                  value={options.length > 0 ? totalStock(options) : stockQty}
                   onChange={(e) => setStockQty(e.target.value)}
+                  disabled={options.length > 0}
                   required
                 />
+                {options.length > 0 && (
+                  <p className="text-xs text-muted-foreground">Total de vos options.</p>
+                )}
               </div>
             </div>
+
+            <OptionsField options={options} onChange={setOptions} />
 
             <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/20 p-3.5">
               <div>

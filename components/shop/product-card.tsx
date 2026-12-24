@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import {
   HeartOrganIcon,
   PlusAddIcon,
@@ -17,6 +18,7 @@ import { useFavorites } from '@/stores/favorites'
 import { getConditionLabel, getListingStatusLabel } from './v2-labels'
 
 export function ProductCard({ listing }: { listing: ListingSummary }) {
+  const router = useRouter()
   const addItem = useCart((s) => s.addItem)
   const toggleFav = useFavorites((s) => s.toggle)
   const isFav = useFavorites((s) => s.items.some((i) => i.listing_id === listing.id))
@@ -30,6 +32,10 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
     e.preventDefault()
     e.stopPropagation()
     if (!available) return
+    if (listing.has_variants) {
+      router.push(href)
+      return
+    }
     try {
       await addItem({
         listingId: listing.id,
@@ -118,7 +124,9 @@ export function ProductCard({ listing }: { listing: ListingSummary }) {
         {available && (
           <button
             type="button"
-            aria-label={`Ajouter ${listing.title} au panier`}
+            aria-label={
+              listing.has_variants ? `Choisir une option de ${listing.title}` : `Ajouter ${listing.title} au panier`
+            }
             onClick={add}
             className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs backdrop-blur-sm transition-all duration-150 hover:bg-accent hover:text-white active:scale-95"
           >

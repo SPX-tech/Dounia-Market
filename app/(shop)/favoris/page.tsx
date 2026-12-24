@@ -1,10 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Heart, MapPin, Plus, ShoppingBag, X } from '@/components/icons'
 import { toast } from 'sonner'
 import { useFavorites } from '@/stores/favorites'
 import { useCart } from '@/stores/cart'
+import { v2Catalog } from '@/lib/v2/client'
 import { formatMinor } from '@/lib/v2/money'
 import type { FavoriteItem } from '@/lib/v2/types'
 import { Button } from '@/components/ui/button'
@@ -15,18 +17,29 @@ export default function FavorisPage() {
   const items = useFavorites((s) => s.items)
   const remove = useFavorites((s) => s.remove)
   const addItem = useCart((s) => s.addItem)
+  const router = useRouter()
 
   async function add(fav: FavoriteItem) {
     if (fav.status !== 'active') return
     try {
+      // A favourite may be old: read what the listing is now.
+      const listing = await v2Catalog.getListing(fav.listing_id)
+      if (listing.variants?.length) {
+        router.push(`/produit/${encodeURIComponent(listing.slug || listing.id)}`)
+        return
+      }
       await addItem({
-        listingId: fav.listing_id,
-        title: fav.title,
-        slug: fav.slug,
-        currency: fav.currency,
-        listPriceMinor: fav.price_minor,
-        unitPriceMinor: fav.price_minor,
-        listingStatus: fav.status,
+        listingId: listing.id,
+        sellerId: listing.seller_id,
+        storeId: listing.store_id,
+        title: listing.title,
+        slug: listing.slug,
+        thumbnail: (listing.media?.find((m) => m.is_primary) ?? listing.media?.[0])?.public_url,
+        currency: listing.currency,
+        listPriceMinor: listing.price_minor,
+        unitPriceMinor: listing.price_minor,
+        stockQty: listing.stock_qty,
+        listingStatus: listing.status,
       })
       toast.success('Ajouté au panier', { description: fav.title })
     } catch (err) {

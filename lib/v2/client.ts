@@ -445,13 +445,16 @@ export const v2Catalog = {
     ),
 }
 
+const cartLinePath = (listingId: string, variantId?: string) =>
+  `cart/items/${encodeURIComponent(listingId)}${variantId ? `?variant_id=${encodeURIComponent(variantId)}` : ''}`
+
 export const v2Cart = {
   get: () => v2Fetch<CartView>('cart'),
   addItem: (body: AddCartItemInputBody) => v2Fetch<CartView>('cart/items', { method: 'POST', body }),
-  updateItem: (listingId: string, body: UpdateCartItemInputBody) =>
-    v2Fetch<CartView>(`cart/items/${encodeURIComponent(listingId)}`, { method: 'PATCH', body }),
-  removeItem: (listingId: string) =>
-    v2Fetch<CartView>(`cart/items/${encodeURIComponent(listingId)}`, { method: 'DELETE' }),
+  updateItem: (listingId: string, variantId: string | undefined, body: UpdateCartItemInputBody) =>
+    v2Fetch<CartView>(cartLinePath(listingId, variantId), { method: 'PATCH', body }),
+  removeItem: (listingId: string, variantId?: string) =>
+    v2Fetch<CartView>(cartLinePath(listingId, variantId), { method: 'DELETE' }),
 }
 
 export const v2Addresses = {

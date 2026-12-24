@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupChip } from '@/components/ui/radio-group'
 import {
   Select as RadixSelect,
   SelectContent,
@@ -78,6 +79,12 @@ export function BuyBox({
   const toggleFav = useFavorites((s) => s.toggle)
   const isFav = useFavorites((s) => s.items.some((i) => i.listing_id === listing.id))
 
+  const variants = listing.variants ?? []
+  const inStock = variants.filter((v) => v.stock_qty > 0)
+  const [variantId, setVariantId] = useState(inStock.length === 1 ? inStock[0].id : '')
+  const [variantMissing, setVariantMissing] = useState(false)
+  const variant = variants.find((v) => v.id === variantId)
+
   const [qty, setQty] = useState(1)
   const [sellerProfile, setSellerProfile] = useState<PublicSellerProfile | null>(null)
   const [reviews, setReviews] = useState<Review[]>([])
@@ -98,7 +105,7 @@ export function BuyBox({
 
   const isOwner = Boolean(user && user.id === listing.seller_id)
   const available = listing.status === 'active' && listing.stock_qty > 0
-  const maxQty = Math.max(1, listing.stock_qty)
+  const maxQty = Math.max(1, variant?.stock_qty ?? (variants.length > 0 ? 1 : listing.stock_qty))
   const primaryImage =
     listing.media?.find((m) => m.is_primary)?.public_url ||
     listing.media?.[0]?.public_url ||
@@ -139,10 +146,17 @@ export function BuyBox({
 
   async function handleAddToCart() {
     if (!available) return
+    if (variants.length > 0 && !variant) {
+      setVariantMissing(true)
+      document.getElementById(`option-${inStock[0]?.id}`)?.focus()
+      return
+    }
     try {
       await addItem(
         {
           listingId: listing.id,
+          variantId: variant?.id,
+          variantLabel: variant?.label,
           sellerId: listing.seller_id,
           storeId: listing.store_id,
           title: listing.title,
@@ -151,12 +165,14 @@ export function BuyBox({
           currency: listing.currency,
           listPriceMinor: listing.price_minor,
           unitPriceMinor: listing.price_minor,
-          stockQty: listing.stock_qty,
+          stockQty: variant?.stock_qty ?? listing.stock_qty,
           listingStatus: listing.status,
         },
         qty,
       )
-      toast.success('Ajouté au panier', { description: listing.title })
+      toast.success('Ajouté au panier', {
+        description: variant ? `${listing.title} (${variant.label})` : listing.title,
+      })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Ajout au panier impossible.')
     }
@@ -304,7 +320,7 @@ export function BuyBox({
           </span>
           <Badge className={cn('border-0 text-xs', available ? 'bg-accent/12 text-accent' : 'bg-white text-muted-foreground')}>
             {available
-              ? `${listing.stock_qty} en stock`
+              ? `${variant?.stock_qty ?? listing.stock_qty} en stock`
               : getListingStatusLabel(listing.status)}
           </Badge>
         </div>
@@ -364,6 +380,38 @@ export function BuyBox({
         )}
 
         <Separator className="my-5 bg-foreground/8" />
+
+        {variants.length > 0 && (
+          <div className="mb-5">
+            <p id="options-label" className="text-sm font-medium">
+              Option
+            </p>
+            <RadioGroup
+              value={variantId}
+              onValueChange={(id) => {
+                setVariantId(id)
+                setVariantMissing(false)
+                setQty((q) => Math.min(q, Math.max(1, variants.find((v) => v.id === id)?.stock_qty ?? 1)))
+              }}
+              disabled={!available || isOwner}
+              aria-labelledby="options-label"
+              aria-describedby={variantMissing ? 'options-error' : undefined}
+              className="mt-2 flex flex-wrap gap-2"
+            >
+              {variants.map((v) => (
+                <RadioGroupChip key={v.id} id={`option-${v.id}`} value={v.id} disabled={v.stock_qty === 0}>
+                  {v.label}
+                  {v.stock_qty === 0 && <span className="sr-only"> (épuisé)</span>}
+                </RadioGroupChip>
+              ))}
+            </RadioGroup>
+            {variantMissing && (
+              <p id="options-error" role="alert" className="mt-2 text-sm text-destructive">
+                Choisissez une option avant d'ajouter l'article au panier.
+              </p>
+            )}
+          </div>
+        )}
 
         {available && !isOwner && (
           <div className="mb-4 flex items-center gap-4">
