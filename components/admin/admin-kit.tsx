@@ -56,6 +56,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   'payment.received_for_closed_order': 'Argent reçu pour une commande annulée',
   'payment.refund_unmatched': 'Remboursement sans commande correspondante',
   'payment.refunded_after_release': 'Remboursé par le prestataire après versement au vendeur',
+  'support.closed': 'Message marqué comme traité',
+  'support.reopened': 'Message remis à traiter',
   'payment.refund_overlap': "Paiement rendu en entier par le prestataire, dont une part déjà envoyée à la main : à vérifier",
   'payout.confirmed': 'Retrait versé',
   'payout.rejected': 'Retrait refusé',
@@ -97,6 +99,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   seller_profile: 'Vendeur',
   suborder: 'Vente',
   user: 'Compte',
+  support_message: 'Message',
 }
 
 /** Who did it: a role, or the site itself. */
