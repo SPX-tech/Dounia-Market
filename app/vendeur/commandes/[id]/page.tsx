@@ -37,6 +37,7 @@ import {
   getErrorMessage,
   parseDeliveryAddress,
 } from '@/components/merchant/merchant-kit'
+import { ReturnDecision } from '@/components/merchant/return-decision'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -346,6 +347,11 @@ export default function MerchantOrderDetailPage() {
               </div>
             </form>
           )}
+
+          <ReturnDecision
+            sub={suborder}
+            onChange={(next) => setSuborder((prev) => (prev ? { ...prev, return: next } : prev))}
+          />
 
           {suborder.cancel_note && (
             <p className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">

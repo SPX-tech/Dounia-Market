@@ -11,6 +11,7 @@ import {
   Loader2,
   RotateCcw,
   Search,
+  Undo2,
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
@@ -36,6 +37,7 @@ import {
   getErrorMessage,
   shortId,
 } from '@/components/admin/admin-kit'
+import { ReturnsTab } from '@/components/admin/returns-tab'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -63,6 +65,7 @@ const REFUND_REASONS: Record<string, string> = {
   cancelled_by_buyer: "Annulée par l'acheteur",
   cancelled_by_admin: "Annulée par l'équipe",
   dispute: "Litige en faveur de l'acheteur",
+  returned: 'Article rendu au vendeur',
   provider_refund: 'Remboursé par le prestataire',
 }
 
@@ -74,7 +77,7 @@ function AdminFinancesInner() {
   const searchParams = useSearchParams()
   const initialTab = searchParams.get('tab')
   const defaultTab =
-    initialTab === 'payouts' || initialTab === 'refunds' || initialTab === 'audit'
+    initialTab === 'payouts' || initialTab === 'refunds' || initialTab === 'returns' || initialTab === 'audit'
       ? initialTab
       : 'disputes'
 
@@ -269,6 +272,10 @@ function AdminFinancesInner() {
           <TabsTrigger value="payouts" className="gap-1.5">
             <Banknote className="h-4 w-4" aria-hidden="true" />
             Retraits vendeurs ({payouts.length})
+          </TabsTrigger>
+          <TabsTrigger value="returns" className="gap-1.5">
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
+            Retours
           </TabsTrigger>
           <TabsTrigger value="refunds" className="gap-1.5">
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -470,6 +477,10 @@ function AdminFinancesInner() {
               </table>
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="returns">
+          <ReturnsTab />
         </TabsContent>
 
         <TabsContent value="refunds" className="space-y-4">

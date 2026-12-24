@@ -34,6 +34,7 @@ import { HandoffPin } from '@/components/shop/handoff-pin'
 import { OrderPayment } from '@/components/shop/order-payment'
 import { OrderStatusBadge } from '@/components/shop/order-status-badge'
 import { OrderTimeline } from '@/components/shop/order-timeline'
+import { ReturnPanel } from '@/components/shop/return-panel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -449,6 +450,8 @@ export default function CommandeDetailPage({ params }: { params: Promise<{ id: s
                         ))}
                       </ul>
                     </div>
+
+                    <ReturnPanel sub={sub} cash={cash} onChange={loadOrder} />
 
                     <div className="flex flex-wrap gap-2 empty:hidden border-t border-border pt-4">
                       {canConfirm && !cash && (

@@ -6,6 +6,8 @@ import type {
   AddCartItemInputBody,
   AddressesOutputBody,
   AdminRefund,
+  AdminReturn,
+  AdminReturnFilter,
   AdminReport,
   AdminUserDetail,
   BalancesOutputBody,
@@ -80,7 +82,9 @@ import type {
   PublicSellerProfile,
   PublicStoreView,
   RealtimeEvent,
+  OrderReturn,
   RegisterRequestBody,
+  ReturnRequestBody,
   RelistListingInputBody,
   Report,
   ReportStatus,
@@ -524,6 +528,18 @@ export const v2SellerOrders = {
     }),
 }
 
+export const v2Returns = {
+  request: (body: ReturnRequestBody) => v2Fetch<OrderReturn>('returns', { method: 'POST', body }),
+  cancel: (id: string) =>
+    v2Fetch<OrderReturn>(`returns/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  accept: (id: string) =>
+    v2Fetch<OrderReturn>(`seller/returns/${encodeURIComponent(id)}/accept`, { method: 'POST' }),
+  refuse: (id: string, note: string) =>
+    v2Fetch<OrderReturn>(`seller/returns/${encodeURIComponent(id)}/refuse`, { method: 'POST', body: { note } }),
+  received: (id: string) =>
+    v2Fetch<OrderReturn>(`seller/returns/${encodeURIComponent(id)}/received`, { method: 'POST' }),
+}
+
 export const v2Escrow = {
   get: (suborderId: string) => v2Fetch<EscrowHold>(`escrow/${encodeURIComponent(suborderId)}`),
   openDispute: (suborderId: string, body: DisputeInputBody) =>
@@ -710,6 +726,10 @@ export const v2Admin = {
   }) => v2Fetch<ListAdminDisputesOutputBody>('admin/disputes', { query: params }),
   listRefunds: (params?: { status?: 'due' | 'sent' | 'all'; limit?: number; offset?: number }) =>
     v2Fetch<{ refunds: AdminRefund[] | null }>('admin/refunds', { query: params }),
+  listReturns: (params?: { status?: AdminReturnFilter; limit?: number; offset?: number }) =>
+    v2Fetch<{ returns: AdminReturn[] | null }>('admin/returns', { query: params }),
+  resolveReturn: (id: string, body: { decision: 'refund' | 'close'; note: string }) =>
+    v2Fetch<ActionConfirmation>(`admin/returns/${encodeURIComponent(id)}/resolve`, { method: 'POST', body }),
   confirmRefund: (refundId: string, providerRef: string) =>
     v2Fetch<ActionConfirmation>(`admin/refunds/${encodeURIComponent(refundId)}/confirm`, {
       method: 'POST',

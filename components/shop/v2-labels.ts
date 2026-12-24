@@ -118,7 +118,22 @@ export const LEDGER_LABELS: Record<string, string> = {
   payout_request: 'Demande de retrait',
   payout_settlement: 'Retrait versé',
   payout_reversal: 'Retrait annulé',
+  return_reserve: 'Mis de côté pour un retour',
+  return_release: 'Retour annulé',
+  cod_commission_return: 'Commission rendue après un retour',
 }
+
+/** Why a buyer sends an item back. */
+export const RETURN_REASONS = [
+  { value: 'damaged', label: 'Abîmé ou en panne' },
+  { value: 'not_as_described', label: "Différent de l'annonce" },
+  { value: 'wrong_item', label: 'Mauvais article reçu' },
+  { value: 'changed_mind', label: "J'ai changé d'avis" },
+] as const
+
+export const RETURN_REASON_LABELS: Record<string, string> = Object.fromEntries(
+  RETURN_REASONS.map((r) => [r.value, r.label]),
+)
 
 /** What a buyer can choose when reporting a listing. */
 export const REPORT_REASONS = [

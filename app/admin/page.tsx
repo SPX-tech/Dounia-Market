@@ -14,6 +14,7 @@ import {
   ScrollText,
   RefreshCw,
   RotateCcw,
+  Undo2,
 } from '@/components/icons'
 import { useAuth } from '@/stores/auth'
 import { v2Admin } from '@/lib/v2/client'
@@ -156,6 +157,13 @@ export default function AdminOverview() {
               hint="À envoyer aux vendeurs"
               tone={(stats?.pending_manual_payouts_count ?? 0) > 0 ? 'warn' : 'default'}
               icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+            />
+            <StatCard
+              href="/admin/finances?tab=returns"
+              label="Retours en cours"
+              value={stats?.open_returns_count ?? 0}
+              hint="À suivre entre acheteur et vendeur"
+              icon={<Undo2 className="h-4 w-4" aria-hidden="true" />}
             />
             <StatCard
               href="/admin/finances?tab=refunds"
