@@ -70,9 +70,9 @@ const REFUND_REASONS: Record<string, string> = {
 }
 
 /** The provider may already have paid the buyer back, without telling for which sale. */
-function unmatchedRefundNote(r: AdminRefund) {
-  return r.unmatched_refund_minor
-    ? `Le prestataire a déjà rendu ${formatMoney(r.unmatched_refund_minor, r.currency)} sur cette commande.`
+function providerReturnedNote(r: AdminRefund) {
+  return r.provider_returned_minor
+    ? `Le prestataire a déjà rendu ${formatMoney(r.provider_returned_minor, r.currency)} sur cette commande.`
     : 'Le prestataire a déjà rendu de l\'argent sur cette commande, sans préciser le montant.'
 }
 
@@ -548,9 +548,9 @@ function AdminFinancesInner() {
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {REFUND_REASONS[r.reason] ?? r.reason}
-                        {r.status === 'due' && r.unmatched_refund_minor !== undefined && (
+                        {r.status === 'due' && r.provider_returned_minor !== undefined && (
                           <p className="mt-1 max-w-xs font-medium text-amber-800 dark:text-amber-300">
-                            {unmatchedRefundNote(r)}
+                            {providerReturnedNote(r)}
                           </p>
                         )}
                       </td>
@@ -745,9 +745,9 @@ function AdminFinancesInner() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleConfirmRefund} className="space-y-4">
-            {refundTarget?.unmatched_refund_minor !== undefined && (
+            {refundTarget?.provider_returned_minor !== undefined && (
               <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                {unmatchedRefundNote(refundTarget)} Vérifiez chez le prestataire que ce n&apos;est pas ce remboursement
+                {providerReturnedNote(refundTarget)} Vérifiez chez le prestataire que ce n&apos;est pas ce remboursement
                 avant d&apos;envoyer l&apos;argent.
               </p>
             )}
