@@ -69,6 +69,13 @@ const REFUND_REASONS: Record<string, string> = {
   provider_refund: 'Remboursé par le prestataire',
 }
 
+/** The provider may already have paid the buyer back, without telling for which sale. */
+function unmatchedRefundNote(r: AdminRefund) {
+  return r.unmatched_refund_minor
+    ? `Le prestataire a déjà rendu ${formatMoney(r.unmatched_refund_minor, r.currency)} sur cette commande.`
+    : 'Le prestataire a déjà rendu de l\'argent sur cette commande, sans préciser le montant.'
+}
+
 /** Someone from the team sends a manual payout. A provider already sends the others. */
 const isManualPayout = (p: AdminPayoutSummary) => !p.provider || p.provider === 'manual'
 
@@ -541,6 +548,11 @@ function AdminFinancesInner() {
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {REFUND_REASONS[r.reason] ?? r.reason}
+                        {r.status === 'due' && r.unmatched_refund_minor !== undefined && (
+                          <p className="mt-1 max-w-xs font-medium text-amber-800 dark:text-amber-300">
+                            {unmatchedRefundNote(r)}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
                         {formatMoney(r.amount_minor, r.currency)}
@@ -733,6 +745,12 @@ function AdminFinancesInner() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleConfirmRefund} className="space-y-4">
+            {refundTarget?.unmatched_refund_minor !== undefined && (
+              <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                {unmatchedRefundNote(refundTarget)} Vérifiez chez le prestataire que ce n&apos;est pas ce remboursement
+                avant d&apos;envoyer l&apos;argent.
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="refund-ref">Référence du transfert</Label>
               <Input

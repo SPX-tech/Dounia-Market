@@ -1258,6 +1258,8 @@ export interface AdminRefund {
   provider_ref?: string
   sent_at?: string
   created_at: string
+  /** Already returned by the provider on this order without being attached to a sale. 0 when it gave no amount. */
+  unmatched_refund_minor?: number
 }
 
 export type AdminDashboard = DashboardStats
