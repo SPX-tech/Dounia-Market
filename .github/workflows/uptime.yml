@@ -1,0 +1,37 @@
+name: Uptime
+
+# Watches production from outside the server it runs on. GitHub writes to the last person who changed the
+# schedule when a run fails.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Website, API and database
+        run: |
+          check() {
+            curl -fsS -o /dev/null --max-time 20 --retry 4 --retry-delay 20 --retry-all-errors "$1" && echo "ok $1"
+          }
+          failed=0
+          check https://douniamarket.com/ || failed=1
+          check "https://douniamarket.com/api/v2/listings?limit=1" || failed=1
+          check https://api.douniamarket.com/readyz || failed=1
+          exit $failed
+
+      - name: Certificates valid for two more weeks
+        if: always()
+        run: |
+          for host in douniamarket.com api.douniamarket.com; do
+            openssl s_client -servername "$host" -connect "$host:443" </dev/null 2>/dev/null |
+              openssl x509 -noout -checkend 1209600 || { echo "$host: certificate expires soon"; exit 1; }
+          done
