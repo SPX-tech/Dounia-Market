@@ -385,7 +385,7 @@ export default function MerchantSettingsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="upgrade-tax">Identifiant fiscal (NIF / SIREN / RCCM)</Label>
+                <Label htmlFor="upgrade-tax">Numéro fiscal (NIF) ou registre du commerce (RCCM)</Label>
                 <Input
                   id="upgrade-tax"
                   value={upTaxId}

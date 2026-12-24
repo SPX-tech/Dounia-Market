@@ -5,8 +5,6 @@ const nextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: 'api.douniamarket.com', pathname: '/media/**' },
       { protocol: 'https', hostname: 'api.douniamarket.com', pathname: '/storage/**' },
-      { protocol: 'https', hostname: 'picsum.photos' },
-      { protocol: 'https', hostname: 'images.unsplash.com' },
     ],
   },
 }

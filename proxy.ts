@@ -6,7 +6,7 @@ const SESSION_COOKIE = 'dounia_session'
 // Routes requiring an authenticated session (role enforcement happens via /api/v2/me in layouts).
 const PROTECTED = ['/vendeur', '/admin', '/compte', '/checkout', '/messages', '/livreur']
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl
   const needsAuth = PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   if (!needsAuth) return NextResponse.next()

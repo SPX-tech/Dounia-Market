@@ -14,6 +14,7 @@ import {
   type AppIcon,
 } from '@/components/icons'
 import { CATEGORY_META_BY_SLUG } from '@/components/shop/categories-meta'
+import { CHAD_CITY_NAMES } from '@/lib/cities'
 import { v2Catalog } from '@/lib/v2/client'
 import { parseMajorToMinor, SUPPORTED_CURRENCIES } from '@/lib/v2/money'
 import type {
@@ -103,7 +104,6 @@ function CatalogueContent() {
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
 
   const [searchInput, setSearchInput] = useState(queryParam)
-  const [cityInput, setCityInput] = useState(cityParam)
   const [minInput, setMinInput] = useState(minPriceParam)
   const [maxInput, setMaxInput] = useState(maxPriceParam)
 
@@ -119,11 +119,6 @@ function CatalogueContent() {
   if (prevQueryParam !== queryParam) {
     setPrevQueryParam(queryParam)
     setSearchInput(queryParam)
-  }
-  const [prevCityParam, setPrevCityParam] = useState(cityParam)
-  if (prevCityParam !== cityParam) {
-    setPrevCityParam(cityParam)
-    setCityInput(cityParam)
   }
   const [prevMinParam, setPrevMinParam] = useState(minPriceParam)
   if (prevMinParam !== minPriceParam) {
@@ -290,7 +285,6 @@ function CatalogueContent() {
     e.preventDefault()
     setParams({
       q: searchInput.trim() || null,
-      ville: cityInput.trim() || null,
       min: minInput.trim() || null,
       max: maxInput.trim() || null,
     })
@@ -298,7 +292,6 @@ function CatalogueContent() {
 
   function resetAll() {
     setSearchInput('')
-    setCityInput('')
     setMinInput('')
     setMaxInput('')
     router.replace(pathname, { scroll: false })
@@ -359,13 +352,22 @@ function CatalogueContent() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-6">
-            <Input
-              value={cityInput}
-              onChange={(e) => setCityInput(e.target.value)}
-              placeholder="Ville"
-              aria-label="Filtrer par ville"
-              className="h-10 rounded-full border-0 bg-secondary px-4 shadow-none focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-accent/25"
-            />
+            <RadixSelect value={cityParam || 'all'} onValueChange={(v) => setParams({ ville: v })}>
+              <SelectTrigger className="data-[size=default]:h-10 w-full rounded-full border-0 bg-secondary px-4 shadow-none" aria-label="Filtrer par ville">
+                <SelectValue placeholder="Ville" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                <SelectItem value="all">Toutes les villes</SelectItem>
+                {cityParam && !CHAD_CITY_NAMES.includes(cityParam) && (
+                  <SelectItem value={cityParam}>{cityParam}</SelectItem>
+                )}
+                {CHAD_CITY_NAMES.map((city) => (
+                  <SelectItem key={city} value={city}>
+                    {city}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </RadixSelect>
 
             <RadixSelect
               value={conditionParam}

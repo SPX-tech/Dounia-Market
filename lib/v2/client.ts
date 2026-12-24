@@ -103,6 +103,7 @@ import type {
   SellerOrdersOutputBody,
   SellerReviewResult,
   SellerSuborderStatusInputBody,
+  SellerSuborderView,
   SendMessageInputBody,
   SessionsListOutputBody,
   Store,
@@ -513,6 +514,7 @@ export const v2Orders = {
 export const v2SellerOrders = {
   list: (params?: { status?: string; limit?: number; offset?: number }) =>
     v2Fetch<SellerOrdersOutputBody>('seller/orders', { query: params }),
+  get: (suborderId: string) => v2Fetch<SellerSuborderView>(`seller/orders/${encodeURIComponent(suborderId)}`),
   updateStatus: (suborderId: string, body: SellerSuborderStatusInputBody) =>
     v2Fetch<Suborder>(`seller/orders/${encodeURIComponent(suborderId)}/status`, {
       method: 'POST',

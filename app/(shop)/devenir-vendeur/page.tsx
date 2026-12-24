@@ -322,7 +322,7 @@ export default function DevenirVendeurPage() {
                 </RadixSelect>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="upgrade-tax">NIF / SIRET (optionnel)</Label>
+                <Label htmlFor="upgrade-tax">NIF ou RCCM (optionnel)</Label>
                 <Input
                   id="upgrade-tax"
                   value={taxId}

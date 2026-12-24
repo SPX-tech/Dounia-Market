@@ -347,9 +347,15 @@ export default function CheckoutPage() {
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
             {previewError || 'Ajoutez des articles à votre panier avant de commander.'}
           </p>
-          <Button asChild className="mt-6">
-            <Link href="/catalogue">Explorer le catalogue</Link>
-          </Button>
+          {previewError ? (
+            <Button className="mt-6" onClick={() => location.reload()}>
+              Réessayer
+            </Button>
+          ) : (
+            <Button asChild className="mt-6">
+              <Link href="/catalogue">Explorer le catalogue</Link>
+            </Button>
+          )}
         </div>
       </div>
     )

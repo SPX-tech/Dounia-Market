@@ -86,19 +86,16 @@ export default function MerchantOrderDetailPage() {
     let active = true
 
     Promise.allSettled([
-      v2SellerOrders.list({ limit: 100 }),
+      v2SellerOrders.get(suborderId),
       v2Escrow.get(suborderId),
     ])
-      .then(([ordersRes, escrowRes]) => {
+      .then(([orderRes, escrowRes]) => {
         if (!active) return
-        if (ordersRes.status === 'fulfilled') {
-          const found = (ordersRes.value.suborders ?? []).find((s) => s.id === suborderId) || null
-          setSuborder(found)
-          if (found?.tracking_code) {
-            setTrackingCode(found.tracking_code)
-          }
-        } else {
-          toast.error(getErrorMessage(ordersRes.reason, 'Impossible de charger la commande.'))
+        if (orderRes.status === 'fulfilled') {
+          setSuborder(orderRes.value)
+          setTrackingCode(orderRes.value.tracking_code ?? '')
+        } else if (!(orderRes.reason instanceof V2ApiError && orderRes.reason.status === 404)) {
+          toast.error(getErrorMessage(orderRes.reason, 'Impossible de charger la commande.'))
         }
         if (escrowRes.status === 'fulfilled') {
           setEscrow(escrowRes.value)
