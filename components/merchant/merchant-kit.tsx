@@ -189,9 +189,7 @@ export function StatCard({
       <div className="flex items-center justify-between gap-3">
         <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
         {icon && (
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-            {icon}
-          </span>
+          <span className="shrink-0 text-muted-foreground">{icon}</span>
         )}
       </div>
       <p className="mt-3 font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Minus, Plus, Trash2, ShoppingBag, Tag } from '@/components/icons'
 import { toast } from 'sonner'
+import { RefusedLines } from '@/components/shop/refused-lines'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -39,6 +40,7 @@ export function CartDrawer() {
             Votre panier {count > 0 && <span className="text-muted-foreground">({count})</span>}
           </SheetTitle>
         </SheetHeader>
+        <RefusedLines className="mx-5 mt-4" />
 
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">

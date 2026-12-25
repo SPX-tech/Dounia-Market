@@ -43,6 +43,7 @@ import {
   getFulfillmentLabel,
 } from '@/components/shop/v2-labels'
 import { Badge } from '@/components/ui/badge'
+import { RefusedLines } from '@/components/shop/refused-lines'
 import { Button } from '@/components/ui/button'
 import { CityField } from '@/components/ui/city-field'
 import {
@@ -337,6 +338,7 @@ export default function CheckoutPage() {
     return (
       <div className="container-page py-10 md:py-14">
         <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">Commande</h1>
+        <RefusedLines className="mt-6" />
         <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
             <ShoppingBag className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
@@ -347,9 +349,15 @@ export default function CheckoutPage() {
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
             {previewError || 'Ajoutez des articles à votre panier avant de commander.'}
           </p>
-          <Button asChild className="mt-6">
-            <Link href="/catalogue">Explorer le catalogue</Link>
-          </Button>
+          {previewError ? (
+            <Button className="mt-6" onClick={() => location.reload()}>
+              Réessayer
+            </Button>
+          ) : (
+            <Button asChild className="mt-6">
+              <Link href="/catalogue">Explorer le catalogue</Link>
+            </Button>
+          )}
         </div>
       </div>
     )
@@ -369,6 +377,7 @@ export default function CheckoutPage() {
             ? "Vous payez à la remise, une fois l'article vérifié."
             : "Votre argent reste bloqué jusqu'à la remise de l'article."}
         </p>
+        <RefusedLines className="mt-5" />
       </div>
 
       <form onSubmit={handlePlaceOrder} className="grid gap-8 lg:grid-cols-[1fr_400px]">
@@ -567,9 +576,7 @@ export default function CheckoutPage() {
                     )}
                   >
                     <RadioGroupItem value={method.code} className="mt-1" />
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
-                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-foreground">
                         {PAYMENT_PROVIDER_LABELS[method.code] ?? method.label}

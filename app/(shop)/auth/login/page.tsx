@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Loader2, Mail, Phone, ShieldCheck } from '@/components/icons'
+import { ArrowLeft, ArrowRight, Loader2, Mail, Phone } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { safeInternalPath } from '@/components/shop/v2-labels'
@@ -125,10 +125,7 @@ function LoginInner() {
     <div className="container-page flex min-h-[70vh] items-center justify-center py-12">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-foreground">
-            <ShieldCheck size={22} accent="var(--accent)" aria-hidden="true" />
-          </span>
-          <h1 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">Connexion</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em]">Connexion</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Accédez à votre compte Dounia Market.
           </p>

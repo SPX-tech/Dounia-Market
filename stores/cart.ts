@@ -47,6 +47,12 @@ export interface AddCartLineInput extends CartLineKey {
   listingStatus?: string
 }
 
+/** An article chosen before signing in that the account's cart did not accept. */
+export interface RefusedLine {
+  title: string
+  reason: string
+}
+
 interface CartState {
   mode: 'guest' | 'server'
   cartId: string | null
@@ -56,6 +62,8 @@ interface CartState {
   isOpen: boolean
   loading: boolean
   error: string | null
+  refused: RefusedLine[]
+  dismissRefused: () => void
   syncWithServer: (authenticated: boolean) => Promise<void>
   refresh: () => Promise<void>
   resetToGuest: () => void
@@ -125,6 +133,9 @@ export const useCart = create<CartState>()(
       isOpen: false,
       loading: false,
       error: null,
+      refused: [],
+
+      dismissRefused: () => set({ refused: [] }),
 
       syncWithServer: async (authenticated) => {
         if (!authenticated) {
@@ -138,19 +149,15 @@ export const useCart = create<CartState>()(
         set({ mode: 'server', loading: true, error: null })
 
         // Merge any guest cart lines into the server cart once on login.
-        if (guestItems.length > 0) {
-          for (const guestItem of guestItems) {
-            try {
-              await v2Cart.addItem({
-                listing_id: guestItem.listingId,
-                variant_id: guestItem.variantId,
-                qty: guestItem.qty,
-              })
-            } catch {
-              // Skip unavailable or incompatible guest items and load canonical cart.
-            }
+        const refused: RefusedLine[] = []
+        for (const { listingId, variantId, qty, title } of guestItems) {
+          try {
+            await v2Cart.addItem({ listing_id: listingId, variant_id: variantId, qty })
+          } catch (err) {
+            refused.push({ title, reason: err instanceof Error ? err.message : 'Ajout au panier impossible.' })
           }
         }
+        if (refused.length > 0) set({ refused })
 
         try {
           const view = await v2Cart.get()
@@ -189,6 +196,7 @@ export const useCart = create<CartState>()(
           isOpen: false,
           loading: false,
           error: null,
+          refused: [],
         })
       },
 
@@ -363,6 +371,8 @@ export const useCart = create<CartState>()(
       partialize: (s) => ({
         items: s.mode === 'guest' ? s.items : [],
         currency: s.currency,
+        // Signing in reloads the page: the visitor must still find this on the next one.
+        refused: s.refused,
         subtotalMinor: s.mode === 'guest' ? s.subtotalMinor : 0,
       }),
     },

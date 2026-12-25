@@ -6,12 +6,10 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
   ArrowRight,
-  Building2,
   CheckCircle2,
   Loader2,
   ShieldCheck,
   Store,
-  Zap,
 } from '@/components/icons'
 import { v2Sellers } from '@/lib/v2/client'
 import { useAuth } from '@/stores/auth'
@@ -119,7 +117,7 @@ export default function DevenirVendeurPage() {
         <h1 className="font-display text-3xl font-extrabold tracking-[-0.025em] sm:text-4xl md:text-5xl">
           Vendre sur Dounia Market
         </h1>
-        <p className="mt-3 text-base text-muted-foreground sm:text-lg">
+        <p className="mt-3 text-balance text-base text-muted-foreground sm:text-lg">
           Tout le monde peut vendre, tout de suite et sans papier. La vérification vient après, si
           vous la voulez.
         </p>
@@ -128,20 +126,15 @@ export default function DevenirVendeurPage() {
       {/* Instant activation */}
       <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-              <Zap className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="font-display text-xl font-bold tracking-tight">
-                {alreadySeller ? 'Votre espace vendeur est actif' : 'Commencer à vendre'}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {alreadySeller
-                  ? `Votre niveau : ${getSellerLevelLabel(seller?.profile.tier)}.`
-                  : 'Ouvrez votre boutique, puis publiez votre première annonce.'}
-              </p>
-            </div>
+          <div>
+            <h2 className="font-display text-xl font-bold tracking-tight">
+              {alreadySeller ? 'Votre espace vendeur est actif' : 'Commencer à vendre'}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {alreadySeller
+                ? `Votre niveau : ${getSellerLevelLabel(seller?.profile.tier)}.`
+                : 'Ouvrez votre boutique, puis publiez votre première annonce.'}
+            </p>
           </div>
           {alreadySeller && (
             <Badge className="border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
@@ -237,19 +230,14 @@ export default function DevenirVendeurPage() {
 
       {/* Verification request */}
       <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
-            <Building2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="font-display text-xl font-bold tracking-tight">
-              Faire vérifier mon compte
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Facultatif. Le badge vérifié rassure les acheteurs, et une entreprise vérifiée peut
-              ouvrir plusieurs boutiques.
-            </p>
-          </div>
+        <div>
+          <h2 className="font-display text-xl font-bold tracking-tight">
+            Faire vérifier mon compte
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Facultatif. Le badge vérifié rassure les acheteurs, et une entreprise vérifiée peut
+            ouvrir plusieurs boutiques.
+          </p>
         </div>
 
         {upgradeDone ? (
@@ -322,7 +310,7 @@ export default function DevenirVendeurPage() {
                 </RadixSelect>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="upgrade-tax">NIF / SIRET (optionnel)</Label>
+                <Label htmlFor="upgrade-tax">NIF ou RCCM (optionnel)</Label>
                 <Input
                   id="upgrade-tax"
                   value={taxId}

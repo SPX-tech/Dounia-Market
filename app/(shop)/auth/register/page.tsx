@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, Mail, Phone, UserPlus } from '@/components/icons'
+import { ArrowLeft, Loader2, Mail, Phone } from '@/components/icons'
 import { toast } from 'sonner'
 import { useAuth } from '@/stores/auth'
 import { safeInternalPath } from '@/components/shop/v2-labels'
@@ -116,10 +116,7 @@ function RegisterInner() {
     <div className="container-page flex min-h-[70vh] items-center justify-center py-12">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <UserPlus className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-          </span>
-          <h1 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">Créer un compte</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em]">Créer un compte</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Achetez et vendez librement sur Dounia Market.
           </p>

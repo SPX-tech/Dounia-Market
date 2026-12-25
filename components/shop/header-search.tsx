@@ -82,7 +82,7 @@ export function HeaderSearch({ className, compact = false }: HeaderSearchProps) 
       )}
       <button
         type="submit"
-        aria-label="Lancer la recherche"
+        aria-label={compact ? 'Lancer la recherche' : undefined}
         className={cn(
           'inline-flex shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-medium text-background transition-all hover:bg-foreground/88 active:scale-95',
           compact ? 'h-8 w-8' : 'ml-1 h-8 px-4',

@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { formatMinor } from '@/lib/v2/money'
 import { useCart, selectSubtotalMinor, type CartLineItem, lineKey } from '@/stores/cart'
 import { Badge } from '@/components/ui/badge'
+import { RefusedLines } from '@/components/shop/refused-lines'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 
@@ -41,6 +42,7 @@ export default function CartPage() {
         <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
           Votre panier
         </h1>
+        <RefusedLines className="mt-6" />
         <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center shadow-soft">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/60 text-muted-foreground">
             <ShoppingCart className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
@@ -67,6 +69,7 @@ export default function CartPage() {
       <p className="mt-2 text-muted-foreground">
         {items.length} article{items.length > 1 ? 's' : ''} dans votre panier.
       </p>
+      <RefusedLines className="mt-5" />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
         <ul className="space-y-4">
