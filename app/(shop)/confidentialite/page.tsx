@@ -20,7 +20,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: 'Pourquoi',
     body: [
-      "Pour faire fonctionner votre compte, vos commandes, vos paiements et vos retraits, vous prévenir de ce qui se passe, régler les litiges et empêcher la fraude. Les annonces que vous regardez, gardez en favori ou achetez, et vos recherches, servent à vous proposer d'autres annonces. Nous ne vendons pas vos données et le site ne contient aucune publicité.",
+      "Pour faire fonctionner votre compte, vos commandes, vos paiements et vos retraits, vous prévenir de ce qui se passe, régler les litiges et empêcher la fraude. Les annonces que vous regardez, gardez en favori, mettez au panier ou achetez, et vos recherches, servent à vous proposer d'autres annonces. Nous ne vendons pas vos données et le site ne contient aucune publicité.",
     ],
   },
   {
