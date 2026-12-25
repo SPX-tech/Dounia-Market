@@ -115,10 +115,14 @@ function CatalogueContent() {
   const [error, setError] = useState(false)
 
   // Keep input fields in sync when URL query parameters change externally.
+  // The address follows the search field with a delay. Copying it back while someone types would erase their last letters.
   const [prevQueryParam, setPrevQueryParam] = useState(queryParam)
+  const [sentQueries, setSentQueries] = useState<string[]>([])
   if (prevQueryParam !== queryParam) {
     setPrevQueryParam(queryParam)
-    setSearchInput(queryParam)
+    const sent = sentQueries.indexOf(queryParam)
+    if (sent === -1) setSearchInput(queryParam) // from elsewhere: header search, Back button
+    setSentQueries(sent === -1 ? [] : sentQueries.slice(sent + 1))
   }
   const [prevMinParam, setPrevMinParam] = useState(minPriceParam)
   if (prevMinParam !== minPriceParam) {
@@ -150,6 +154,7 @@ function CatalogueContent() {
   useEffect(() => {
     const handle = setTimeout(() => {
       if (searchInput.trim() !== queryParam) {
+        setSentQueries((sent) => [...sent, searchInput.trim()])
         setParams({ q: searchInput.trim() || null })
       }
     }, 300)
@@ -283,6 +288,7 @@ function CatalogueContent() {
 
   function applyFacetForm(e: React.FormEvent) {
     e.preventDefault()
+    if (searchInput.trim() !== queryParam) setSentQueries((sent) => [...sent, searchInput.trim()])
     setParams({
       q: searchInput.trim() || null,
       min: minInput.trim() || null,
