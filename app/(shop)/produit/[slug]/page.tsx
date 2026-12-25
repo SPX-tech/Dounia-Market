@@ -3,10 +3,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buildUpstreamV2Url } from '@/lib/v2/server'
-import type { DeliveryRate, ListingDetail, ListingPage } from '@/lib/v2/types'
+import type { DeliveryRate, ListingDetail, ListingSummary } from '@/lib/v2/types'
 import { ProductGallery } from '@/components/shop/product-gallery'
 import { BuyBox } from '@/components/shop/buy-box'
 import { ProductCard } from '@/components/shop/product-card'
+import { RecordView } from '@/components/shop/record-view'
 import { categoryLabel } from '@/components/shop/categories-meta'
 
 interface PageProps {
@@ -38,23 +39,16 @@ async function fetchDeliveryRatesSSR(storeId: string): Promise<DeliveryRate[]> {
   }
 }
 
-async function fetchRelatedSSR(categoryId: string, excludeId: string) {
+async function fetchSimilarSSR(listingId: string): Promise<ListingSummary[]> {
   try {
-    const qs = new URLSearchParams({
-      category_id: categoryId,
-      status: 'active',
-      limit: '5',
-      offset: '0',
-    }).toString()
-    const res = await fetch(buildUpstreamV2Url('listings', `?${qs}`), {
+    const res = await fetch(buildUpstreamV2Url(`listings/${encodeURIComponent(listingId)}/similar`, '?limit=4'), {
       cache: 'no-store',
       signal: AbortSignal.timeout(4_000),
     })
     if (!res.ok) return []
-    const page = (await res.json()) as ListingPage
-    return (page.items ?? []).filter((item) => item.id !== excludeId).slice(0, 4)
+    return ((await res.json()) as { items: ListingSummary[] | null }).items ?? []
   } catch {
-    return []
+    return [] // The page is complete without them.
   }
 }
 
@@ -92,13 +86,14 @@ export default async function ProductPage({ params }: PageProps) {
     .map((m) => m.public_url)
     .filter(Boolean)
 
-  const [related, deliveryRates] = await Promise.all([
-    listing.category_id ? fetchRelatedSSR(listing.category_id, listing.id) : [],
+  const [similar, deliveryRates] = await Promise.all([
+    fetchSimilarSSR(listing.id),
     fetchDeliveryRatesSSR(listing.store_id),
   ])
 
   return (
     <div className="container-page py-6 md:py-10">
+      <RecordView listingId={listing.id} />
       <nav className="text-xs text-muted-foreground sm:text-sm">
         <Link href="/catalogue" className="hover:text-foreground">
           Catalogue
@@ -130,11 +125,11 @@ export default async function ProductPage({ params }: PageProps) {
         </section>
       )}
 
-      {related.length > 0 && (
+      {similar.length > 0 && (
         <section className="mt-14">
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-foreground">Annonces similaires</h2>
           <div className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-6 lg:grid-cols-4 lg:gap-x-5 lg:gap-y-8">
-            {related.map((item) => (
+            {similar.map((item) => (
               <ProductCard key={item.id} listing={item} />
             ))}
           </div>

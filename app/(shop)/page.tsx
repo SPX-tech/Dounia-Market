@@ -7,6 +7,7 @@ import {
   SmsMessageIcon,
 } from '@/components/icons'
 import { FeaturedProducts } from '@/components/home/featured-products'
+import { PersonalListings } from '@/components/home/personal-listings'
 import { CATEGORY_META_BY_SLUG, DEFAULT_CATEGORIES, type CategoryMeta } from '@/components/shop/categories-meta'
 import { buildUpstreamV2Url } from '@/lib/v2/server'
 import type { Category, ListCategoriesOutputBody, ListingPage, ListingSummary } from '@/lib/v2/types'
@@ -153,6 +154,8 @@ export default async function HomePage() {
         </div>
         <FeaturedProducts initialListings={initialListings} />
       </section>
+
+      <PersonalListings />
 
       {/* Airy borderless tonal protection band */}
       <section aria-label="Protection des transactions" className="rounded-2xl bg-[#f6f7f5] px-6 py-6 sm:px-8 sm:py-7">

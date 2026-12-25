@@ -519,6 +519,12 @@ export interface ListingPage {
   offset: number
 }
 
+export interface Suggestions {
+  /** What the choice comes from. "off" when the user turned suggestions off. */
+  basis: 'activity' | 'popular' | 'off'
+  items: ListingSummary[] | null
+}
+
 export interface ListingSearchParams {
   q?: string
   category_id?: string

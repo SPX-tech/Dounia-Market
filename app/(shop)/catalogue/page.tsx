@@ -15,7 +15,8 @@ import {
 } from '@/components/icons'
 import { CATEGORY_META_BY_SLUG } from '@/components/shop/categories-meta'
 import { CHAD_CITY_NAMES } from '@/lib/cities'
-import { v2Catalog } from '@/lib/v2/client'
+import { v2Catalog, v2Suggest } from '@/lib/v2/client'
+import { useAuth } from '@/stores/auth'
 import { parseMajorToMinor, SUPPORTED_CURRENCIES } from '@/lib/v2/money'
 import type {
   Category,
@@ -90,6 +91,7 @@ function CatalogueContent() {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const authStatus = useAuth((s) => s.status)
 
   const queryParam = searchParams.get('q') ?? ''
   const categoryParam = searchParams.get('cat') ?? searchParams.get('categorie') ?? 'all'
@@ -159,6 +161,18 @@ function CatalogueContent() {
     }, 300)
     return () => clearTimeout(handle)
   }, [searchInput, queryParam, setParams])
+
+  // A search is remembered once its results have been looked at, not for each letter typed.
+  useEffect(() => {
+    if (authStatus !== 'authenticated' || queryParam.length < 2 || queryParam.length > 100) return
+    if (searchInput.trim() !== queryParam) return // still typing
+    const handle = setTimeout(() => {
+      v2Suggest.recordSearch(queryParam).catch(() => {
+        // The results are on screen: there is nothing to tell.
+      })
+    }, 2500)
+    return () => clearTimeout(handle)
+  }, [authStatus, queryParam, searchInput])
 
   // Load categories once.
   useEffect(() => {

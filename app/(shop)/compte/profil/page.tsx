@@ -18,6 +18,7 @@ import { useAuth } from '@/stores/auth'
 import { formatDateFr } from '@/components/shop/v2-labels'
 import { Badge } from '@/components/ui/badge'
 import { PasswordForm } from '@/components/shop/password-form'
+import { SuggestionsSetting } from '@/components/shop/suggestions-setting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -131,7 +132,7 @@ export default function ProfilPage() {
             Profil et sécurité
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Votre nom, votre mot de passe et vos appareils.
+            Votre nom, votre mot de passe, vos suggestions et vos appareils.
           </p>
         </div>
 
@@ -217,6 +218,8 @@ export default function ProfilPage() {
             </form>
 
             <PasswordForm onChanged={() => setSessions((prev) => prev.filter((s) => s.is_current))} />
+
+            <SuggestionsSetting />
 
             {/* Active Sessions */}
             <section className="rounded-2xl border border-border bg-card p-6">
