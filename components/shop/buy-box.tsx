@@ -50,6 +50,7 @@ import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { categoryLabel } from './categories-meta'
+import { ShareButtons } from './share-buttons'
 import {
   formatDateFr,
   getConditionLabel,
@@ -490,6 +491,8 @@ export function BuyBox({
             </Button>
           </div>
         )}
+
+        {available && <ShareButtons listing={listing} quiet={!isOwner} className="mt-2.5" />}
 
         <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-white/80 p-3.5 text-xs text-muted-foreground">
           <ShieldCheck size={16} accent="var(--accent)" className="mt-0.5 shrink-0" aria-hidden="true" />

@@ -2,8 +2,7 @@ import { SiteHeader } from '@/components/shop/site-header'
 import { SiteFooter } from '@/components/shop/site-footer'
 import { CartDrawer } from '@/components/shop/cart-drawer'
 import { MobileBottomNav } from '@/components/shop/mobile-bottom-nav'
-
-const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://douniamarket.com').replace(/\/$/, '')
+import { SITE_URL as site } from '@/lib/site'
 
 const jsonLd = {
   '@context': 'https://schema.org',

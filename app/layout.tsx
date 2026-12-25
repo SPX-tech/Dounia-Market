@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
+import { SITE_URL } from '@/lib/site'
 
 const ibmPlexSans = IBM_Plex_Sans({
   subsets: ['latin'],
@@ -17,10 +18,8 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: 'swap',
 })
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://douniamarket.com'
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'Dounia Market - Achetez et vendez partout au Tchad',
     template: '%s | Dounia Market',

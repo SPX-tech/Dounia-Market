@@ -271,13 +271,11 @@ export default function NewProductPage() {
             ? `Annonce créée, mais ${failedUploads} photos n'ont pas pu être envoyées. Ajoutez-les depuis la liste.`
             : "Annonce créée, mais une photo n'a pas pu être envoyée. Ajoutez-la depuis la liste.",
         )
-      } else if (targetStatus === 'active') {
-        toast.success('Annonce publiée avec succès.')
-      } else {
+      } else if (targetStatus !== 'active') {
         toast.success('Brouillon enregistré.')
       }
 
-      router.push('/vendeur/produits')
+      router.push(targetStatus === 'active' ? `/vendeur/produits?publiee=${created.id}` : '/vendeur/produits')
     } catch (err) {
       toast.error(getErrorMessage(err, "Erreur lors de la création de l'annonce."))
     } finally {
