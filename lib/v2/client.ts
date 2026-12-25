@@ -123,6 +123,8 @@ import type {
   WalletEntriesOutputBody,
   SupportMessage,
   SupportMessageInput,
+  ListingSummary,
+  Suggestions,
 } from './types'
 import { NETWORK_ERROR, errorMessage } from './error-messages'
 
@@ -450,6 +452,15 @@ export const v2Catalog = {
       `listings/${encodeURIComponent(listingId)}/media/${encodeURIComponent(mediaId)}`,
       { method: 'DELETE' },
     ),
+}
+
+export const v2Suggest = {
+  recordView: (listingId: string) => v2Fetch<void>(`listings/${encodeURIComponent(listingId)}/view`, { method: 'POST' }),
+  recordSearch: (query: string) => v2Fetch<void>('me/searches', { method: 'POST', body: { query } }),
+  forMe: (limit: number) => v2Fetch<Suggestions>('me/suggestions', { query: { limit } }),
+  recentlyViewed: (limit: number) => v2Fetch<{ items: ListingSummary[] | null }>('me/recently-viewed', { query: { limit } }),
+  setEnabled: (enabled: boolean) => v2Fetch<void>('me/suggestions', { method: 'PUT', body: { enabled } }),
+  eraseHistory: () => v2Fetch<void>('me/history', { method: 'DELETE' }),
 }
 
 const cartLinePath = (listingId: string, variantId?: string) =>

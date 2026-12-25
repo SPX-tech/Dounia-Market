@@ -13,13 +13,14 @@ const SECTIONS: LegalSection[] = [
       "Votre compte : nom, e-mail, numéro de téléphone et mot de passe. Le mot de passe est transformé avant d'être enregistré : personne ne peut le lire, nous non plus.",
       'Vos achats et vos ventes : annonces, photos, adresses de livraison, commandes, références de paiement, messages, offres et avis.',
       "Si vous demandez à faire vérifier votre compte vendeur : le nom de votre entreprise et votre numéro fiscal, dont nous ne gardons qu'une version en partie masquée.",
+      "Si vous avez un compte : les annonces que vous ouvrez et vos dernières recherches. Sans compte, ou si vous désactivez les suggestions, rien de cela n'est enregistré.",
       "Pour la sécurité : l'adresse réseau et le navigateur de chaque connexion.",
     ],
   },
   {
     title: 'Pourquoi',
     body: [
-      'Pour faire fonctionner votre compte, vos commandes, vos paiements et vos retraits, vous prévenir de ce qui se passe, régler les litiges et empêcher la fraude. Nous ne vendons pas vos données et le site ne contient aucune publicité.',
+      "Pour faire fonctionner votre compte, vos commandes, vos paiements et vos retraits, vous prévenir de ce qui se passe, régler les litiges et empêcher la fraude. Les annonces que vous regardez, gardez en favori, mettez au panier ou achetez, et vos recherches, servent à vous proposer d'autres annonces. Nous ne vendons pas vos données et le site ne contient aucune publicité.",
     ],
   },
   {
@@ -35,17 +36,19 @@ const SECTIONS: LegalSection[] = [
     title: 'Combien de temps',
     body: [
       "Les informations de votre compte sont gardées tant qu'il existe. Les commandes et les paiements sont gardés ensuite, comme preuve des ventes.",
+      'Les annonces que vous avez ouvertes et vos recherches sont effacées après 90 jours.',
       "Les notifications sont effacées après 6 mois. Les essais de connexion ratés, et l'adresse réseau de ceux qui nous écrivent par la page Contact, sont effacés après environ un jour.",
     ],
   },
   {
     title: 'Vos droits',
     body: [
+      'Dans votre profil, vous pouvez effacer votre historique ou désactiver les suggestions, quand vous voulez.',
       'Vous pouvez modifier votre nom et vos adresses depuis votre compte. Pour recevoir une copie de vos informations, les corriger ou faire supprimer votre compte, écrivez-nous.',
     ],
   },
 ]
 
 export default function ConfidentialitePage() {
-  return <LegalPage title="Confidentialité" updated="24 décembre 2026" sections={SECTIONS} />
+  return <LegalPage title="Confidentialité" updated="25 décembre 2026" sections={SECTIONS} />
 }
