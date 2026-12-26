@@ -26,6 +26,7 @@ import {
   formatDate,
   parseDeliveryAddress,
 } from '@/components/merchant/merchant-kit'
+import { FULFILLMENT_LABELS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 
 export default function MerchantDashboardPage() {
@@ -269,9 +270,10 @@ export default function MerchantDashboardPage() {
               </div>
               <Link
                 href="/vendeur/commandes"
-                className="flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                className="flex shrink-0 items-center gap-1 text-xs font-semibold text-accent hover:underline"
               >
-                Toutes les commandes
+                <span className="sr-only">Toutes les commandes</span>
+                <span aria-hidden="true">Tout voir</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
@@ -290,8 +292,8 @@ export default function MerchantDashboardPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="border-b border-border bg-[#F6F7F5] text-[11px] font-medium uppercase tracking-wider text-muted-foreground dark:bg-secondary/50">
+                <table className="block w-full text-left text-sm md:table md:min-w-[720px]">
+                  <thead className="hidden border-b border-border bg-[#F6F7F5] text-[11px] font-medium uppercase tracking-wider text-muted-foreground dark:bg-secondary/50 md:table-header-group">
                     <tr>
                       <th className="px-5 py-3">Référence</th>
                       <th className="px-5 py-3">Destination</th>
@@ -301,28 +303,31 @@ export default function MerchantDashboardPage() {
                       <th className="px-5 py-3 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="block divide-y divide-border md:table-row-group">
                     {recentOrders.map((sub) => {
                       const addr = parseDeliveryAddress(sub.delivery_address)
                       return (
-                        <tr key={sub.id} className="transition-colors hover:bg-secondary/20">
-                          <td className="px-5 py-3.5 font-mono text-xs font-semibold text-foreground">
+                        <tr
+                          key={sub.id}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3.5 transition-colors hover:bg-secondary/20 md:table-row"
+                        >
+                          <td className="order-1 min-w-0 font-mono text-xs font-semibold text-foreground md:px-5 md:py-3.5">
                             {sub.order_reference}
                           </td>
-                          <td className="px-5 py-3.5 text-xs text-muted-foreground">
-                            {addr.city || '-'}
+                          <td className="order-3 min-w-0 text-xs text-muted-foreground md:px-5 md:py-3.5">
+                            {addr.city || FULFILLMENT_LABELS[sub.fulfillment_mode] || '-'}
                           </td>
-                          <td className="px-5 py-3.5 text-xs text-muted-foreground">
+                          <td className="order-5 text-xs text-muted-foreground md:px-5 md:py-3.5">
                             {formatDate(sub.created_at)}
                           </td>
-                          <td className="px-5 py-3.5 font-semibold text-foreground tabular-nums">
+                          <td className="order-4 text-right font-semibold text-foreground tabular-nums md:px-5 md:py-3.5 md:text-left">
                             {formatCurrency(sub.seller_net_minor, sub.currency)}
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="order-2 text-right md:px-5 md:py-3.5 md:text-left">
                             <StatusBadge status={sub.status} />
                           </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <Button asChild variant="ghost" size="sm" className="text-xs">
+                          <td className="order-6 text-right md:px-5 md:py-3.5">
+                            <Button asChild variant="ghost" size="sm" className="h-10 text-xs md:h-8">
                               <Link href={`/vendeur/commandes/${sub.id}`}>Détails</Link>
                             </Button>
                           </td>

@@ -28,6 +28,7 @@ import {
   formatDate,
   getErrorMessage,
 } from '@/components/merchant/merchant-kit'
+import { cn } from '@/lib/utils'
 import { LEDGER_LABELS, PAYOUT_METHOD_LABELS } from '@/components/shop/v2-labels'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -490,8 +491,8 @@ export default function MerchantFinancesPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <table className="block w-full text-left text-sm md:table md:min-w-[640px]">
+                  <thead className="hidden border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-header-group">
                     <tr>
                       <th className="px-5 py-3">Date</th>
                       <th className="px-5 py-3">Destination</th>
@@ -500,13 +501,16 @@ export default function MerchantFinancesPage() {
                       <th className="px-5 py-3">Référence</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="block divide-y divide-border md:table-row-group">
                     {payouts.map((p) => (
-                      <tr key={p.id} className="hover:bg-secondary/20">
-                        <td className="px-5 py-3 text-xs text-muted-foreground">
+                      <tr
+                        key={p.id}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3.5 transition-colors hover:bg-secondary/20 md:table-row"
+                      >
+                        <td className="order-3 text-xs text-muted-foreground md:px-5 md:py-3">
                           {formatDate(p.created_at)}
                         </td>
-                        <td className="px-5 py-3">
+                        <td className="order-1 min-w-0 md:px-5 md:py-3">
                           <p className="font-mono text-xs font-medium text-foreground">
                             {p.destination_masked}
                           </p>
@@ -514,13 +518,18 @@ export default function MerchantFinancesPage() {
                             {PAYOUT_METHOD_LABELS[p.destination_type] ?? p.destination_type}
                           </p>
                         </td>
-                        <td className="px-5 py-3 font-semibold whitespace-nowrap text-foreground tabular-nums">
+                        <td className="order-2 text-right font-semibold whitespace-nowrap text-foreground tabular-nums md:px-5 md:py-3 md:text-left">
                           {formatCurrency(p.amount_minor, p.currency)}
                         </td>
-                        <td className="px-5 py-3">
+                        <td className="order-4 text-right md:px-5 md:py-3 md:text-left">
                           <StatusBadge status={p.status} />
                         </td>
-                        <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
+                        <td
+                          className={cn(
+                            'order-5 col-span-2 font-mono text-xs break-all text-muted-foreground md:table-cell md:px-5 md:py-3',
+                            !(p.status === 'paid' && p.provider_ref) && 'hidden',
+                          )}
+                        >
                           {(p.status === 'paid' && p.provider_ref) || '-'}
                         </td>
                       </tr>
