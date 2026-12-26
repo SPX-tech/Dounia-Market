@@ -180,8 +180,8 @@ export default function MerchantOrdersPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <table className="block w-full text-left text-sm md:table md:min-w-[720px]">
+              <thead className="hidden border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-header-group">
                 <tr>
                   <th className="px-5 py-3">Référence</th>
                   <th className="px-5 py-3">Date</th>
@@ -191,13 +191,16 @@ export default function MerchantOrdersPage() {
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="block divide-y divide-border md:table-row-group">
                 {filtered.map((sub) => {
                   const addr = parseDeliveryAddress(sub.delivery_address)
                   const busy = busyId === sub.id
                   return (
-                    <tr key={sub.id} className="transition-colors hover:bg-secondary/20">
-                      <td className="px-5 py-3.5">
+                    <tr
+                      key={sub.id}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3.5 transition-colors hover:bg-secondary/20 md:table-row"
+                    >
+                      <td className="order-1 min-w-0 md:px-5 md:py-3.5">
                         <p className="font-mono text-xs font-semibold text-foreground">
                           {sub.order_reference}
                         </p>
@@ -207,29 +210,31 @@ export default function MerchantOrdersPage() {
                           </p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-muted-foreground">
+                      <td className="order-5 text-xs text-muted-foreground md:px-5 md:py-3.5">
                         {formatDate(sub.created_at)}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="order-3 min-w-0 md:px-5 md:py-3.5">
                         <p className="text-xs font-medium text-foreground">
                           {addr.recipientName || FULFILLMENT_LABELS[sub.fulfillment_mode] || sub.fulfillment_mode}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {addr.city || FULFILLMENT_LABELS[sub.fulfillment_mode] || '-'}
-                        </p>
+                        {addr.recipientName && (
+                          <p className="text-xs text-muted-foreground">
+                            {addr.city || FULFILLMENT_LABELS[sub.fulfillment_mode] || '-'}
+                          </p>
+                        )}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="order-4 text-right md:px-5 md:py-3.5 md:text-left">
                         <p className="font-semibold text-foreground tabular-nums">
                           {formatCurrency(sub.seller_net_minor, sub.currency)}
                         </p>
-                        <p className="text-[11px] text-muted-foreground tabular-nums">
+                        <p className="hidden text-[11px] text-muted-foreground tabular-nums md:block">
                           Total client : {formatCurrency(sub.subtotal_minor + sub.shipping_minor, sub.currency)}
                         </p>
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="order-2 text-right md:px-5 md:py-3.5 md:text-left">
                         <StatusBadge status={sub.status} />
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="order-6 text-right md:px-5 md:py-3.5">
                         <div className="flex items-center justify-end gap-2">
                           {(sub.status === 'paid' || sub.status === 'confirmed') && (
                             <Button
@@ -237,7 +242,7 @@ export default function MerchantOrdersPage() {
                               variant="outline"
                               disabled={busy}
                               onClick={() => handleQuickStatus(sub.id, 'preparing')}
-                              className="h-8 gap-1 border-accent/30 text-xs text-accent hover:bg-accent/10"
+                              className="h-10 gap-1 border-accent/30 text-xs text-accent hover:bg-accent/10 md:h-8"
                             >
                               <Clock className="h-3.5 w-3.5" />
                               Préparer
@@ -249,13 +254,13 @@ export default function MerchantOrdersPage() {
                               variant="outline"
                               disabled={busy}
                               onClick={() => handleQuickStatus(sub.id, 'ready_for_pickup')}
-                              className="h-8 gap-1 text-xs"
+                              className="h-10 gap-1 text-xs md:h-8"
                             >
                               <PackageCheck className="h-3.5 w-3.5" />
                               Prête
                             </Button>
                           )}
-                          <Button asChild size="sm" variant="ghost" className="h-8 gap-1 text-xs">
+                          <Button asChild size="sm" variant="ghost" className="h-10 gap-1 text-xs md:h-8">
                             <Link href={`/vendeur/commandes/${sub.id}`}>
                               <Eye className="h-3.5 w-3.5" />
                               Détails
