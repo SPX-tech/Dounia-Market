@@ -17,6 +17,7 @@ import type { Session } from '@/lib/v2/types'
 import { useAuth } from '@/stores/auth'
 import { formatDateFr } from '@/components/shop/v2-labels'
 import { Badge } from '@/components/ui/badge'
+import { DeleteAccount } from '@/components/shop/delete-account'
 import { PasswordForm } from '@/components/shop/password-form'
 import { SuggestionsSetting } from '@/components/shop/suggestions-setting'
 import { Button } from '@/components/ui/button'
@@ -307,6 +308,8 @@ export default function ProfilPage() {
                 )}
               </div>
             </section>
+
+            <DeleteAccount />
           </>
         )}
       </div>

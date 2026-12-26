@@ -46,6 +46,7 @@ const STATUS_FILTERS = [
   { id: 'active', label: 'Actifs' },
   { id: 'suspended', label: 'Suspendus' },
   { id: 'banned', label: 'Bannis' },
+  { id: 'deleted', label: 'Supprimés' },
 ] as const
 
 const ALL_ROLES: { id: UserRole; label: string; desc: string }[] = [
@@ -338,15 +339,17 @@ export default function AdminClients() {
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                         Fiche
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 gap-1.5 text-xs"
-                        onClick={() => openModerate(u)}
-                      >
-                        <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                        Statut
-                      </Button>
+                      {u.status !== 'deleted' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1.5 text-xs"
+                          onClick={() => openModerate(u)}
+                        >
+                          <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                          Statut
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -381,9 +384,11 @@ export default function AdminClients() {
                     <RoleBadge key={r} role={r} />
                   ))}
                 </div>
-                <Button size="sm" variant="outline" onClick={() => openModerate(detail.user)}>
-                  Modifier le statut
-                </Button>
+                {detail.user.status !== 'deleted' && (
+                  <Button size="sm" variant="outline" onClick={() => openModerate(detail.user)}>
+                    Modifier le statut
+                  </Button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -456,7 +461,7 @@ export default function AdminClients() {
                 </section>
               )}
 
-              {isSuperAdmin && (
+              {isSuperAdmin && detail.user.status !== 'deleted' && (
                 <form onSubmit={handleSaveRoles} className="space-y-3 rounded-2xl border border-border p-4">
                   <div>
                     <h3 className="text-sm font-semibold">Gestion des rôles (Direction)</h3>

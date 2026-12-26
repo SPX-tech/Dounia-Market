@@ -35,7 +35,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: 'Combien de temps',
     body: [
-      "Les informations de votre compte sont gardées tant qu'il existe. Les commandes et les paiements sont gardés ensuite, comme preuve des ventes.",
+      "Les informations de votre compte sont gardées tant qu'il existe. Si vous le supprimez, elles sont effacées tout de suite. Les commandes et les paiements terminés sont gardés sans votre nom, comme preuve des ventes. Vos messages restent visibles pour la personne qui les a reçus.",
       'Les annonces que vous avez ouvertes et vos recherches sont effacées après 90 jours.',
       "Les notifications sont effacées après 6 mois. Les essais de connexion ratés, et l'adresse réseau de ceux qui nous écrivent par la page Contact, sont effacés après environ un jour.",
     ],
@@ -44,11 +44,11 @@ const SECTIONS: LegalSection[] = [
     title: 'Vos droits',
     body: [
       'Dans votre profil, vous pouvez effacer votre historique ou désactiver les suggestions, quand vous voulez.',
-      'Vous pouvez modifier votre nom et vos adresses depuis votre compte. Pour recevoir une copie de vos informations, les corriger ou faire supprimer votre compte, écrivez-nous.',
+      'Vous pouvez modifier votre nom et vos adresses, et supprimer votre compte, depuis votre profil. Pour recevoir une copie de vos informations ou les corriger, écrivez-nous.',
     ],
   },
 ]
 
 export default function ConfidentialitePage() {
-  return <LegalPage title="Confidentialité" updated="25 décembre 2026" sections={SECTIONS} />
+  return <LegalPage title="Confidentialité" updated="26 décembre 2026" sections={SECTIONS} />
 }

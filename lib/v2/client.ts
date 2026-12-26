@@ -1,4 +1,5 @@
 import type {
+  AccountDeletionStatus,
   AppNotification,
   ActionConfirmation,
   ActivateRequestBody,
@@ -380,6 +381,12 @@ export const v2Auth = {
   listSessions: () => v2Fetch<SessionsListOutputBody>('auth/sessions'),
   revokeSession: (id: string) =>
     v2Fetch<RevokeSessionOutputBody>(`auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+}
+
+export const v2Account = {
+  deletionStatus: () => v2Fetch<AccountDeletionStatus>('me/deletion'),
+  delete: (password?: string) =>
+    v2Fetch<void>('me/deletion', { method: 'POST', body: { current_password: password } }),
 }
 
 export const v2Support = {
