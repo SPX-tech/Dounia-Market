@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Button } from '@/components/ui/button'
 
 export interface LegalSection {
   title: string
@@ -11,11 +12,13 @@ export function LegalPage({
   title,
   updated,
   intro,
+  action,
   sections,
 }: {
   title: string
   updated: string
   intro?: string
+  action?: { href: string; label: string }
   sections: LegalSection[]
 }) {
   return (
@@ -24,6 +27,11 @@ export function LegalPage({
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
         <p className="mt-3 text-sm text-muted-foreground">Mis à jour le {updated}</p>
         {intro && <p className="mt-6 text-lg leading-relaxed">{intro}</p>}
+        {action && (
+          <Button asChild className="mt-6">
+            <Link href={action.href}>{action.label}</Link>
+          </Button>
+        )}
 
         {sections.map((s) => (
           <section key={s.title} className="mt-9">

@@ -16,6 +16,7 @@ const STATIC = [
   '/confidentialite',
   '/cookies',
   '/mentions-legales',
+  '/supprimer-compte',
 ]
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

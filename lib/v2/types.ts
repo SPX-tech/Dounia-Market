@@ -5,7 +5,7 @@ export type CurrencyCode = 'XAF' | 'XOF' | 'EUR' | 'USD' | 'CAD'
 
 export type UserRole = 'buyer' | 'seller' | 'admin' | 'super_admin' | (string & {})
 
-export type UserStatus = 'active' | 'suspended' | 'banned' | (string & {})
+export type UserStatus = 'active' | 'suspended' | 'banned' | 'deleted' | (string & {})
 
 export type SellerVerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'suspended'
 
@@ -1103,6 +1103,30 @@ export interface AppNotification {
   href: string
   read: boolean
   created_at: string
+}
+
+export interface DeletionBlocker {
+  code:
+    | 'admin_account'
+    | 'purchases_in_progress'
+    | 'sales_in_progress'
+    | 'returns_in_progress'
+    | 'sales_still_returnable'
+    | 'refunds_due'
+    | 'deliveries_in_progress'
+    | 'withdrawals_in_progress'
+    | 'balance_to_withdraw'
+    | 'commission_to_pay'
+    | (string & {})
+  count?: number
+  amount_minor?: number
+  currency?: CurrencyCode
+  until?: string
+}
+
+export interface AccountDeletionStatus {
+  can_delete: boolean
+  blockers: DeletionBlocker[]
 }
 
 export interface SupportMessageInput {

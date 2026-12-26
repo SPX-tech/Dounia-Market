@@ -95,6 +95,7 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   [/offer has already been accepted/, 'Une offre est déjà acceptée pour cette annonce.'],
   [/offer has expired/, 'Cette offre a expiré.'],
   [/offer is not in a pending|own offer/, "Cette offre n'attend plus votre réponse."],
+  [/deleted their account/, 'Cette personne a supprimé son compte.'],
   [/interaction blocked/, "Vous ne pouvez plus échanger avec cette personne."],
   [/conversation with yourself/, 'Cette annonce est la vôtre.'],
   [/message body is required/, 'Écrivez un message.'],
@@ -102,6 +103,9 @@ const MESSAGES: Array<[pattern: RegExp, french: string | ((match: RegExpMatchArr
   [/block yourself/, 'Vous ne pouvez pas vous bloquer vous-même.'],
 
   // Account
+  [/cannot be deleted yet/, 'Une opération est encore en cours sur votre compte.'],
+  [/deleted by its owner/, 'Cette personne a supprimé son compte. Il ne peut plus être modifié.'],
+  [/used by another operation/, 'Votre compte est utilisé par une autre opération. Réessayez dans un instant.'],
   [/already linked to another account/, 'Ce contact est déjà utilisé par un autre compte.'],
   [/current password is incorrect/, 'Le mot de passe actuel est incorrect.'],
   [/invalid credentials/, 'Identifiant ou mot de passe incorrect.'],
