@@ -9,6 +9,8 @@ import { BuyBox } from '@/components/shop/buy-box'
 import { ProductCard } from '@/components/shop/product-card'
 import { RecordView } from '@/components/shop/record-view'
 import { categoryLabel } from '@/components/shop/categories-meta'
+import { getConditionLabel } from '@/components/shop/v2-labels'
+import { listingUrl, previewUrl, sharedPrice } from '@/lib/share'
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -61,16 +63,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description =
     listing.description?.slice(0, 160) ||
     `Achetez ${listing.title} sur Dounia Market (${listing.city}).`
-  const primaryImage =
-    listing.media?.find((m) => m.is_primary)?.public_url || listing.media?.[0]?.public_url
+  const photo = previewUrl(
+    listing.media?.find((m) => m.is_primary)?.public_url || listing.media?.[0]?.public_url,
+  )
+  const url = listingUrl(listing.slug)
 
   return {
     title: listing.title,
     description,
+    alternates: { canonical: url },
     openGraph: {
-      title: listing.title,
-      description,
-      images: primaryImage ? [primaryImage] : [],
+      type: 'website',
+      locale: 'fr_FR',
+      siteName: 'Dounia Market',
+      url,
+      title: `${listing.title}, ${sharedPrice(listing)}`,
+      description: `${getConditionLabel(listing.condition)}, à ${listing.city}. ${listing.description ?? ''}`
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 160),
+      images: photo ? [{ url: photo, type: 'image/jpeg', width: 1200, height: 630, alt: listing.title }] : ['/og-default.png'],
     },
   }
 }

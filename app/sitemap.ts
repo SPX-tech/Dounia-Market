@@ -1,8 +1,7 @@
 import type { MetadataRoute } from 'next'
+import { SITE_URL as site } from '@/lib/site'
 import { buildUpstreamV2Url } from '@/lib/v2/server'
 import type { ListCategoriesOutputBody, ListingPage } from '@/lib/v2/types'
-
-const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://douniamarket.com').replace(/\/$/, '')
 
 const STATIC = [
   '',

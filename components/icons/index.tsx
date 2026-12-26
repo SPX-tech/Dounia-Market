@@ -77,6 +77,7 @@ import {
   SearchIcon as PictarelSearchIcon,
   SeedlingIcon,
   SendDispatchIcon,
+  ShareIcon,
   ShieldAlertIcon,
   ShieldPolicyIcon,
   ShieldProtectionIcon,
@@ -236,6 +237,7 @@ export const Flag = wrapIcon(FlagReportIcon)
 export const Scale = wrapIcon(ReviewScaleIcon)
 export const MessageSquare = wrapIcon(SmsMessageIcon)
 export const Send = wrapIcon(SendDispatchIcon)
+export const Share = wrapIcon(ShareIcon)
 export const Mail = wrapIcon(MailEnvelopeIcon)
 export const Phone = wrapIcon(PhoneIcon)
 export const Bell = wrapIcon(BellNotificationsIcon)

@@ -13,6 +13,7 @@ import {
   Rocket,
   CheckCircle2,
   RotateCcw,
+  Share,
   Upload,
   Loader2,
   X,
@@ -60,6 +61,7 @@ import {
   totalStock,
   type OptionDraft,
 } from '@/components/merchant/options-field'
+import { ShareDialog } from '@/components/merchant/share-dialog'
 import { categoryLabel } from '@/components/shop/categories-meta'
 import { Button } from '@/components/ui/button'
 import { CityField } from '@/components/ui/city-field'
@@ -109,6 +111,11 @@ interface EditFormState {
   district: string
 }
 
+/** Anyone with the link can open it and buy. */
+function isPublic(l: ListingSummary): boolean {
+  return l.status === 'active' && l.moderation_status === 'approved' && l.stock_qty > 0
+}
+
 export default function MerchantProductsPage() {
   const authStatus = useAuth((s) => s.status)
 
@@ -129,6 +136,8 @@ export default function MerchantProductsPage() {
 
   const [deleting, setDeleting] = useState<ListingSummary | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  const [sharing, setSharing] = useState<{ listing: ListingSummary; justPublished: boolean } | null>(null)
 
   const [relisting, setRelisting] = useState<ListingSummary | null>(null)
   const [relistQty, setRelistQty] = useState('1')
@@ -167,7 +176,15 @@ export default function MerchantProductsPage() {
       .then(([listRes, catRes]) => {
         if (!active) return
         if (listRes.status === 'fulfilled') {
-          setListings(listRes.value.items ?? [])
+          const items = listRes.value.items ?? []
+          setListings(items)
+          // The page that creates a listing sends its author here, to share it.
+          const created = new URLSearchParams(window.location.search).get('publiee')
+          if (created) {
+            window.history.replaceState(null, '', window.location.pathname)
+            const listing = items.find((l) => l.id === created)
+            if (listing && isPublic(listing)) setSharing({ listing, justPublished: true })
+          }
         } else {
           toast.error(getErrorMessage(listRes.reason, 'Erreur lors du chargement des annonces.'))
         }
@@ -200,8 +217,10 @@ export default function MerchantProductsPage() {
     setBusyId(listing.id)
     try {
       const updated = await v2Catalog.publishListing(listing.id)
-      setListings((prev) => prev.map((l) => (l.id === listing.id ? { ...l, ...updated } : l)))
-      toast.success('Annonce publiée.')
+      const published = { ...listing, ...updated }
+      setListings((prev) => prev.map((l) => (l.id === listing.id ? published : l)))
+      if (isPublic(published)) setSharing({ listing: published, justPublished: true })
+      else toast.success('Annonce publiée.')
     } catch (err) {
       toast.error(getErrorMessage(err, 'Impossible de publier cette annonce.'))
     } finally {
@@ -587,8 +606,8 @@ export default function MerchantProductsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <table className="block w-full text-left text-sm md:table md:min-w-[720px]">
+              <thead className="hidden border-b border-border bg-secondary/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-header-group">
                 <tr>
                   <th className="px-5 py-3">Annonce</th>
                   <th className="px-5 py-3">Type</th>
@@ -599,12 +618,13 @@ export default function MerchantProductsPage() {
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="block divide-y divide-border md:table-row-group">
                 {filtered.map((l) => {
                   const busy = busyId === l.id
+                  const shownStatus = l.moderation_status === 'approved' ? l.status : l.moderation_status
                   return (
-                    <tr key={l.id} className="transition-colors hover:bg-secondary/20">
-                      <td className="px-5 py-3.5">
+                    <tr key={l.id} className="block px-4 py-3.5 transition-colors hover:bg-secondary/20 md:table-row">
+                      <td className="block md:table-cell md:px-5 md:py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary/60">
                             {l.primary_media?.public_url ? (
@@ -620,40 +640,44 @@ export default function MerchantProductsPage() {
                               <Package className="h-5 w-5 text-muted-foreground" />
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <p className="line-clamp-1 font-medium text-foreground">{l.title}</p>
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 font-medium text-foreground md:line-clamp-1">{l.title}</p>
+                            <p className="mt-0.5 font-semibold text-foreground tabular-nums md:hidden">
+                              {formatCurrency(l.price_minor, l.currency)}
+                            </p>
                             <p className="text-xs text-muted-foreground">
                               {CONDITION_LABELS[l.condition] || l.condition}
                               {l.is_negotiable ? ' | Négociable' : ''}
                               {l.media_count > 0 ? ` | ${l.media_count} photo${l.media_count > 1 ? 's' : ''}` : ''}
                             </p>
                           </div>
+                          <div className="self-start md:hidden">
+                            <StatusBadge status={shownStatus} />
+                          </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="hidden px-5 py-3.5 md:table-cell">
                         <span className="rounded-md border border-border bg-secondary/50 px-2 py-0.5 text-[11px] font-semibold uppercase text-foreground">
                           {l.listing_type}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-muted-foreground">
+                      <td className="hidden px-5 py-3.5 md:table-cell text-xs text-muted-foreground">
                         <p className="font-medium text-foreground">{l.category ? categoryLabel(l.category) : '-'}</p>
                         <p>
                           {l.city}
                           {l.district ? `, ${l.district}` : ''}
                         </p>
                       </td>
-                      <td className="px-5 py-3.5 font-semibold text-foreground tabular-nums">
+                      <td className="hidden px-5 py-3.5 md:table-cell font-semibold text-foreground tabular-nums">
                         {formatCurrency(l.price_minor, l.currency)}
                       </td>
-                      <td className="px-5 py-3.5 text-xs font-medium text-foreground tabular-nums">
+                      <td className="hidden px-5 py-3.5 md:table-cell text-xs font-medium text-foreground tabular-nums">
                         {l.stock_qty}
                       </td>
-                      <td className="px-5 py-3.5">
-                        <StatusBadge
-                          status={l.moderation_status === 'approved' ? l.status : l.moderation_status}
-                        />
+                      <td className="hidden px-5 py-3.5 md:table-cell">
+                        <StatusBadge status={shownStatus} />
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="mt-2.5 block text-right md:mt-0 md:table-cell md:px-5 md:py-3.5">
                         <div className="flex items-center justify-end gap-1">
                           {(l.status === 'draft' || l.status === 'paused') && (
                             <Button
@@ -668,13 +692,25 @@ export default function MerchantProductsPage() {
                               Publier
                             </Button>
                           )}
+                          {isPublic(l) && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setSharing({ listing: l, justPublished: false })}
+                              className="h-10 w-10 md:h-8 md:w-8 text-muted-foreground hover:text-accent"
+                              title="Partager"
+                              aria-label="Partager"
+                            >
+                              <Share className="h-4 w-4" />
+                            </Button>
+                          )}
                           {(l.status === 'active' || l.status === 'reserved') && (
                             <Button
                               variant="ghost"
                               size="icon"
                               disabled={busy}
                               onClick={() => handleMarkSold(l)}
-                              className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
+                              className="h-10 w-10 md:h-8 md:w-8 text-muted-foreground hover:text-emerald-600"
                               title="Marquer vendue"
                               aria-label="Marquer vendue"
                             >
@@ -687,7 +723,7 @@ export default function MerchantProductsPage() {
                               size="icon"
                               disabled={busy}
                               onClick={() => openRelist(l)}
-                              className="h-8 w-8 text-muted-foreground hover:text-accent"
+                              className="h-10 w-10 md:h-8 md:w-8 text-muted-foreground hover:text-accent"
                               title="Remettre en vente"
                               aria-label="Remettre en vente"
                             >
@@ -699,7 +735,7 @@ export default function MerchantProductsPage() {
                             size="icon"
                             disabled={busy}
                             onClick={() => openEdit(l)}
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            className="h-10 w-10 md:h-8 md:w-8 text-muted-foreground hover:text-foreground"
                             title="Modifier"
                             aria-label="Modifier"
                           >
@@ -710,7 +746,7 @@ export default function MerchantProductsPage() {
                               asChild
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              className="h-10 w-10 md:h-8 md:w-8 text-muted-foreground hover:text-foreground"
                             >
                               <Link
                                 href={`/produit/${l.slug}`}
@@ -727,7 +763,7 @@ export default function MerchantProductsPage() {
                             size="icon"
                             disabled={busy}
                             onClick={() => setDeleting(l)}
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            className="h-10 w-10 md:h-8 md:w-8 text-muted-foreground hover:text-destructive"
                             title="Supprimer"
                             aria-label="Supprimer"
                           >
@@ -1087,6 +1123,12 @@ export default function MerchantProductsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ShareDialog
+        listing={sharing?.listing ?? null}
+        justPublished={sharing?.justPublished ?? false}
+        onClose={() => setSharing(null)}
+      />
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
