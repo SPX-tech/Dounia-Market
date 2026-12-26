@@ -24,7 +24,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: 'Ce qui est gardé, sans votre nom',
     body: [
-      'Les commandes et les paiements terminés, comme preuve des ventes. De votre adresse, seuls la ville et le pays restent.',
+      'Les commandes et les paiements terminés, comme preuve des ventes. De votre adresse, seuls la ville et le pays restent. De vos retraits, seuls les 4 derniers chiffres du compte restent.',
       "Les messages que vous avez envoyés restent visibles pour l'autre personne, et les avis que vous avez écrits restent publics. Votre nom y est remplacé par « Compte supprimé ».",
       "Un message envoyé au support et resté sans réponse est gardé jusqu'à ce qu'il soit traité.",
     ],
@@ -32,7 +32,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: 'Quand il faut attendre',
     body: [
-      'La suppression est possible quand plus rien n’est en cours : achat, vente, livraison, retour, remboursement ou retrait. Un vendeur attend aussi 7 jours après sa dernière vente, le temps pendant lequel un article peut être rendu.',
+      'La suppression est possible quand plus rien n’est en cours : achat, vente, livraison, retour, remboursement ou retrait. Un vendeur attend aussi 7 jours après sa dernière vente, le temps pendant lequel un article peut être rendu, et 7 jours après avoir refusé un retour.',
       "S'il vous reste de l'argent sur votre compte vendeur, retirez-le d'abord.",
     ],
   },

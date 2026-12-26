@@ -41,7 +41,7 @@ function describe(b: DeletionBlocker): { text: string; href?: string; action?: s
     case 'returns_in_progress':
       return { text: n > 1 ? `${n} retours sont en cours.` : 'Un retour est en cours.' }
     case 'sales_still_returnable':
-      return { text: `Un acheteur peut encore vous rendre un article jusqu'au ${formatDateFr(b.until, true)}.` }
+      return { text: `Un acheteur peut encore demander un retour ou contester votre refus jusqu'au ${formatDateFr(b.until, true)}.` }
     case 'refunds_due':
       return { text: 'Un remboursement doit encore vous être versé.' }
     case 'deliveries_in_progress':
